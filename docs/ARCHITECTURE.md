@@ -131,6 +131,7 @@ Fill in an owner and a reviewer before any real code is written. The reviewer is
 | onsets | L4 | | |
 | scoring | L5 | | |
 | tuner | T3 | | |
+| playalong | Connects L2 to L5: frames → pitch → note starts → score. Same code for a recording file and the live mic | | |
 | settings | L1 and saved device settings | | |
 | ui | Every screen | | |
 
@@ -230,7 +231,14 @@ Grades are `perfect`, `good`, `early`, `late`, `wrong_pitch`, or `miss`. Startin
 
 ### Owner decides
 
-These cross a boundary too, but their owner defines them in their spec: the live audio chunk format (`audio_io` → `pitch`), pitch readings (`pitch` → `onsets`), the tuner display data, the playback controls the ui calls, the saved settings file, and the progress messages from `jobs`.
+Decided so far:
+
+- **Audio frames** (`audio_io` → `pitch`): `(song_time_s, frame)`, where `frame` is 2048 mono float32 samples and `song_time_s` is the time of its first sample. A new frame every 512 samples (about 12 ms).
+- **Pitch readings** (`pitch` → `onsets`): `(song_time_s, PitchReading)` pairs, in time order. See docs/specs/pitch.md.
+
+Still open:
+
+These cross a boundary too, but their owner defines them in their spec: the tuner display data, the playback controls the ui calls, the saved settings file, and the progress messages from `jobs`.
 
 ## Known limits to design around
 
