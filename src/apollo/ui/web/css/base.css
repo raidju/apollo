@@ -1,0 +1,46 @@
+/* =====================================================================
+   Base: page reset, text, buttons, focus rings.
+   Every value comes from tokens.css.
+   ===================================================================== */
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+h1, h2, h3 { font-family: var(--font-display); font-weight: 400; margin: 0; }
+
+/* Buttons: blue fill = the main action, outline = everything else */
+.btn {
+  height: 36px; padding: 0 var(--space-4);
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  font: 500 var(--text-sm) var(--font-body);
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--fast), border-color var(--fast);
+}
+.btn:hover { border-color: var(--blue-text); }
+.btn-primary { background: var(--blue); border-color: var(--blue); }
+.btn-primary:hover { background: #4a62ff; }
+
+/* Keyboard focus is always visible (accessibility rule from the plan) */
+:focus-visible { outline: 2px solid var(--blue-text); outline-offset: 3px; }
+
+kbd {
+  font-family: var(--font-pixel); font-size: var(--text-xs);
+  padding: 1px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  color: var(--ink-muted);
+}
+
+.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--lime); margin-right: 6px; }
+.live-dot.off { background: var(--ink-faint); }
