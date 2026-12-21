@@ -51,6 +51,8 @@
 /* No text-shadow glow here: glowing thousands of characters made the launch stutter */
 .diag-field.launch .diag-track { color: rgba(198, 255, 61, 0.7); transition: color 300ms; }
 .diag-field.launch .diag-row { border-top-color: rgba(198, 255, 61, 0.35); }
+/* After the green fades the pole stays zoomed in until you go back (Tiernan picked version B) */
+.diag-field.zoom-hold .diag-drift { transform: scale(1.12); }
 
 /* ---------- Header: logo pill, katakana, scrolling tagline ---------- */
 .app-head {

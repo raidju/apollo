@@ -81,6 +81,7 @@ const Places = (() => {
     if (!isOpen()) return;
     opened.classList.remove("settled");
     document.body.classList.remove("zoomed");
+    Background.release();
     grow(fullBox(), cameFrom, () => opened.classList.remove("show"));
   }
 

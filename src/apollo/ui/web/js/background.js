@@ -4,6 +4,7 @@
 // The numbers below were approved on Dec 20. Change them only on purpose.
 //   Background.setActivity({ hover: true })   ordinary speed-up (no green)
 //   Background.launch()                       the green zoom when opening something
+//   Background.release()                      back to normal size (when going back)
 // =====================================================================
 
 const Background = (() => {
@@ -132,8 +133,12 @@ const Background = (() => {
     launchStart = performance.now();
     launchFrom = speed;
     field.classList.add("launch");
+    field.classList.add("zoom-hold");   // the pole stays zoomed in until release()
     tagline.classList.add("launch");
   }
+
+  // Going back to the songs: the pole settles back to normal size
+  function release() { field.classList.remove("zoom-hold"); }
 
   function endGlow() {
     field.classList.remove("launch");
@@ -212,6 +217,7 @@ const Background = (() => {
   return {
     start,
     launch,
+    release,
     aimAt,
     setActivity: (a) => Object.assign(activity, a),
     setBpm: (value) => { bpm = value; },
