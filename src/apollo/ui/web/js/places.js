@@ -28,10 +28,16 @@ const Places = (() => {
 
   const px = (b) => ({ left: b.left + "px", top: b.top + "px", width: b.width + "px", height: b.height + "px" });
 
+  // Animate between two boxes with transform only (a "FLIP"): the screen is laid
+  // out once at its final size and then scaled, which is far cheaper than
+  // resizing it every frame. Its contents stay hidden until it lands.
   function grow(from, to, done) {
     opened.classList.add("show");
     Object.assign(opened.style, px(to));
-    const anim = opened.animate([px(from), px(to)], {
+    const asTransform = (b) =>
+      `translate(${b.left - to.left}px, ${b.top - to.top}px) scale(${b.width / to.width}, ${b.height / to.height})`;
+    opened.style.transformOrigin = "0 0";
+    const anim = opened.animate([{ transform: asTransform(from) }, { transform: asTransform(to) }], {
       duration: Background.reduceMotion.matches ? 1 : ZOOM_MS,
       easing: EASE,
     });
@@ -51,6 +57,7 @@ const Places = (() => {
     shelf.style.transformOrigin = `${cx - s.left}px ${cy - s.top}px`;
     Background.aimAt(cx, cy);
     Background.launch();
+    document.body.classList.add("launching");   // frosting off for the launch (see shelf.css)
 
     inner.replaceChildren();
     const k = document.createElement("span");
@@ -71,6 +78,7 @@ const Places = (() => {
     setTimeout(() => {
       document.body.classList.add("zoomed");
       grow(from, fullBox(), () => {
+        document.body.classList.remove("launching");
         opened.classList.add("settled");
         back.focus();
       });

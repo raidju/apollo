@@ -18,6 +18,7 @@ const Background = (() => {
   // ---------------- Header tagline ----------------
   const PHRASE = "自分の曲で練習する";   // "practice with your own songs"
   let headerOffset = 0;
+  let tagHalf = 0;        // width of one loop of the tagline, measured once
 
   function buildTagline() {
     for (let i = 0; i < 8; i++) {
@@ -25,12 +26,19 @@ const Background = (() => {
       s.textContent = PHRASE + "  ·";
       track.appendChild(s);
     }
+    tagHalf = track.scrollWidth / 2;
   }
 
   // ---------------- Diagonal field ----------------
   const ANGLE = 35;            // degrees: how steep the lines are
   const ROW_H = 46;            // px from one line to the next
-  const ROW_COUNT = (2400 / ROW_H) | 0;
+  // Build only as much pole as the biggest window can show (the whole screen,
+  // zoomed 1.12x, plus a margin). Fewer rows and shorter rows = less lag.
+  const rad = (ANGLE * Math.PI) / 180;
+  const screenW = Math.max(screen.width, window.innerWidth);
+  const screenH = Math.max(screen.height, window.innerHeight);
+  const ROTOR_W = Math.ceil((screenW * Math.cos(rad) + screenH * Math.sin(rad)) * 1.15 + 100);
+  const ROW_COUNT = Math.ceil(((screenW * Math.sin(rad) + screenH * Math.cos(rad)) * 1.15) / ROW_H) + 4;
   const ROW_PHASE = 137;       // each row starts at a different point so they do not line up
   const ROW_PHRASES = [
     ["自分の曲で練習する", "アポロ"],
@@ -45,8 +53,8 @@ const Background = (() => {
 
   const wrap = (i, n) => ((i % n) + n) % n;
 
-  // Each row only needs to be a little wider than the window's diagonal
-  const MIN_HALF = 2300;   // px: covers the visible part of the 2400 px rotor, even when zoomed
+  // Each row's text must cover the full width of the rotor
+  const MIN_HALF = ROTOR_W;
 
   function addWords(track, words) {
     words.forEach((w) => {
@@ -76,6 +84,10 @@ const Background = (() => {
   }
 
   function buildField() {
+    rotor.style.width = ROTOR_W + "px";
+    rotor.style.height = ROW_COUNT * ROW_H + "px";
+    rotor.style.marginLeft = -ROTOR_W / 2 + "px";
+    rotor.style.marginTop = (-ROW_COUNT * ROW_H) / 2 + "px";
     for (let i = 0; i < ROW_COUNT; i++) {
       const el = document.createElement("div");
       const t = document.createElement("div");
@@ -172,8 +184,8 @@ const Background = (() => {
     }
 
     // Header tagline
-    const half = track.scrollWidth / 2;
-    headerOffset = (headerOffset + headerBase() * speed * dt) % half;
+    // (tagHalf is measured once; reading scrollWidth every frame forced extra layout work)
+    headerOffset = (headerOffset + headerBase() * speed * dt) % tagHalf;
     track.style.transform = `translateX(${-headerOffset}px)`;
     tagline.classList.toggle("fast", target > 1.5);
 

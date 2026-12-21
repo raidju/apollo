@@ -10,8 +10,7 @@
 .diag-drift { position: absolute; inset: 0; will-change: transform; }
 .diag-rotor {
   position: absolute; left: 50%; top: 50%;
-  width: 2400px; height: 2400px;
-  margin-left: -1200px; margin-top: -1200px;
+  /* size set by background.js to fit the screen */
 }
 .diag-row {
   height: 46px;
@@ -45,11 +44,12 @@
 .diag-field.busy .diag-track { color: rgba(244, 236, 220, 0.32); }
 
 /* Launch: lime text and lines, and the field pushes toward what was clicked */
-.diag-field .diag-track, .diag-field .diag-row { transition: color 700ms, border-color 700ms; }
+/* No colour fades on the pole: fading thousands of characters repaints every row on every frame.
+   The pole switches to lime and back in one step; the header still fades. */
 .diag-field .diag-drift { transition: transform 800ms cubic-bezier(0.22, 1, 0.36, 1); }
 .diag-field.launch .diag-drift { transform: scale(1.12); transition: transform 900ms cubic-bezier(0.5, 0, 0.75, 0); }
 /* No text-shadow glow here: glowing thousands of characters made the launch stutter */
-.diag-field.launch .diag-track { color: rgba(198, 255, 61, 0.7); transition: color 300ms; }
+.diag-field.launch .diag-track { color: rgba(198, 255, 61, 0.7); }
 .diag-field.launch .diag-row { border-top-color: rgba(198, 255, 61, 0.35); }
 /* After the green fades the pole stays zoomed in until you go back (Tiernan picked version B) */
 .diag-field.zoom-hold .diag-drift { transform: scale(1.12); }
