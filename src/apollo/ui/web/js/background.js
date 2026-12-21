@@ -193,7 +193,8 @@ const Background = (() => {
     }
     textOffset += TEXT_BASE * textSpeed * dt;
     rows.forEach((row) => {
-      const phase = (textOffset + row.contentIndex * ROW_PHASE) % row.half;
+      // contentIndex goes negative as rows recycle, so wrap the phase to stay in 0..half
+      const phase = wrap(textOffset + row.contentIndex * ROW_PHASE, row.half);
       row.track.style.transform = `translateX(${phase - row.half}px)`;
     });
     field.classList.toggle("busy", target > 1.5);
