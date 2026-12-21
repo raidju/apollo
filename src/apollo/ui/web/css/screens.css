@@ -6,10 +6,9 @@
 .opened {
   position: fixed; z-index: 4; display: none; overflow: hidden;
   border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, hsla(var(--hue, 230), 85%, 55%, 0.30), rgba(13, 11, 30, 0.93) 55%);
+  background: linear-gradient(135deg, hsla(var(--hue, 230), 85%, 55%, 0.30), rgba(13, 11, 30, 0.95) 55%);
   border: 1px solid var(--lime);
   box-shadow: var(--glow-lime);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 }
 .opened.show { display: block; }
 .opened-inner {

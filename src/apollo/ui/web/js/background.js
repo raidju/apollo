@@ -44,24 +44,34 @@ const Background = (() => {
 
   const wrap = (i, n) => ((i % n) + n) % n;
 
+  // Each row only needs to be a little wider than the window's diagonal
+  const MIN_HALF = 2300;   // px: covers the visible part of the 2400 px rotor, even when zoomed
+
+  function addWords(track, words) {
+    words.forEach((w) => {
+      const word = document.createElement("span");
+      word.textContent = w;
+      const dot = document.createElement("span");
+      dot.className = "dot";
+      dot.textContent = "・";
+      track.append(word, dot);
+    });
+  }
+
   function fillRow(row, contentIndex) {
     const words = ROW_PHRASES[wrap(contentIndex, ROW_PHRASES.length)];
-    row.track.innerHTML = "";
-    // Two identical halves, each wider than the window, so the loop is seamless
-    for (let r = 0; r < 28; r++) {
-      words.forEach((w) => {
-        const word = document.createElement("span");
-        word.textContent = w;
-        const dot = document.createElement("span");
-        dot.className = "dot";
-        dot.textContent = "・";
-        row.track.append(word, dot);
-      });
-    }
-    row.half = row.track.scrollWidth / 2;
     const accent = ACCENTS[wrap(contentIndex, ACCENTS.length)];
     row.el.className = "diag-row" + (accent ? " " + accent : "");
     row.contentIndex = contentIndex;
+    row.track.replaceChildren();
+    // Measure one set of words, then repeat just enough of them. Two identical
+    // halves make the loop seamless; keeping it short keeps the page fast.
+    addWords(row.track, words);
+    const last = row.track.lastElementChild;
+    const setWidth = last.offsetLeft + last.offsetWidth - row.track.firstElementChild.offsetLeft;
+    const sets = Math.ceil(MIN_HALF / setWidth);
+    for (let i = 1; i < sets * 2; i++) addWords(row.track, words);
+    row.half = setWidth * sets;
   }
 
   function buildField() {

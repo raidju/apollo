@@ -45,10 +45,11 @@
 .diag-field.busy .diag-track { color: rgba(244, 236, 220, 0.32); }
 
 /* Launch: lime text and lines, and the field pushes toward what was clicked */
-.diag-field .diag-track, .diag-field .diag-row { transition: color 700ms, text-shadow 700ms, border-color 700ms; }
-.diag-field .diag-drift { transition: transform 800ms cubic-bezier(0.22, 1, 0.36, 1), filter 800ms; }
-.diag-field.launch .diag-drift { transform: scale(1.12); filter: blur(0.6px); transition: transform 900ms cubic-bezier(0.5, 0, 0.75, 0), filter 900ms; }
-.diag-field.launch .diag-track { color: rgba(198, 255, 61, 0.6); text-shadow: 0 0 10px rgba(198, 255, 61, 0.55); transition: color 300ms, text-shadow 300ms; }
+.diag-field .diag-track, .diag-field .diag-row { transition: color 700ms, border-color 700ms; }
+.diag-field .diag-drift { transition: transform 800ms cubic-bezier(0.22, 1, 0.36, 1); }
+.diag-field.launch .diag-drift { transform: scale(1.12); transition: transform 900ms cubic-bezier(0.5, 0, 0.75, 0); }
+/* No text-shadow glow here: glowing thousands of characters made the launch stutter */
+.diag-field.launch .diag-track { color: rgba(198, 255, 61, 0.7); transition: color 300ms; }
 .diag-field.launch .diag-row { border-top-color: rgba(198, 255, 61, 0.35); }
 
 /* ---------- Header: logo pill, katakana, scrolling tagline ---------- */
@@ -75,7 +76,9 @@
   mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
   transition: color 700ms, text-shadow 700ms;
 }
-.tagline-track { display: flex; gap: 48px; white-space: nowrap; will-change: transform; }
+.tagline-track { display: flex; white-space: nowrap; will-change: transform; }
+/* Space inside each item, not a flex gap, so half the track is exactly one loop (no jump) */
+.tagline-track span { padding-right: 48px; }
 .tagline.fast { color: #fff; }
 .tagline.launch { color: var(--lime); text-shadow: 0 0 16px rgba(198, 255, 61, 0.85); transition: color 200ms, text-shadow 200ms; }
 .head-tools { display: flex; align-items: center; gap: var(--space-2); }
