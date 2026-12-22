@@ -2,14 +2,13 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Optional
 
 import numpy as np
 
 
 @dataclass
 class PitchReading:
-    freq_hz: Optional[float]
+    freq_hz: float | None
     midi: float
     confidence: float
     rms: float
@@ -22,8 +21,8 @@ _THRESHOLD = 0.10
 def detect(
     frame: np.ndarray,
     sample_rate: int = 44100,
-    tau_min: Optional[int] = None,
-    tau_max: Optional[int] = None,
+    tau_min: int | None = None,
+    tau_max: int | None = None,
 ) -> PitchReading:
     """Return a PitchReading for one mono float32 audio frame using the YIN algorithm."""
     if tau_min is None:

@@ -11,6 +11,11 @@ import pathlib
 import subprocess
 import sys
 
+import pytest
+
+# Skip this whole file on a machine without the song-prep packages.
+pytestmark = pytest.mark.usefixtures("song_prep_packages")
+
 
 def _run_python(code: str, model_folder: pathlib.Path) -> subprocess.CompletedProcess:
     env = os.environ.copy()

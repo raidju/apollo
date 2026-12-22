@@ -140,7 +140,7 @@ def _merge_shifted_duplicates(events: list[dict]) -> list[dict]:
         by_midi[e["midi"]].append(e)
 
     merged: list[dict] = []
-    for _midi, group in by_midi.items():
+    for group in by_midi.values():
         group = sorted(group, key=lambda e: e["start_s"])
         current = dict(group[0])
         for e in group[1:]:
@@ -213,7 +213,7 @@ def _merge_same_pitch(events: list[dict]) -> list[dict]:
         by_midi[e["midi"]].append(e)
 
     merged: list[dict] = []
-    for _midi, group in by_midi.items():
+    for group in by_midi.values():
         group = sorted(group, key=lambda e: e["start_s"])
         current = dict(group[0])
         for e in group[1:]:

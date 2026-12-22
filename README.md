@@ -172,7 +172,7 @@ Only Python and uv are installed by hand. Everything else comes from `uv.lock`.
 | [librosa](https://librosa.org/) | Audio helpers used in tests |
 | [mir_eval](https://github.com/mir-evaluation/mir_eval) | Measures transcription accuracy in tests |
 
-UI framework: not chosen yet.
+UI framework: pywebview, for the new GUI being built. The current preview window uses tkinter, which comes with Python.
 
 ### Built from scratch
 
@@ -217,7 +217,10 @@ Core features are targeted for the February state competition.
 Run the tests before pushing:
 ```bash
 uv run pytest
+uv run ruff check
 ```
+
+Tests that need the ML dependencies are skipped if you haven't installed them. GitHub runs the same checks on Windows and Mac for every pull request.
 
 
 ## Constraints
