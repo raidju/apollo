@@ -20,12 +20,12 @@
 - **Calibration** — latency measurement for fair timing. `src/apollo/settings.py` does not exist yet. A manual latency slider comes first.
 - **Section looping** — not started.
 - **Final UI framework** — current GUI is `dev_gui.py` (tkinter), marked temporary in the source. README says "UI framework: not chosen yet."
-- **Chords** — notes are not grouped into chords yet; `chord` is always empty in the chart.
 
 ## Known issues
 
 - UI is a temporary tkinter preview; production framework not chosen.
 - ML extras (torch, Demucs, Basic Pitch) must be installed separately with `uv sync --extra ml`. The exe bundles everything except these song-prep packages (too large to bundle).
 - Separation model (~55 MB) must be downloaded once per machine while online; prep fails offline until this is done.
+- Notes are not grouped into chords yet; `chord` is always empty in the chart.
 - The automatic checks skip the 7 tests that need the ML extras, so song prep is only tested on a computer that has them installed.
 - unconfirmed: the window, microphone, sound, and song prep on an Apple Silicon Mac. The automatic checks there cover only the code behind them.
