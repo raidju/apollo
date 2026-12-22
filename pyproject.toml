@@ -15,6 +15,7 @@ dependencies = [
   "librosa",
   "mir-eval",
   "setuptools<81",
+  "pywebview>=6.0",
 ]
 
 [project.optional-dependencies]

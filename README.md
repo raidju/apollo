@@ -77,6 +77,17 @@ uv run python -m apollo.dev_gui
 
 Opens the same window directly from the source tree. Use this during development.
 
+### New GUI (test build)
+
+```bash
+uv sync --locked
+uv run python -m apollo ui
+```
+
+Opens the new pywebview window: the Shelf with your imported songs, the moving background, the launch zoom, and the Tuner panel (press `T`). The screens are plain HTML, CSS and JavaScript in `src/apollo/ui/web/`; the only Python they can call is `src/apollo/ui/api.py`.
+
+To work on the look without Python or a mic, open `src/apollo/ui/web/index.html` in Chrome or Edge. It shows fake songs and a fake tuner. On Linux, pywebview also needs GTK or Qt installed (see the pywebview docs).
+
 ---
 
 Opens the preview window with three tabs: Tuner, Songs, and Chart.
