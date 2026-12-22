@@ -10,6 +10,7 @@
 - **Prep pipeline** — separate → transcribe → chart runs in a background process (`jobs.start_prep`). Updates `song.json` stages live so the Songs tab can show progress. Tested end-to-end in `tests/test_prep.py`.
 - **Chart display** — scrollable guitar tab (Tkinter canvas), color-coded by string, fret numbers shown.
 - **Scoring a recording** — `uv run python -m apollo score CHART.json RECORDING.wav` finds every note played in a WAV file (`onsets`), grades it against the chart (`scoring`: perfect, good, early, late, wrong_pitch, miss), and prints hit %, perfect %, average timing, and extra notes. `--latency-ms` removes a known audio delay; `--save` writes the full result as JSON. Runs about 10× faster than real time. Tested in `tests/test_onsets.py`, `tests/test_scoring.py`, `tests/test_playalong.py`.
+- **Genre benchmark** — `uv run python -m apollo.benchmark.run` makes 11 short original clips in different styles (rock, downtuned metal, trance, chiptune and more) with known notes, runs them through the real prep code, and prints how many notes came out right. Needs the ML extras and the separation model. Scoring and clips are tested in `tests/test_benchmark.py`; rules checked on random notes are in `tests/test_note_rules.py`.
 - **Backing track playback** — plays from the Chart tab with an animated play line and per-note highlight.
 - **Windows exe** — PyInstaller build via `apollo.spec` produces `launch/Apollo.exe`.
 
@@ -22,6 +23,8 @@
 
 ## Known issues
 
+- Note finding is weak outside clean guitar parts. Measured by the genre benchmark: fast repeated notes are merged into one, chords lose their octave notes, notes below low E are dropped, and a synth lead is missed because only the guitar track is charted. The first three are marked as expected failures in `tests/test_note_rules.py`.
+- Separating the same song twice gives slightly different notes, because Demucs starts at a random offset.
 - UI is a temporary tkinter preview; production framework not chosen.
 - ML extras (torch, Demucs, Basic Pitch) must be installed separately with `uv sync --extra ml`. The exe bundles everything except torch and Demucs (too large to bundle).
 - Separation model (~55 MB) must be downloaded once per machine while online; prep fails offline until this is done.

@@ -20,3 +20,6 @@ desktop.ini
 # Local song library (imported audio and prep output)
 songs/
 launch/*.exe
+
+# Genre benchmark audio and results
+benchmark_output/
