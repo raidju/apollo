@@ -87,3 +87,14 @@ def test_tuner_returns_none_on_silence() -> None:
     silent = PitchReading(freq_hz=None, midi=0.0, confidence=0.0, rms=0.0)
     result = tuner.update(silent)
     assert result is None
+
+
+# --- high notes are not mistaken for lower ones ---
+
+@pytest.mark.parametrize("midi", [59, 62, 64, 66])   # B string up to the top of the pitch range
+def test_noisy_high_note_is_not_read_an_octave_low(midi: int) -> None:
+    freq_hz = 440.0 * 2 ** ((midi - 69) / 12)
+    noise = np.random.default_rng(1).standard_normal(FRAME_SIZE).astype(np.float32)
+    reading = detect(sine_frame(freq_hz) + 0.2 * noise, SAMPLE_RATE)
+    assert round(reading.midi) == midi
+    assert reading.confidence >= 0.8
