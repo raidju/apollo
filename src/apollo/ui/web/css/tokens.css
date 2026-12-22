@@ -1,0 +1,88 @@
+/* =====================================================================
+   Apollo design tokens (Night theme)
+   Every color, font, size, and timing in the app comes from this file.
+   To restyle the whole app (for example from new concept art),
+   change the values here, not in app.css.
+   ===================================================================== */
+
+@font-face { font-family: "Dela Gothic One"; src: url("../fonts/DelaGothicOne-Regular.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "DotGothic16"; src: url("../fonts/DotGothic16-Regular.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Space Mono"; font-weight: 700; src: url("../fonts/SpaceMono-Bold.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Zen Kaku Gothic New"; font-weight: 500; src: url("../fonts/ZenKakuGothicNew-Medium.woff2") format("woff2"); font-display: block; }
+/* Small cut-down Japanese fonts: they only hold the characters Apollo shows.
+   If you change the Japanese text, these files must be made again. */
+@font-face { font-family: "Dela JP"; src: url("../fonts/DelaJP.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Dot JP"; src: url("../fonts/DotJP.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Dot JP2"; src: url("../fonts/DotJP2.woff2") format("woff2"); font-display: block; }
+
+:root {
+  /* ---- Surfaces ---- */
+  --ground: #0d0b1e;          /* window background */
+  --ground-raised: #1a1636;   /* panels, inputs, tab area */
+  --ground-sunk: #08071a;     /* title bar, status bar */
+  --line: #3a3466;            /* 1px dividers and outlines (no cards, no shadows) */
+  --line-strong: #5a5296;
+
+  /* ---- Text ---- */
+  --ink: #f4ecdc;             /* main text */
+  --ink-muted: #a59fc4;       /* labels, hints */
+  --ink-faint: #6e6896;       /* disabled */
+
+  /* ---- Neons: each one has one job ---- */
+  --blue: #3550ff;            /* primary action fill */
+  --blue-text: #7c93ff;       /* links, focus, selected text */
+  --magenta: #ff3d8b;         /* brand accent, the sticker, destructive */
+  --magenta-text: #ff6aa6;
+  --lime: #c6ff3d;            /* "live" things: playhead, hit line, recording */
+  --violet: #8a5cff;          /* lessons and sections */
+
+  /* ---- Practice feedback (quiet, not game-like) ---- */
+  --ok: #7fe0a0;              /* on time, right note */
+  --warn: #ffc65c;            /* a little early or late */
+  --miss: #ff7a7a;            /* wrong note or missed */
+
+  /* ---- Glow: the only "shadow" allowed ---- */
+  --glow-lime: 0 0 18px rgba(198, 255, 61, 0.55);
+  --glow-blue: 0 0 16px rgba(53, 80, 255, 0.6);
+  --glow-magenta: 0 0 16px rgba(255, 61, 139, 0.55);
+
+  /* ---- Fonts: each one has one job ---- */
+  --font-display: "Dela Gothic One", sans-serif;   /* logo, song titles, big numbers */
+  --font-pixel: "DotGothic16", monospace;          /* labels, tags, keyboard hints */
+  --font-body: "Zen Kaku Gothic New", sans-serif;  /* sentences and buttons */
+  --font-mono: "Space Mono", monospace;            /* times, ms, tab fret numbers */
+
+  /* ---- Type scale (px) ---- */
+  --text-xs: 11px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 20px;
+  --text-xl: 30px;
+  --text-hero: 44px;
+
+  /* ---- Spacing: multiples of 4 ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* ---- Shape: rounded corners (team decision, Dec 20) ---- */
+  --radius-lg: 20px;          /* the frosted body and opened screens */
+  --radius: 12px;             /* panels and drawers */
+  --radius-sm: 8px;           /* buttons, song covers, chips */
+  --radius-pill: 999px;       /* the Apollo logo pill */
+  --border: 1px solid var(--line);
+
+  /* ---- Motion (ms) ---- */
+  --fast: 120ms;              /* button press, hover, toggle */
+  --medium: 180ms;            /* panel slide, popover, toast */
+  --slow: 260ms;              /* changing places (Shelf to Workbench) */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Respect the operating system's "reduce motion" setting */
+@media (prefers-reduced-motion: reduce) {
+  :root { --fast: 0ms; --medium: 0ms; --slow: 0ms; }
+}

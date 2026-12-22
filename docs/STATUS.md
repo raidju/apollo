@@ -2,7 +2,7 @@
 
 ## What works
 
-- **Tuner** — live pitch detection (YIN algorithm), note name, cents sharp/flat, suggested guitar string. All open-string, silence, noise, and display tests pass (`tests/test_pitch_tuner.py`).
+- **Tuner** — live pitch detection (YIN algorithm), note name, cents sharp/flat, suggested guitar string. The display is smoothed so it stays steady: it averages the last 0.3 s, ignores the first moment of a pluck, holds the last note for 0.5 s when the sound fades, and shows whole cents. Tested in `tests/test_pitch_tuner.py` and `tests/test_tuner_steady.py`.
 - **Song import** — WAV, MP3, MP4 accepted. Content-addressed by SHA-256 so importing the same file twice does nothing. Tested in `tests/test_prep.py`.
 - **Instrument separation** — Demucs `htdemucs_6s` on CPU, offline after one model download. Real code in `src/apollo/separate.py`. Requires `uv sync --extra ml` and `uv run python -m apollo.separate --download` once per machine.
 - **Transcription** — Basic Pitch turns the isolated stem into a note list. Real code in `src/apollo/transcribe.py`. Requires ML extras.
