@@ -126,6 +126,7 @@ Fill in an owner and a reviewer before any real code is written. The reviewer is
 | lead_track | Picks which separated track the chart is made from, for P3 and P4 | | |
 | transcribe | P4 | | |
 | chart | P5 | | |
+| tuning | Works out the guitar tuning for P5 | | |
 | jobs | Runs the prep steps in a background process with progress and cancel | | |
 | audio_io | L2 and T1 | | |
 | pitch | L3 and T2 | | |
