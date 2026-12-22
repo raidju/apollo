@@ -21,3 +21,6 @@ desktop.ini
 songs/
 settings.json
 launch/*.exe
+
+# Genre benchmark audio and results
+benchmark_output/

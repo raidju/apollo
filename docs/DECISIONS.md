@@ -7,3 +7,4 @@ One line per decision: date — decision — why.
 - 2026-09 — tested setup script instead of Docker — lower risk across six machines
 - 2026-10 — architecture and handoff formats fixed in docs/ARCHITECTURE.md — modules can be built separately
 - 2026-11-09 — the name is Apollo everywhere — one name in code, docs, and the presentation
+- 2026-12-22 — songs below low E get a chart in a low tuning; moving the notes up an octave is a setting the player can choose — pitches match the song by default, and nobody is forced to retune
