@@ -25,11 +25,12 @@ from apollo.benchmark.accuracy import DEFAULT_WINDOW_S, NoteAccuracy, compare_no
 from apollo.benchmark.clips import RECIPES, Clip, ClipRecipe, make_clip
 from apollo.benchmark.instruments import SAMPLE_RATE
 from apollo.chart import build_chart
+from apollo.lead_track import find_source_stem
 from apollo.separate import separate
 from apollo.store import SongStore
 from apollo.transcribe import transcribe
 
-TARGET = "guitar"  # the only stem the app makes a chart from today
+TARGET = "guitar"  # the app's chart, whichever track it decides to read it from
 MELODY_STEMS = ("guitar", "other", "piano", "bass", "vocals")
 
 
@@ -65,6 +66,7 @@ def run_clip(recipe: ClipRecipe, store: SongStore, window_s: float, fresh: bool)
         "like": recipe.like,
         "lead_alone": {"raw": _as_dict(score(lead_raw)), "chart": _as_dict(score(lead_chart))},
         "full_song": by_stem,
+        "picked_stem": find_source_stem(song_id, TARGET, store),
         "lead_share_by_stem": _lead_share_by_stem(clip, song_id, store),
     }
 
@@ -130,14 +132,15 @@ def _as_dict(accuracy: NoteAccuracy) -> dict:
 
 def print_results(results: list[dict]) -> None:
     print("\nScore runs from 0 to 100. 'heard' is how many real notes the note finder got right;")
-    print("'charted' is how many of those are still right in the finished guitar chart.\n")
+    print("'charted' is how many are right in the finished guitar chart. 'picked' is the track")
+    print("the app read that chart from.\n")
     print(
-        f"{'':<30}{'':>6} |{'lead alone':^22} |{'full song, guitar chart':^50} |"
+        f"{'':<30}{'':>6} |{'lead alone':^22} |{"full song, app's guitar chart":^50} |"
     )
     print(
         f"{'style':<30}{'notes':>6} |{'heard':>7}{'charted':>8}{'score':>7} |"
         f"{'heard':>7}{'charted':>8}{'octave':>7}{'wrong':>6}{'missed':>7}{'extra':>6}{'score':>7}   |"
-        f" best track     | lead went to"
+        f" picked   | best other track | lead went to"
     )
     for row in results:
         print(_result_line(row))
@@ -147,7 +150,8 @@ def _result_line(row: dict) -> str:
     alone = row["lead_alone"]
     song = row["full_song"][TARGET]
     chart = song["chart"]
-    best_stem = max(row["full_song"], key=lambda stem: row["full_song"][stem]["chart"]["score"])
+    others = [stem for stem in row["full_song"] if stem != TARGET]
+    best_stem = max(others, key=lambda stem: row["full_song"][stem]["chart"]["score"])
     best_score = row["full_song"][best_stem]["chart"]["score"]
     shares = sorted(row["lead_share_by_stem"].items(), key=lambda item: -item[1])
     where = ", ".join(f"{stem} {share:.0f}%" for stem, share in shares[:2])
@@ -156,7 +160,7 @@ def _result_line(row: dict) -> str:
         f"{alone['raw']['correct']:>7}{alone['chart']['correct']:>8}{alone['chart']['score']:>7.0f} |"
         f"{song['raw']['correct']:>7}{chart['correct']:>8}{chart['wrong_octave']:>7}"
         f"{chart['wrong_note']:>6}{chart['missed']:>7}{chart['extra']:>6}{chart['score']:>7.0f}   |"
-        f" {best_stem:<8}{best_score:>5.0f}  | {where}"
+        f" {row['picked_stem']:<8} | {best_stem:<8}{best_score:>5.0f}    | {where}"
     )
 
 
