@@ -212,7 +212,7 @@ The chart module guarantees, and the tests check:
 2. Every note has `end_s` after `start_s`.
 3. For guitar, `tuning[string] + capo + fret == midi`.
 4. No two notes overlap on the same string.
-5. Notes the instrument can't play are dropped, never moved up or down an octave.
+5. Notes the instrument can't play are dropped, never moved up or down an octave, unless the player chose `low_note_mode: "shift"`.
 
 Notes that belong to one chord share a `chord` number and the same `start_s`.
 
