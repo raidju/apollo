@@ -9,11 +9,14 @@
 // =====================================================================
 
 const Bridge = (() => {
-  // Wait for pywebview, or give up after 1.5 s and use fake data
+  // Apollo's window serves the page over http, so there it waits for Python
+  // however long that takes. Opened as a file in a browser, it uses fake data.
+  // It must never guess: a slow start would show fake songs in the real app.
+  const openedAsFile = location.protocol === "file:";
   const ready = new Promise((resolve) => {
+    if (openedAsFile) return resolve("fake");
     if (window.pywebview && window.pywebview.api) return resolve("python");
     window.addEventListener("pywebviewready", () => resolve("python"));
-    setTimeout(() => resolve("fake"), 1500);
   });
 
   async function call(name, ...args) {
