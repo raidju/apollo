@@ -157,6 +157,12 @@ const Background = (() => {
     tagline.classList.remove("launch");
   }
 
+  // Only the look of a launch, without its motion (used by the startup rehearsal)
+  function showLaunchColours(on) {
+    field.classList.toggle("launch", on);
+    tagline.classList.toggle("launch", on);
+  }
+
   // Aim the field's zoom at a point on screen (the thing that was clicked)
   function aimAt(x, y) { drift.style.transformOrigin = `${x}px ${y}px`; }
 
@@ -230,6 +236,7 @@ const Background = (() => {
     start,
     launch,
     release,
+    showLaunchColours,
     aimAt,
     setActivity: (a) => Object.assign(activity, a),
     setBpm: (value) => { bpm = value; },

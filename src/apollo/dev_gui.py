@@ -46,8 +46,6 @@ STRING_SPACING = 30      # chart: vertical pixels between strings
 CHART_TOP_MARGIN = 50    # chart: y coordinate of the topmost string line
 NOTE_BAR_HEIGHT = 5      # chart: half-height of note rectangles
 
-MIN_CONFIDENCE = 0.8  # tuner: readings below this are skipped — tuned by testing
-
 SAMPLE_RATE = 44100
 FRAME_SIZE = 4096    # samples fed to pitch.detect() each poll
 BLOCK_SIZE = 2048    # sounddevice callback blocksize
@@ -386,11 +384,7 @@ class TunerTab:
         if len(buf_copy) >= FRAME_SIZE:
             frame = np.array(buf_copy[-FRAME_SIZE:], dtype=np.float32)
             reading = detect(frame)
-            if reading.confidence >= MIN_CONFIDENCE:
-                display = self._tuner.update(reading)
-            else:
-                display = None
-            self._update_display(display)
+            self._update_display(self._tuner.update(reading))
         self._root.after(POLL_MS, self._poll_pitch)
 
     def _update_display(self, display: TunerDisplay | None) -> None:
@@ -404,10 +398,9 @@ class TunerTab:
             return
 
         self._note_label.config(text=display.note_name)
-        sign = "+" if display.cents >= 0 else ""
         needle_color = COLORS["green"] if display.in_tune else COLORS["orange"]
         self._cents_label.config(
-            text=f"{sign}{display.cents:.1f} ¢",
+            text=f"{round(display.cents):+d} ¢",
             fg=needle_color,
         )
         self._string_label.config(text=string_name(display.likely_string))

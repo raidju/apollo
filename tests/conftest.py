@@ -1,14 +1,21 @@
 """
-conftest.py — generates tests/fixtures/sample.wav if it does not exist.
+conftest.py — setup shared by all the tests.
 
-Uses only the standard library (wave, math, struct). No external packages.
+- Generates tests/fixtures/sample.wav if it does not exist.
+- Skips the song-prep tests on machines without the song-prep packages.
 """
+import importlib.util
 import math
 import pathlib
 import struct
 import wave
 
+import pytest
+
 FIXTURES = pathlib.Path(__file__).parent / "fixtures"
+
+# The packages that `uv sync --locked --extra ml` adds.
+SONG_PREP_PACKAGES = ("basic_pitch", "demucs", "onnxruntime")
 
 
 def _make_sample_wav() -> None:
@@ -32,3 +39,11 @@ def _make_sample_wav() -> None:
 
 
 _make_sample_wav()
+
+
+@pytest.fixture
+def song_prep_packages() -> None:
+    """Skip a test that needs the song-prep packages when they aren't installed."""
+    for name in SONG_PREP_PACKAGES:
+        if importlib.util.find_spec(name) is None:
+            pytest.skip(f"{name} is not installed (uv sync --locked --extra ml)")

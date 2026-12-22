@@ -37,7 +37,8 @@ const App = (() => {
     const mode = await Bridge.ready;
     document.getElementById("modeNote").textContent =
       mode === "python" ? "Offline" : "Browser preview · fake songs";
-    Shelf.refresh();
+    await Shelf.refresh().catch(() => {});   // the window must open even if the songs fail to load
+    Shelf.rehearseZoom();
   });
 
   return { toast };
