@@ -1,0 +1,41 @@
+"""Tests for the saved latency setting."""
+
+import json
+
+import pytest
+
+from apollo.settings import Settings, load_settings, save_settings
+
+
+def test_saved_latency_comes_back(tmp_path) -> None:
+    path = tmp_path / "settings.json"
+    save_settings(Settings(latency_ms=42.0), path)
+    assert load_settings(path).latency_ms == 42.0
+    assert json.loads(path.read_text())["schema_version"] == 1
+    assert list(tmp_path.iterdir()) == [path]  # no temp file left behind
+
+
+def test_no_file_yet_gives_zero(tmp_path) -> None:
+    assert load_settings(tmp_path / "settings.json").latency_ms == 0.0
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "{half a fi",
+        "[]",
+        '{"schema_version": 1}',
+        '{"schema_version": 9, "latency_ms": 5}',
+    ],
+)
+def test_damaged_file_gives_zero_instead_of_crashing(tmp_path, text: str) -> None:
+    path = tmp_path / "settings.json"
+    path.write_text(text)
+    assert load_settings(path).latency_ms == 0.0
+
+
+def test_silly_values_are_limited(tmp_path) -> None:
+    path = tmp_path / "settings.json"
+    save_settings(Settings(latency_ms=99999), path)
+    assert load_settings(path).latency_ms == 500.0
