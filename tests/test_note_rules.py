@@ -118,13 +118,11 @@ def test_scoring_counts_every_note_exactly_once(real, detected):
 # strict=True reports it, and the xfail line comes off.
 
 
-@pytest.mark.xfail(strict=True, reason="touching repeats of one pitch are merged into one note")
 def test_fast_repeated_notes_stay_separate():
     events = [_event(i * 110, 110, 69, 80) for i in range(8)]
     assert len(_chart_for(events)["notes"]) == 8
 
 
-@pytest.mark.xfail(strict=True, reason="notes an octave apart are always treated as one")
 def test_power_chord_keeps_its_top_octave():
     events = [_event(0, 500, 45, 80), _event(0, 500, 52, 80), _event(0, 500, 57, 75)]
     charted = {note["midi"] for note in _chart_for(events)["notes"]}

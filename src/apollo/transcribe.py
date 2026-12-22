@@ -1,5 +1,9 @@
 from apollo.store import SongStore
 
+# Basic Pitch skips notes shorter than 128 ms unless told otherwise, which
+# loses fast picking. A sixteenth note at 180 BPM lasts 83 ms.
+_SHORTEST_NOTE_MS = 50
+
 
 def transcribe(song_id: str, target: str, store: SongStore) -> None:
     """Run Basic Pitch on stems/<target>.wav and write notes/<target>.json.
@@ -11,7 +15,9 @@ def transcribe(song_id: str, target: str, store: SongStore) -> None:
     from basic_pitch import ICASSP_2022_MODEL_PATH
 
     stem = store.stem_path(song_id, target)
-    _model_output, _midi_data, note_events = predict(str(stem), ICASSP_2022_MODEL_PATH)
+    _model_output, _midi_data, note_events = predict(
+        str(stem), ICASSP_2022_MODEL_PATH, minimum_note_length=_SHORTEST_NOTE_MS,
+    )
 
     events = []
     for start_s, end_s, pitch_midi, amplitude, _bends in note_events:
