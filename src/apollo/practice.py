@@ -98,11 +98,16 @@ def _group_strums(notes: list[dict]) -> list[list[dict]]:
     """Group notes that start almost together, in time order."""
     strums: list[list[dict]] = []
     for note in sorted(notes, key=lambda n: n["start_s"]):
-        if strums and note["start_s"] - strums[-1][-1]["start_s"] <= SAME_STRUM_S:
+        if strums and _gap_s(strums[-1][-1], note) <= SAME_STRUM_S:
             strums[-1].append(note)
         else:
             strums.append([note])
     return strums
+
+
+def _gap_s(earlier: dict, later: dict) -> float:
+    """Time between two note starts, rounded so exactly 40 ms counts as 40 ms."""
+    return round(later["start_s"] - earlier["start_s"], 4)
 
 
 def practice_chart(chart: dict, section: Section, clock: PracticeClock) -> dict:
