@@ -109,13 +109,21 @@ def practice_chart(chart: dict, section: Section, clock: PracticeClock) -> dict:
     """Copy the chart, keeping only the section's notes, moved into clip time.
 
     Note ids stay the same, so grades still point at the right notes in the song.
+    Notes of one strum get the same chord number and start, because slowing them
+    down would otherwise spread them out until they looked like separate notes.
     """
+    chosen = [
+        note
+        for note in chart["notes"]
+        if section.start_s <= note["start_s"] < section.end_s
+    ]
     moved = []
-    for note in chart["notes"]:
-        if section.start_s <= note["start_s"] < section.end_s:
-            start_s = clock.to_clip_time(note["start_s"])
+    for number, strum in enumerate(_group_strums(chosen)):
+        chord = number if len(strum) > 1 else None
+        start_s = clock.to_clip_time(strum[0]["start_s"])
+        for note in strum:
             end_s = clock.to_clip_time(note["end_s"])
-            moved.append({**note, "start_s": start_s, "end_s": end_s})
+            moved.append({**note, "start_s": start_s, "end_s": end_s, "chord": chord})
     return {**chart, "notes": moved}
 
 

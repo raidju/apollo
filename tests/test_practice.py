@@ -103,6 +103,19 @@ def test_practice_chart_keeps_only_the_section_and_the_note_ids():
     assert CHART["notes"][1]["start_s"] == 2.0  # the song's own chart is untouched
 
 
+def test_slowed_strum_is_still_one_strum():
+    """At 50%, strings 40 ms apart would spread to 80 ms and look like two notes."""
+    strum = [_note(0, 1.00, 2.0, 40), _note(1, 1.04, 2.0, 47)]
+    chart = {**CHART, "notes": strum + [_note(2, 3.0, 3.5)]}
+    section = Section(1.0, 3.5)
+    moved = practice.practice_chart(chart, section, PracticeClock(1.0, 50))["notes"]
+
+    assert moved[0]["chord"] is not None
+    assert moved[0]["chord"] == moved[1]["chord"]
+    assert moved[0]["start_s"] == moved[1]["start_s"] == practice.LEAD_IN_S
+    assert moved[2]["chord"] is None
+
+
 # ── lessons ──────────────────────────────────────────────────────────────
 
 
