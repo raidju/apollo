@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
+from typing import Optional
 
 from apollo.pitch import PitchReading
 
@@ -34,7 +35,7 @@ class Tuner:
     def __init__(self, history_size: int = 5) -> None:
         self._history: deque[float] = deque(maxlen=history_size)
 
-    def update(self, reading: PitchReading) -> TunerDisplay | None:
+    def update(self, reading: PitchReading) -> Optional[TunerDisplay]:
         if reading.freq_hz is None:
             return None
 

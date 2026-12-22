@@ -172,7 +172,7 @@ Only Python and uv are installed by hand. Everything else comes from `uv.lock`.
 | [librosa](https://librosa.org/) | Audio helpers used in tests |
 | [mir_eval](https://github.com/mir-evaluation/mir_eval) | Measures transcription accuracy in tests |
 
-UI framework: pywebview, for the new GUI being built. The current preview window uses tkinter, which comes with Python.
+UI framework: not chosen yet.
 
 ### Built from scratch
 

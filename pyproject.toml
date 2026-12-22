@@ -51,8 +51,9 @@ dev = [
 ]
 
 [tool.ruff.lint]
-# Import order is left out until the whole repo is reformatted in one go.
-ignore = ["I001"]
+# Two style-only rules are left out until the whole repo is reformatted in one go:
+# import order, and writing "X | None" instead of Optional[X].
+ignore = ["I001", "UP045"]
 
 [tool.ruff.lint.per-file-ignores]
 # The ffmpeg exit code is checked by hand, to show ffmpeg's own error message.

@@ -19,7 +19,7 @@
 - **Live play-along scoring** — the "Score my playing" button in the Chart tab is still disabled. Next: `audio_io` plays the backing track and records at the same time, then the button and a results screen.
 - **Calibration** — latency measurement for fair timing. `src/apollo/settings.py` does not exist yet. A manual latency slider comes first.
 - **Section looping** — not started.
-- **New GUI** — will use pywebview (HTML and CSS screens in a desktop window). Until it replaces it, the app opens `dev_gui.py` (tkinter), marked temporary in the source.
+- **Final UI framework** — current GUI is `dev_gui.py` (tkinter), marked temporary in the source. README says "UI framework: not chosen yet."
 - **Chords** — notes are not grouped into chords yet; `chord` is always empty in the chart.
 
 ## Known issues
