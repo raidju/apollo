@@ -82,6 +82,14 @@ const Shelf = (() => {
     });
   }
 
+  // Warm up the launch zoom while the start cover is still up (see places.js)
+  function rehearseZoom() {
+    const states = ["done", "running", "failed", "pending"];
+    const steps = states.map((state) => ({ name: "File", state }));
+    const source = grid.querySelector(".cover") || grid;
+    return Places.rehearse(source, (inner) => inner.append(flowchart(steps)));
+  }
+
   // The prep steps as a small flowchart: File → Split → Notes → Tab
   function flowchart(steps) {
     const flow = document.createElement("div");
@@ -104,5 +112,5 @@ const Shelf = (() => {
     return flow;
   }
 
-  return { refresh };
+  return { refresh, rehearseZoom };
 })();
