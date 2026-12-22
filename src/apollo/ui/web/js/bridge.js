@@ -59,7 +59,7 @@ const Bridge = (() => {
     tuner_reading() {
       // A string that drifts in and out of tune around A2
       const t = (Date.now() - started) / 1000;
-      const cents = Math.round(18 * Math.sin(t * 0.7) * 10) / 10;
+      const cents = Math.round(18 * Math.sin(t * 0.7));
       return { note: "A2", cents, string: 1, in_tune: Math.abs(cents) <= 5 };
     },
   };
