@@ -4,6 +4,9 @@ Command line entry point.
   python -m apollo                                   open the app
   python -m apollo score CHART.json RECORDING.wav    score a recording
       [--latency-ms N] [--save RESULT.json]
+  python -m apollo practice SONG_ID                  play along live and get a score
+      [--latency-ms N] [--songs FOLDER]
+  python -m apollo latency N                         save this computer's audio delay
 """
 
 from __future__ import annotations
@@ -11,7 +14,13 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
+
+from apollo.scoring import usual_timing_error_ms
+from apollo.settings import clamp_latency, load_settings, save_settings
+
+SETTINGS_FILE = Path("settings.json")  # next to the songs folder
 
 
 def _score_command(args: argparse.Namespace) -> int:
@@ -27,6 +36,67 @@ def _score_command(args: argparse.Namespace) -> int:
             json.dumps(score.to_dict(), indent=2), encoding="utf-8"
         )
         print(f"Saved to {args.save}")
+    return 0
+
+
+def _practice_command(args: argparse.Namespace) -> int:
+    """Play a prepped song's backing track, listen to the mic, and print the score."""
+    from apollo.live_practice import LivePractice
+    from apollo.store import SongStore
+
+    store = SongStore(args.songs)
+    if not store.chart_path(args.song_id, "guitar").exists():
+        print(f"No finished guitar chart for song {args.song_id} in {args.songs}")
+        return 1
+
+    latency_ms = args.latency_ms
+    if latency_ms is None:
+        latency_ms = load_settings(SETTINGS_FILE).latency_ms
+
+    practice = LivePractice(
+        store.read_chart(args.song_id, "guitar"),
+        store.backing_path(args.song_id, "guitar"),
+        latency_ms,
+    )
+    error = practice.start()
+    if error:
+        print(error)
+        return 1
+
+    print("Playing. Press Ctrl+C to stop early.")
+    try:
+        while not practice.status()["finished"]:
+            time.sleep(0.1)
+    except KeyboardInterrupt:
+        pass
+    practice.stop()
+
+    if practice.error:
+        print(practice.error)
+    _print_score(practice.score)
+    _print_timing_tip(practice.score, latency_ms)
+    return 0
+
+
+def _print_timing_tip(score, latency_ms: float) -> None:
+    """Say how early or late the player usually was, to help set the latency."""
+    offset_ms = usual_timing_error_ms(score.results)
+    if offset_ms is None:
+        return
+    side = "late" if offset_ms > 0 else "early"
+    print(f"Usually:  {abs(offset_ms):.0f} ms {side}")
+    print(
+        "If that felt on time, run: "
+        f"python -m apollo latency {clamp_latency(latency_ms + offset_ms):.0f}"
+    )
+
+
+def _latency_command(args: argparse.Namespace) -> int:
+    """Save the latency setting."""
+    settings = load_settings(SETTINGS_FILE)
+    settings.latency_ms = clamp_latency(args.ms)
+    save_settings(settings, SETTINGS_FILE)
+    print(f"Latency set to {settings.latency_ms:.0f} ms")
     return 0
 
 
@@ -49,6 +119,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="apollo")
     commands = parser.add_subparsers(dest="command")
 
+    practice = commands.add_parser("practice", help="play along live and get a score")
+    practice.add_argument("song_id", help="name of the song's folder inside songs/")
+    practice.add_argument("--songs", default="songs", help="where songs are kept")
+    practice.add_argument(
+        "--latency-ms", type=float, help="use this instead of the saved latency"
+    )
+
+    latency = commands.add_parser("latency", help="save this computer's audio delay")
+    latency.add_argument("ms", type=float, help="milliseconds, -500 to 500")
+
     score = commands.add_parser("score", help="score a recording against a chart")
     score.add_argument(
         "chart", help="chart JSON file, e.g. songs/<id>/chart/guitar.json"
@@ -60,6 +140,10 @@ def main(argv: list[str] | None = None) -> int:
     score.add_argument("--save", help="also save the full result as JSON here")
 
     args = parser.parse_args(argv)
+    if args.command == "practice":
+        return _practice_command(args)
+    if args.command == "latency":
+        return _latency_command(args)
     if args.command == "score":
         return _score_command(args)
 
