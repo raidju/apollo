@@ -6,7 +6,6 @@ list that breaks it.
 import pathlib
 import tempfile
 
-import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -113,9 +112,7 @@ def test_scoring_counts_every_note_exactly_once(real, detected):
     assert 0 <= result.score <= 100
 
 
-# ── known problems, measured by the genre benchmark ────────────────────
-# Each is expected to fail today. When a fix lands, the test starts passing,
-# strict=True reports it, and the xfail line comes off.
+# ── problems the genre benchmark found, now fixed ──────────────────────
 
 
 def test_fast_repeated_notes_stay_separate():
@@ -129,14 +126,12 @@ def test_power_chord_keeps_its_top_octave():
     assert charted == {45, 52, 57}
 
 
-@pytest.mark.xfail(strict=True, reason="the higher octave is thrown away, then the low one is unplayable")
 def test_octave_doubled_low_riff_is_not_lost():
     events = [_event(0, 500, 38, 80), _event(0, 500, 50, 60)]
-    charted = {note["midi"] for note in _chart_for(events)["notes"]}
-    assert charted == {50}
+    assert {note["midi"] for note in _chart_for(events)["notes"]} == {38}
+    assert {note["midi"] for note in _chart_for(events, "shift")["notes"]} == {50}
 
 
-@pytest.mark.xfail(strict=True, reason="the tuning is fixed to standard, so lower notes are dropped")
 def test_drop_d_low_note_is_charted():
     events = [_event(0, 500, 38, 80)]
     assert len(_chart_for(events)["notes"]) == 1

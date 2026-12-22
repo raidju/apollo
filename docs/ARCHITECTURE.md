@@ -126,6 +126,7 @@ Fill in an owner and a reviewer before any real code is written. The reviewer is
 | lead_track | Picks which separated track the chart is made from, for P3 and P4 | | |
 | transcribe | P4 | | |
 | chart | P5 | | |
+| tuning | Works out the guitar tuning for P5 | | |
 | jobs | Runs the prep steps in a background process with progress and cancel | | |
 | audio_io | L2 and T1 | | |
 | pitch | L3 and T2 | | |
@@ -211,7 +212,7 @@ The chart module guarantees, and the tests check:
 2. Every note has `end_s` after `start_s`.
 3. For guitar, `tuning[string] + capo + fret == midi`.
 4. No two notes overlap on the same string.
-5. Notes the instrument can't play are dropped, never moved up or down an octave.
+5. Notes the instrument can't play are dropped, never moved up or down an octave, unless the player chose `low_note_mode: "shift"`.
 
 Notes that belong to one chord share a `chord` number and the same `start_s`.
 
