@@ -228,7 +228,10 @@ Core features are targeted for the February state competition.
 Run the tests before pushing:
 ```bash
 uv run pytest
+uv run ruff check
 ```
+
+Tests that need the ML dependencies are skipped if you haven't installed them. GitHub runs the same checks on Windows and Mac for every pull request.
 
 
 ## Constraints

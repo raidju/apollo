@@ -1,0 +1,50 @@
+# Runs the tests on Windows and Mac, and checks the code for common mistakes.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main, "ryoko/**"]
+
+permissions:
+  contents: read
+
+env:
+  # The oldest uv version the README allows.
+  UV_VERSION: "0.12.19"
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.name }})
+    strategy:
+      # Let one system finish even if the other fails.
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+          - name: Mac
+            os: macos-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      # Without the song-prep packages, so the tests that need them are skipped.
+      - run: uv sync --locked
+      - run: uv run --no-sync pytest -rs
+
+  lint:
+    name: Code check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      # Only the developer tools: the check doesn't need the app's own packages.
+      - run: uv sync --locked --only-group dev
+      - run: uv run --no-sync ruff check

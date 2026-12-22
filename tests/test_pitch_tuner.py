@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from apollo.pitch import PitchReading, detect
-from apollo.tuner import STANDARD_TUNING, Tuner
+from apollo.tuner import Tuner
 
 SAMPLE_RATE = 44100
 FRAME_SIZE = 4096
