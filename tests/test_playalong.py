@@ -12,7 +12,7 @@ import pytest
 import soundfile
 
 from apollo.__main__ import main as cli_main
-from apollo.playalong import score_recording
+from apollo.playalong import played_notes_from_file, score_recording
 
 SAMPLE_RATE = 44100
 
@@ -83,6 +83,27 @@ def chart_file(tmp_path):
 
 def chart_times() -> list[tuple[float, int]]:
     return [(FIRST_NOTE_S + i * NOTE_GAP_S, midi) for i, midi in enumerate(RIFF)]
+
+
+@pytest.mark.parametrize("late_ms", [0, 3, 6, 9])
+def test_replucked_note_is_not_timed_early(tmp_path, late_ms):
+    """Plucking a note that is still ringing, right on the beat, scores as on the beat.
+
+    Readings are 12 ms apart, so the four offsets try a pluck between them.
+    """
+    second_s = 1.0 + late_ms / 1000
+    rng = np.random.default_rng(3)
+    audio = rng.normal(0, 0.0005, int(1.5 * SAMPLE_RATE))
+    for start_s, length_s in [(0.3, second_s - 0.3), (second_s, 0.35)]:
+        sound = pluck(57, length_s, rng)
+        first = int(start_s * SAMPLE_RATE)
+        audio[first : first + len(sound)] += sound
+    path = tmp_path / "repluck.wav"
+    soundfile.write(str(path), audio.astype(np.float32), SAMPLE_RATE)
+
+    first_note, second_note = played_notes_from_file(path)
+    assert first_note.midi == second_note.midi == 57
+    assert abs(second_note.song_time_s - second_s) < 0.025
 
 
 def test_playing_the_chart_exactly_scores_full_marks(tmp_path, chart_file) -> None:

@@ -36,6 +36,12 @@ STABLE_READINGS = 3
 REPLUCK_LOUDNESS_RATIO = 1.8
 REPLUCK_LOOKBACK_READINGS = 4
 
+# A reading covers about 46 ms of sound and carries the time of its start. A
+# sudden loud pluck is noticed as soon as it enters the end of a reading, so
+# the pluck itself is later than that time. Measured on plucked notes: adding
+# this much times a re-pluck the same way as a note that starts after silence.
+REPLUCK_HEARD_LATER_S = 0.03
+
 # After a note starts, ignore new starts for this long (seconds).
 # The attack of one pluck should never count as two notes.
 MIN_GAP_BETWEEN_NOTES_S = 0.08
@@ -91,7 +97,8 @@ class OnsetDetector:
         if midi == self._current_midi:
             self._candidate = None
             if self._is_repluck(song_time_s, reading.rms):
-                event = self._emit(song_time_s, midi, reading.confidence)
+                plucked_at_s = song_time_s + REPLUCK_HEARD_LATER_S
+                event = self._emit(plucked_at_s, midi, reading.confidence)
         else:
             event = self._track_new_pitch(song_time_s, midi, reading.confidence)
 

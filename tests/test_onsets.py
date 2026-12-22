@@ -1,6 +1,6 @@
 """Tests for L4 note-start finding, using hand-made pitch readings."""
 
-from apollo.onsets import PlayedEvent, find_onsets
+from apollo.onsets import REPLUCK_HEARD_LATER_S, PlayedEvent, find_onsets
 from apollo.pitch import PitchReading
 
 STEP_S = 0.012  # about one reading every 12 ms, like the real stream
@@ -41,7 +41,8 @@ def test_repluck_without_silence_counts_twice() -> None:
     replucked = [note(45, rms=0.25)] * 10
     events = find_onsets(timed(fading + replucked))
     assert len(events) == 2
-    assert abs(events[1].song_time_s - 30 * STEP_S) < 1e-9
+    plucked_at_s = 30 * STEP_S + REPLUCK_HEARD_LATER_S
+    assert abs(events[1].song_time_s - plucked_at_s) < 1e-9
 
 
 def test_note_change_counts_as_new_note() -> None:
