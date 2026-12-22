@@ -1,0 +1,39 @@
+/* =====================================================================
+   The opened screen: grows out of whatever you clicked (the launch zoom).
+   For the test build it shows the Workbench's prep steps as a flowchart.
+   ===================================================================== */
+
+.opened {
+  position: fixed; z-index: 4; display: none; overflow: hidden; will-change: transform;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, hsla(var(--hue, 230), 85%, 55%, 0.30), rgba(13, 11, 30, 0.95) 55%);
+  border: 1px solid var(--lime);
+  box-shadow: var(--glow-lime);
+}
+.opened.show { display: block; }
+.opened-inner {
+  position: absolute; inset: 0; padding: 48px 56px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4);
+  opacity: 0; transition: opacity 250ms;
+}
+.opened.settled .opened-inner { opacity: 1; }
+.kicker { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.2em; text-transform: uppercase; color: var(--lime); }
+.opened h2 { font-size: 56px; line-height: 1; }
+.opened-note { color: var(--ink-muted); max-width: 52ch; margin: 0; }
+
+/* Prep steps drawn as a small flowchart: File → Split → Notes → Tab */
+.flow { display: flex; align-items: center; gap: 0; margin: var(--space-5) 0; }
+.flow-node {
+  min-width: 120px; padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line-strong); border-radius: var(--radius);
+  background: rgba(13, 11, 30, 0.6);
+  font-family: var(--font-pixel); font-size: var(--text-sm);
+}
+.flow-node small { display: block; margin-top: 2px; font-family: var(--font-body); font-size: var(--text-xs); color: var(--ink-muted); }
+.flow-node.done { border-color: var(--ok); }
+.flow-node.done small { color: var(--ok); }
+.flow-node.running { border-color: var(--blue-text); box-shadow: var(--glow-blue); }
+.flow-node.failed { border-color: var(--miss); }
+.flow-node.failed small { color: var(--miss); }
+.flow-wire { width: 40px; height: 2px; background: var(--line-strong); }
+.flow-wire.done { background: var(--ok); }

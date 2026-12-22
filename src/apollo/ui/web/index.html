@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apollo</title>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/background.css">
+<link rel="stylesheet" href="css/shelf.css">
+<link rel="stylesheet" href="css/screens.css">
+<link rel="stylesheet" href="css/tuner.css">
+</head>
+<body>
+
+<!-- The moving diagonal background (js/background.js) -->
+<div class="diag-field" id="field" aria-hidden="true">
+  <div class="diag-drift" id="drift"><div class="diag-rotor" id="rotor"></div></div>
+  <div class="diag-wash"></div>
+  <div class="scanlines"></div>
+</div>
+
+<!-- Header: logo pill (always goes home), katakana, scrolling tagline -->
+<header class="app-head">
+  <button class="pill" id="homePill" title="Home">Apollo</button>
+  <div class="katakana" aria-hidden="true">アポロ</div>
+  <div class="tagline" id="tagline" aria-hidden="true"><div class="tagline-track" id="tagTrack"></div></div>
+  <div class="head-tools">
+    <button class="icon-btn" id="tunerBtn" aria-pressed="false">Tuner <kbd>T</kbd></button>
+  </div>
+</header>
+
+<!-- The frosted body. The Shelf lives here. -->
+<main class="body" id="body">
+  <section class="shelf" id="shelf">
+    <div class="shelf-head">
+      <h2>Your songs</h2>
+      <span class="shelf-note">Click a song to open it</span>
+    </div>
+    <div class="sleeves" id="sleeves"></div>
+    <footer class="shelf-foot">
+      <span><kbd>T</kbd> Tuner</span>
+      <span><kbd>Esc</kbd> Back</span>
+      <span class="right"><span class="live-dot"></span><span id="modeNote">Offline</span></span>
+    </footer>
+  </section>
+</main>
+
+<!-- The screen you open grows out of what you clicked (js/places.js) -->
+<div class="opened" id="opened"><div class="opened-inner" id="openedInner"></div></div>
+
+<!-- Tuner panel (js/tuner.js) -->
+<section class="tuner" id="tuner" aria-label="Tuner">
+  <div class="tuner-top"><span class="tuner-title">TUNER</span><span class="tuner-title">A = 440 Hz</span></div>
+  <div class="tuner-note" id="tunerNote">–</div>
+  <div class="tuner-cents" id="tunerCents">Play one string</div>
+  <div class="meter">
+    <div class="meter-scale"></div>
+    <div class="meter-centre"></div>
+    <div class="needle" id="needle"></div>
+  </div>
+  <div class="meter-labels"><span>-50</span><span>flat</span><span>0</span><span>sharp</span><span>+50</span></div>
+  <div class="strings">
+    <span class="string-chip">E</span><span class="string-chip">A</span><span class="string-chip">D</span>
+    <span class="string-chip">G</span><span class="string-chip">B</span><span class="string-chip">e</span>
+  </div>
+  <div class="tuner-error" id="tunerError" role="alert"></div>
+</section>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="js/bridge.js"></script>
+<script src="js/background.js"></script>
+<script src="js/places.js"></script>
+<script src="js/shelf.js"></script>
+<script src="js/tuner.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

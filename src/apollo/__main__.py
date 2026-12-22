@@ -2,6 +2,7 @@
 Command line entry point.
 
   python -m apollo                                   open the app
+  python -m apollo ui                                open the new GUI (test build)
   python -m apollo score CHART.json RECORDING.wav    score a recording
       [--latency-ms N] [--save RESULT.json]
 """
@@ -59,9 +60,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     score.add_argument("--save", help="also save the full result as JSON here")
 
+    commands.add_parser("ui", help="open the new GUI (test build)")
+
     args = parser.parse_args(argv)
     if args.command == "score":
         return _score_command(args)
+    if args.command == "ui":
+        from apollo.ui.app import main as open_ui
+
+        open_ui()
+        return 0
 
     from apollo import main as open_app
 
