@@ -10,6 +10,8 @@
 - **Prep pipeline** — separate → transcribe → chart runs in a background process (`jobs.start_prep`). Updates `song.json` stages live so the Songs tab can show progress. Tested end-to-end in `tests/test_prep.py`.
 - **Chart display** — scrollable guitar tab (Tkinter canvas), color-coded by string, fret numbers shown.
 - **Scoring a recording** — `uv run python -m apollo score CHART.json RECORDING.wav` finds every note played in a WAV file (`onsets`), grades it against the chart (`scoring`: perfect, good, early, late, wrong_pitch, miss), and prints hit %, perfect %, average timing, and extra notes. `--latency-ms` removes a known audio delay; `--save` writes the full result as JSON. Runs about 10× faster than real time. Tested in `tests/test_onsets.py`, `tests/test_scoring.py`, `tests/test_playalong.py`.
+- **Slow-down** — `src/apollo/stretch.py` makes a slowed copy of the backing track (50 to 90%) with the pitch kept. Hear it on any WAV file: `uv run python -m apollo.stretch IN.wav OUT.wav --speed 75`. Not on a screen yet. Tested in `tests/test_stretch.py`.
+- **Sections and lessons** — `src/apollo/practice.py` turns a rough drag into a section that never cuts a note, and saves it as a named lesson with a speed and a history of passes. `stretch.prepare_clip` makes the audio and chart for looping it. Not on a screen yet. Tested in `tests/test_practice.py`.
 - **Backing track playback** — plays from the Chart tab with an animated play line and per-note highlight.
 - **Windows exe** — PyInstaller build via `apollo.spec` produces `launch/Apollo.exe`.
 
@@ -17,7 +19,7 @@
 
 - **Live play-along scoring** — the "Score my playing" button in the Chart tab is still disabled. Next: `audio_io` plays the backing track and records at the same time, then the button and a results screen.
 - **Calibration** — latency measurement for fair timing. `src/apollo/settings.py` does not exist yet. A manual latency slider comes first.
-- **Section looping** — not started.
+- **Slow-down and looping screens** — the logic is done; the controls to pick a speed, drag a section, and open a lesson are not built.
 - **Final UI framework** — current GUI is `dev_gui.py` (tkinter), marked temporary in the source. README says "UI framework: not chosen yet."
 
 ## Known issues

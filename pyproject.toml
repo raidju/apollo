@@ -15,6 +15,7 @@ dependencies = [
   "librosa",
   "mir-eval",
   "setuptools<81",
+  "python-stretch>=0.3.1",
 ]
 
 [project.optional-dependencies]
