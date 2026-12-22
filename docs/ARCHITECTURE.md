@@ -123,6 +123,7 @@ Fill in an owner and a reviewer before any real code is written. The reviewer is
 | store | The only module that knows the folder layout; reads, writes, and checks every file below | | |
 | ingest | P1 and P2 | | |
 | separate | P3 | | |
+| lead_track | Picks which separated track the chart is made from, for P3 and P4 | | |
 | transcribe | P4 | | |
 | chart | P5 | | |
 | jobs | Runs the prep steps in a background process with progress and cancel | | |
@@ -156,10 +157,12 @@ songs/<song_id>/
   song.json              title, length, which prep steps are done
   mix.wav                full song, 44.1 kHz stereo
   stems/<stem>.wav       one track per instrument, same length as mix.wav
-  backing/<target>.wav   every stem except <target>
+  backing/<target>.wav   every stem except the one the chart was made from
   notes/<target>.json    raw notes from P4
   chart/<target>.json    cleaned chart from P5
 ```
+
+A guitar chart is normally made from the `guitar` stem. When a song has no guitar, `lead_track` picks the stem that holds the lead (usually `other`), and the chart, notes, and backing files are still named `guitar`, because that is what the user plays.
 
 `song_id` is the first 16 hex characters of the SHA-256 of the imported file. `songs/` is gitignored.
 
