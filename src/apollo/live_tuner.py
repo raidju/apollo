@@ -19,7 +19,6 @@ from apollo.tuner import Tuner
 SAMPLE_RATE = 44100
 FRAME_SIZE = 4096        # samples handed to pitch.detect() for each reading
 BLOCK_SIZE = 2048        # samples per microphone callback
-MIN_CONFIDENCE = 0.8     # quieter or noisier readings are ignored (same as the old GUI)
 
 
 class LiveTuner:
@@ -70,7 +69,7 @@ class LiveTuner:
             self._stream = None
         with self._lock:
             self._buffer.clear()
-        self._tuner.reset()
+            self._tuner.reset()
 
     def reading(self) -> dict[str, Any] | None:
         """Return the latest reading, or None when nothing clear is being played."""
@@ -83,14 +82,13 @@ class LiveTuner:
     def reading_from_frame(self, frame: np.ndarray) -> dict[str, Any] | None:
         """Turn one frame of audio into a reading (split out so it can be tested without a mic)."""
         result = detect(frame, SAMPLE_RATE)
-        if result.confidence < MIN_CONFIDENCE:
-            return None
-        display = self._tuner.update(result)
+        with self._lock:   # so closing the tuner can't clear it halfway through an update
+            display = self._tuner.update(result)
         if display is None:
             return None
         return {
             "note": display.note_name,
-            "cents": round(display.cents, 1),
+            "cents": round(display.cents),
             "string": display.likely_string,
             "in_tune": display.in_tune,
         }
