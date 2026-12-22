@@ -74,6 +74,7 @@ def _convert_to_wav(source_path: pathlib.Path, dest_path: pathlib.Path) -> None:
             str(dest_path),
         ],
         capture_output=True,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),  # no console flash on Windows
     )
     if result.returncode != 0:
         raise RuntimeError(result.stderr.decode(errors="replace"))

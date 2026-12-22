@@ -73,7 +73,8 @@ class OnsetDetector:
     """Feed it pitch readings one at a time, in time order.
 
     Call update() with each reading. It returns a PlayedEvent when it is sure a
-    new note started, or None otherwise.
+    new note started, or None otherwise. If a pluck then settles onto another pitch
+    within MIN_GAP_BETWEEN_NOTES_S, the midi of that same PlayedEvent is corrected.
     """
 
     def __init__(self) -> None:
@@ -81,6 +82,7 @@ class OnsetDetector:
         self._candidate: _Candidate | None = None
         self._silent_count = 0
         self._last_onset_time_s = float("-inf")
+        self._last_event: PlayedEvent | None = None
         self._recent_rms: deque[float] = deque(maxlen=REPLUCK_LOOKBACK_READINGS)
 
     def update(self, song_time_s: float, reading: PitchReading) -> PlayedEvent | None:
@@ -134,8 +136,9 @@ class OnsetDetector:
         self._candidate = None
         if candidate.start_time_s - self._last_onset_time_s < MIN_GAP_BETWEEN_NOTES_S:
             # Too soon after the last note: this is the same pluck settling
-            # onto its real pitch. Correct the note, don't add a new one.
+            # onto its real pitch. Correct that note, don't add a new one.
             self._current_midi = midi
+            self._last_event.midi = midi
             return None
         return self._emit(candidate.start_time_s, midi, candidate.best_confidence)
 
@@ -152,7 +155,10 @@ class OnsetDetector:
         """Record that a note started and return it."""
         self._current_midi = midi
         self._last_onset_time_s = song_time_s
-        return PlayedEvent(song_time_s=song_time_s, midi=midi, confidence=confidence)
+        self._last_event = PlayedEvent(
+            song_time_s=song_time_s, midi=midi, confidence=confidence
+        )
+        return self._last_event
 
 
 def _is_sounding(reading: PitchReading) -> bool:

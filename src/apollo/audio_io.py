@@ -1,18 +1,23 @@
 """
-L2 · Play and listen (and T1 for the tuner).
+L2 · Play and listen.
 
-This first version only does the "listen to a recording" half: it reads a WAV
-file and hands it out in small overlapping frames, each stamped with its song
-time, exactly the way the live microphone will. Feeding a recording through the
-same path as the mic gives repeatable tests and a backup demo for a loud room.
+Two ways to get audio, both giving the same thing: small overlapping frames,
+each stamped with its song time.
 
-Live playback + recording through sounddevice comes in a later change.
+  frames_from_file  reads a recording, for tests and as a backup demo
+  PlayAndRecord     plays the backing track and records the player live
+
+Playing and recording go through one audio connection, so both share a clock
+and can't drift apart during a song.
 """
 
 from __future__ import annotations
 
+import queue
+import threading
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import soundfile
@@ -26,9 +31,7 @@ FRAME_SIZE = 2048
 HOP_SIZE = 512
 
 
-def frames_from_file(
-    path: Path, frame_size: int = FRAME_SIZE, hop_size: int = HOP_SIZE
-) -> tuple[int, Iterator[tuple[float, np.ndarray]]]:
+def frames_from_file(path: Path) -> tuple[int, Iterator[tuple[float, np.ndarray]]]:
     """Open a recording. Return its sample rate and a stream of (song_time_s, frame).
 
     song_time_s is the time of the start of the frame, counted from the start
@@ -36,14 +39,143 @@ def frames_from_file(
     """
     audio, sample_rate = soundfile.read(str(path), dtype="float32", always_2d=True)
     mono = audio.mean(axis=1)
-    return sample_rate, _split_into_frames(mono, sample_rate, frame_size, hop_size)
+    return sample_rate, _split_into_frames(mono, sample_rate)
 
 
 def _split_into_frames(
-    mono: np.ndarray, sample_rate: int, frame_size: int, hop_size: int
+    mono: np.ndarray, sample_rate: int
 ) -> Iterator[tuple[float, np.ndarray]]:
     """Slide a window along the audio, one hop at a time."""
-    last_start = len(mono) - frame_size
-    for start in range(0, last_start + 1, hop_size):
-        song_time_s = start / sample_rate
-        yield song_time_s, mono[start : start + frame_size]
+    # A 96 kHz recording needs twice the samples to cover the same length of time.
+    scale = max(1, round(sample_rate / 44100))
+    splitter = FrameSplitter(FRAME_SIZE * scale, HOP_SIZE * scale)
+    for first_sample, frame in splitter.add(mono):
+        yield first_sample / sample_rate, frame
+
+
+class FrameSplitter:
+    """Cuts audio that arrives in blocks of any size into overlapping frames."""
+
+    def __init__(self, frame_size: int = FRAME_SIZE, hop_size: int = HOP_SIZE) -> None:
+        self._frame_size = frame_size
+        self._hop_size = hop_size
+        self._waiting = np.zeros(0, dtype=np.float32)
+        self._first_waiting_sample = 0
+
+    def add(self, block: np.ndarray) -> Iterator[tuple[int, np.ndarray]]:
+        """Take more audio. Yield (number of the first sample, frame) for each full frame."""
+        self._waiting = np.concatenate([self._waiting, block])
+        while len(self._waiting) >= self._frame_size:
+            yield self._first_waiting_sample, self._waiting[: self._frame_size]
+            self._waiting = self._waiting[self._hop_size :]
+            self._first_waiting_sample += self._hop_size
+
+
+# Keep recording this long after the track ends. Leaves room for the last note
+# to be heard and graded even with the largest latency setting (0.5 s).
+TAIL_S = 1.0
+
+
+class PlayAndRecord:
+    """Plays a backing track and records the player at the same time.
+
+    start() opens the audio device, frames() hands out what was recorded until
+    the song ends, and stop() ends it early.
+    """
+
+    def __init__(self, backing_path: Path) -> None:
+        self._backing, self.sample_rate = soundfile.read(
+            str(backing_path), dtype="float32", always_2d=True
+        )
+        self.duration_s = len(self._backing) / self.sample_rate
+        self.error: str | None = None
+        self._samples_played = 0
+        self._samples_to_run = len(self._backing)
+        self._output_delay_s = 0.0
+        self._round_trip_s = 0.0
+        self._stopped = False
+        self._stop_lock = threading.Lock()
+        self._stream: Any = None
+        # Recorded blocks, in order. None means the recording is over.
+        self._recorded: queue.SimpleQueue[np.ndarray | None] = queue.SimpleQueue()
+
+    def start(self) -> None:
+        """Open the audio device and start playing. Raises an error if it can't."""
+        # Imported here so machines without audio can still use the rest of the app.
+        import sounddevice
+
+        self._stream = sounddevice.Stream(
+            samplerate=self.sample_rate,
+            channels=(1, self._backing.shape[1]),
+            dtype="float32",
+            # The bigger, safer buffer. The delay it adds is known, so it is
+            # taken out of the timing below and doesn't affect the score.
+            latency="high",
+            callback=self._on_audio,
+            finished_callback=self._on_finished,
+        )
+        self._callback_stop = sounddevice.CallbackStop
+
+        input_delay_s, self._output_delay_s = self._stream.latency
+        self._round_trip_s = input_delay_s + self._output_delay_s
+        extra_s = self._round_trip_s + TAIL_S
+        self._samples_to_run += int(extra_s * self.sample_rate)
+
+        try:
+            self._stream.start()
+        except Exception:
+            self._stream.close()
+            self._stream = None
+            raise
+
+    def frames(self) -> Iterator[tuple[float, np.ndarray]]:
+        """Yield (song_time_s, frame) as audio comes in, until the song ends.
+
+        song_time_s is the moment in the song the player was hearing. Sound
+        takes one round trip to leave the speakers and come back through the
+        mic, so what arrives now belongs to a slightly earlier moment.
+        """
+        splitter = FrameSplitter()
+        while (block := self._recorded.get()) is not None:
+            for first_sample, frame in splitter.add(block):
+                yield first_sample / self.sample_rate - self._round_trip_s, frame
+
+    def heard_time_s(self) -> float:
+        """The moment in the song coming out of the speakers now."""
+        heard_s = self._samples_played / self.sample_rate - self._output_delay_s
+        return max(0.0, min(self.duration_s, heard_s))
+
+    def stop(self) -> None:
+        """Stop at once and let go of the audio device. Safe to call twice, from any thread."""
+        with self._stop_lock:
+            self._stopped = True
+            if self._stream is not None:
+                self._stream.abort()
+                self._stream.close()
+                self._stream = None
+        self._recorded.put(None)
+
+    def _on_audio(
+        self, recorded: np.ndarray, to_play: np.ndarray, count: int, _time, _status
+    ) -> None:
+        """Swap one block of audio with the device.
+
+        Runs on the audio thread, so it only copies. Slow work here would make
+        the sound crackle.
+        """
+        first = self._samples_played
+        block = self._backing[first : first + count]
+        to_play[: len(block)] = block
+        to_play[len(block) :] = 0.0
+
+        self._recorded.put(recorded[:, 0].copy())
+        self._samples_played += count
+        if self._samples_played >= self._samples_to_run:
+            raise self._callback_stop
+
+    def _on_finished(self) -> None:
+        """Runs when the device stops, for any reason."""
+        finished_early = self._samples_played < self._samples_to_run
+        if finished_early and not self._stopped:
+            self.error = "The audio device stopped. Check that it is still plugged in."
+        self._recorded.put(None)

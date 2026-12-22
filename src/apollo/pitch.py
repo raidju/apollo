@@ -42,8 +42,10 @@ def detect(
 
     # --- Step 1: Difference function ---
     # d(tau) = sum_j ( x[j] - x[j+tau] )^2
+    # Starts at 1, not tau_min: step 2 averages over every shorter lag. Leaving them
+    # out makes high notes look unclear, so they get read an octave or more too low.
     diff = np.zeros(tau_max + 1)
-    for tau in range(tau_min, tau_max + 1):
+    for tau in range(1, tau_max + 1):
         delta = frame[:half] - frame[tau: tau + half]
         diff[tau] = float(np.dot(delta, delta))
 

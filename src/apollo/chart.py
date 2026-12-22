@@ -3,23 +3,30 @@ from __future__ import annotations
 from collections import defaultdict
 
 from apollo.store import SongStore
+from apollo.tuning import STANDARD, detect_tuning
 
-_TUNING = [40, 45, 50, 55, 59, 64]  # string 0 (low E) to string 5 (high e)
 _CAPO = 0
-_MIDI_MIN = 40       # lowest frettable note (open low E)
-_MIDI_MAX = 86       # highest note kept after fret assignment
+_MIDI_MIN = STANDARD[0]  # lowest note in standard tuning (open low E)
+_MIDI_MAX = 86           # highest note kept after fret assignment
 _FRET_MAX = 24
 
 # clean_notes thresholds
 _CLEAN_MIDI_MIN = 33
 _CLEAN_MIDI_MAX = 88
-_MIN_DURATION_S = 0.08
+_MIN_DURATION_S = 0.06
 _MIN_AMPLITUDE = 0.30
 _ONSET_WINDOW_S = 0.04
 _OCTAVE_INTERVALS = (12, 19)
 # Overtones two and three octaves up. These are weaker than the ones above,
 # so a ghost here only needs to be quieter than its parent, not half as loud.
 _WIDE_OCTAVE_INTERVALS = (24, 36)
+
+# A note that starts as the last one of the same pitch ends is a new pick of the
+# string, unless it is much quieter; then it is the same note still ringing.
+_REPEAT_MAX_OVERLAP_S = 0.02
+_REPEAT_MIN_LOUDNESS = 0.8
+
+_FIFTH = 7
 
 # octave-shift thresholds
 _SHIFT_MIN_AMPLITUDE = 0.40
@@ -32,8 +39,9 @@ def build_chart(song_id: str, target: str, store: SongStore) -> None:
     1. Sort by start_s (guarantee 1).
     2. clean_notes: drop junk, merge duplicates.
     3. Drop ghost notes — harmonics Basic Pitch adds above louder concurrent notes.
-    4. Apply octave shifts (low_note_mode="shift"), then merge any same-pitch
-       overlaps the shift created.
+    4. Pick the tuning. By default a low song gets a low tuning. With
+       low_note_mode="shift" it stays in standard tuning and its low notes move
+       up an octave, then any same-pitch overlaps the shift created are merged.
     5. Assign string and fret, staying within 4 frets of the previous position.
     All 5 chart guarantees from ARCHITECTURE.md are satisfied.
     """
@@ -44,10 +52,12 @@ def build_chart(song_id: str, target: str, store: SongStore) -> None:
     events = sorted(notes_data["events"], key=lambda e: e["start_s"])
     events = clean_notes(events)
     events = [e for e in events if not _is_ghost(e, events)]
+    tuning = list(STANDARD) if low_note_mode == "shift" else detect_tuning(events)
     events = _apply_shifts(events, low_note_mode)
     events = _merge_shifted_duplicates(events)
 
     chart_notes: list[dict] = []
+    last_note: dict[int, dict] = {}
     last_end: dict[int, float] = {}
     prev_fret: int | None = None
 
@@ -56,10 +66,13 @@ def build_chart(song_id: str, target: str, store: SongStore) -> None:
             continue
 
         midi = event["midi"]
-        if midi < _MIDI_MIN or midi > _MIDI_MAX:
+        if midi < tuning[0] or midi > _MIDI_MAX:
             continue
 
-        result = _assign_string_fret(midi, prev_fret, last_end, event["start_s"])
+        result = _assign_string_fret(midi, prev_fret, last_end, event["start_s"], tuning)
+        if result is None:
+            _stop_ringing_note(midi, last_note, last_end, event["start_s"], tuning)
+            result = _assign_string_fret(midi, prev_fret, last_end, event["start_s"], tuning)
         if result is None:
             continue
 
@@ -78,11 +91,12 @@ def build_chart(song_id: str, target: str, store: SongStore) -> None:
             "octave_shift_applied": event["octave_shift_applied"],
             "source_midi": event["source_midi"],
         })
+        last_note[assigned_string] = chart_notes[-1]
 
     store.write_chart(song_id, target, {
         "schema_version": 1,
         "instrument": target,
-        "tuning": _TUNING,
+        "tuning": tuning,
         "capo": _CAPO,
         "notes": chart_notes,
     })
@@ -140,7 +154,7 @@ def _merge_shifted_duplicates(events: list[dict]) -> list[dict]:
         by_midi[e["midi"]].append(e)
 
     merged: list[dict] = []
-    for _midi, group in by_midi.items():
+    for group in by_midi.values():
         group = sorted(group, key=lambda e: e["start_s"])
         current = dict(group[0])
         for e in group[1:]:
@@ -182,17 +196,22 @@ def _drop_short_or_quiet(events: list[dict]) -> list[dict]:
 
 def _drop_octave_doubles(events: list[dict]) -> list[dict]:
     """When two notes start within _ONSET_WINDOW_S and are an octave or octave+fifth
-    apart, drop the quieter one.
+    apart, drop the quieter one, because one of them is usually an overtone.
 
-    Scans every pair once. If both have identical amplitude, the second (by index)
-    is dropped to give a deterministic result.
+    A pair is left alone when the fifth above the lower note is there too: that is
+    a power chord or a full chord, and its octave notes are really played.
+    If both have identical amplitude, the second (by index) is dropped to give a
+    deterministic result.
     """
     to_drop: set[int] = set()
     for i in range(len(events)):
         for j in range(i + 1, len(events)):
-            if abs(events[i]["start_s"] - events[j]["start_s"]) > _ONSET_WINDOW_S:
+            if not _start_together(events[i], events[j]):
                 continue
             if abs(events[i]["midi"] - events[j]["midi"]) not in _OCTAVE_INTERVALS:
+                continue
+            lower = min(events[i], events[j], key=lambda e: e["midi"])
+            if _has_fifth_above(lower, events):
                 continue
             if events[i]["amplitude"] >= events[j]["amplitude"]:
                 to_drop.add(j)
@@ -201,31 +220,55 @@ def _drop_octave_doubles(events: list[dict]) -> list[dict]:
     return [e for idx, e in enumerate(events) if idx not in to_drop]
 
 
-def _merge_same_pitch(events: list[dict]) -> list[dict]:
-    """Merge same-pitch notes that touch or overlap into one note.
+def _start_together(a: dict, b: dict) -> bool:
+    return abs(a["start_s"] - b["start_s"]) <= _ONSET_WINDOW_S
 
-    The merged note spans from the earliest start to the latest end and
-    keeps the loudest amplitude. Events must be sorted by start_s on entry;
-    output is also sorted by start_s.
+
+def _has_fifth_above(lower: dict, events: list[dict]) -> bool:
+    """Return True if the note a fifth above `lower` starts together with it."""
+    return any(
+        e["midi"] - lower["midi"] == _FIFTH and _start_together(e, lower) for e in events
+    )
+
+
+def _merge_same_pitch(events: list[dict]) -> list[dict]:
+    """Join same-pitch notes that are really one note, and keep real repeats apart.
+
+    A joined note spans from the earliest start to the latest end and keeps the
+    loudest amplitude. A repeat ends the note before it, so the two never overlap.
+    Events must be sorted by start_s on entry; output is also sorted by start_s.
     """
     by_midi: dict[int, list[dict]] = defaultdict(list)
     for e in events:
         by_midi[e["midi"]].append(e)
 
     merged: list[dict] = []
-    for _midi, group in by_midi.items():
+    for group in by_midi.values():
         group = sorted(group, key=lambda e: e["start_s"])
         current = dict(group[0])
         for e in group[1:]:
-            if e["start_s"] <= current["end_s"]:
+            if _is_same_note(current, e):
                 current["end_s"] = max(current["end_s"], e["end_s"])
                 current["amplitude"] = max(current["amplitude"], e["amplitude"])
             else:
+                current["end_s"] = min(current["end_s"], e["start_s"])
                 merged.append(current)
                 current = dict(e)
         merged.append(current)
 
     return sorted(merged, key=lambda e: e["start_s"])
+
+
+def _is_same_note(current: dict, following: dict) -> bool:
+    """Return True if `following` is `current` still ringing, not a new pick."""
+    overlap_s = current["end_s"] - following["start_s"]
+    if overlap_s < 0:
+        return False
+    if overlap_s > _REPEAT_MAX_OVERLAP_S:
+        return True
+    if following["start_s"] - current["start_s"] < _MIN_DURATION_S:
+        return True
+    return following["amplitude"] < _REPEAT_MIN_LOUDNESS * current["amplitude"]
 
 
 def _is_ghost(note: dict, all_events: list[dict]) -> bool:
@@ -249,11 +292,37 @@ def _is_ghost(note: dict, all_events: list[dict]) -> bool:
     return False
 
 
+def _stop_ringing_note(
+    midi: int,
+    last_note: dict[int, dict],
+    last_end: dict[int, float],
+    start_s: float,
+    tuning: list[int],
+) -> None:
+    """Free a string for midi by ending an older note that is still ringing on it.
+
+    That is what happens on a real guitar: playing a string stops its last note.
+    Notes that started just now are part of the same chord and are never cut.
+    """
+    ringing = [
+        string for string, note in last_note.items()
+        if note["end_s"] > start_s
+        and start_s - note["start_s"] > _ONSET_WINDOW_S
+        and 0 <= midi - tuning[string] - _CAPO <= _FRET_MAX
+    ]
+    if not ringing:
+        return
+    oldest = min(ringing, key=lambda string: last_note[string]["start_s"])
+    last_note[oldest]["end_s"] = float(start_s)
+    last_end[oldest] = start_s
+
+
 def _assign_string_fret(
     midi: int,
     prev_fret: int | None,
     last_end: dict[int, float],
     start_s: float,
+    tuning: list[int],
 ) -> tuple[int, int] | None:
     """Return (string, fret) for midi, or None if no string can play it.
 
@@ -261,7 +330,7 @@ def _assign_string_fret(
     ties by lowest fret. Falls back to globally lowest fret if nothing is nearby.
     """
     valid = []
-    for string_idx, open_note in enumerate(_TUNING):
+    for string_idx, open_note in enumerate(tuning):
         fret = midi - open_note - _CAPO
         if 0 <= fret <= _FRET_MAX and start_s >= last_end.get(string_idx, 0.0):
             valid.append((string_idx, fret))

@@ -56,6 +56,7 @@ def test_ingest(tmp_path):
     assert song["stages"]["chart"]["guitar"] == "pending"
 
 
+@pytest.mark.usefixtures("song_prep_packages")
 def test_separate(tmp_path):
     store = _make_store(tmp_path)
     song_id = _ingest_sample(store, tmp_path)
@@ -66,6 +67,7 @@ def test_separate(tmp_path):
     assert store.backing_path(song_id, "guitar").exists()
 
 
+@pytest.mark.usefixtures("song_prep_packages")
 def test_transcribe(tmp_path):
     store = _make_store(tmp_path)
     song_id = _ingest_sample(store, tmp_path)
@@ -90,6 +92,7 @@ def test_transcribe(tmp_path):
         assert ev["end_s"] > ev["start_s"]
 
 
+@pytest.mark.usefixtures("song_prep_packages")
 def test_chart_stub(tmp_path):
     store = _make_store(tmp_path)
     song_id = _ingest_sample(store, tmp_path)
@@ -138,6 +141,7 @@ def test_chart_stub(tmp_path):
         assert 0 <= n["fret"] <= 24, f"note {n['id']}: fret {n['fret']} out of range"
 
 
+@pytest.mark.usefixtures("song_prep_packages")
 def test_jobs_stages(tmp_path):
     store = _make_store(tmp_path)
     song_id = _ingest_sample(store, tmp_path)

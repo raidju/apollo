@@ -82,6 +82,19 @@ def test_any_note_of_a_chord_counts_for_the_chord() -> None:
     assert [r.grade for r in score.results] == ["perfect"] * 3
 
 
+def test_a_strum_without_chord_numbers_counts_as_one_chord() -> None:
+    # Charts made from real songs don't number their chords yet.
+    notes = [chart_note(0, 1.0, 40), chart_note(1, 1.012, 47), chart_note(2, 1.023, 52)]
+    score = score_session(notes, [played(1.01, 47)])
+    assert score.hit_pct == 100.0
+
+
+def test_fast_single_notes_are_not_a_strum() -> None:
+    notes = [chart_note(0, 1.0, 40), chart_note(1, 1.075, 47)]
+    score = score_session(notes, [played(1.0, 40)])
+    assert [r.grade for r in score.results] == ["perfect", "miss"]
+
+
 def test_a_played_note_goes_to_the_chart_note_it_is_closest_to() -> None:
     # Two quick E notes, but only the second was played (a little early).
     notes = [chart_note(0, 1.0, 64), chart_note(1, 1.1, 64)]

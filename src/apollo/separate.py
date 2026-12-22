@@ -5,6 +5,7 @@ import os
 
 import soundfile as sf
 
+from apollo.lead_track import find_source_stem
 from apollo.store import SongStore
 
 MODEL_NAME = "htdemucs_6s"  # the only Demucs model with a guitar stem
@@ -21,7 +22,9 @@ def separate(song_id: str, target: str, store: SongStore) -> None:
     Uses htdemucs_6s on CPU, loaded only from the copy saved on this machine;
     prep never goes online. All six stems (vocals, drums, bass, other,
     guitar, piano) are written to stems/. The backing track is every stem
-    except <target> summed and clamped, written to backing/<target>.wav.
+    except the one the chart is made from, summed and clamped, written to
+    backing/<target>.wav. That is the <target> stem, unless find_source_stem
+    picks another one because the song has no guitar.
     """
     use_offline_mode()
     check_model_downloaded()
@@ -38,7 +41,8 @@ def separate(song_id: str, target: str, store: SongStore) -> None:
         out.parent.mkdir(parents=True, exist_ok=True)
         sf.write(str(out), tensor.numpy().T, samplerate=sample_rate, subtype="PCM_16")
 
-    other = [t for name, t in separated.items() if name != target]
+    source_stem = find_source_stem(song_id, target, store)
+    other = [t for name, t in separated.items() if name != source_stem]
     backing = torch.stack(other).sum(dim=0).clamp(-1.0, 1.0)
     out = store.backing_path(song_id, target)
     out.parent.mkdir(parents=True, exist_ok=True)

@@ -9,11 +9,14 @@
 // =====================================================================
 
 const Bridge = (() => {
-  // Wait for pywebview, or give up after 1.5 s and use fake data
+  // Apollo's window serves the page over http, so there it waits for Python
+  // however long that takes. Opened as a file in a browser, it uses fake data.
+  // It must never guess: a slow start would show fake songs in the real app.
+  const openedAsFile = location.protocol === "file:";
   const ready = new Promise((resolve) => {
+    if (openedAsFile) return resolve("fake");
     if (window.pywebview && window.pywebview.api) return resolve("python");
     window.addEventListener("pywebviewready", () => resolve("python"));
-    setTimeout(() => resolve("fake"), 1500);
   });
 
   async function call(name, ...args) {
@@ -59,7 +62,7 @@ const Bridge = (() => {
     tuner_reading() {
       // A string that drifts in and out of tune around A2
       const t = (Date.now() - started) / 1000;
-      const cents = Math.round(18 * Math.sin(t * 0.7) * 10) / 10;
+      const cents = Math.round(18 * Math.sin(t * 0.7));
       return { note: "A2", cents, string: 1, in_tune: Math.abs(cents) <= 5 };
     },
   };

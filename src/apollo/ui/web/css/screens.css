@@ -37,3 +37,12 @@
 .flow-node.failed small { color: var(--miss); }
 .flow-wire { width: 40px; height: 2px; background: var(--line-strong); }
 .flow-wire.done { background: var(--ok); }
+
+/* Covers the window while it warms up. Not quite solid on purpose: anything under a
+   solid cover is skipped by the browser and would not be warmed up at all. */
+.start-cover {
+  position: fixed; inset: 0; z-index: 10;
+  background: var(--ground); opacity: 0.99;
+  transition: opacity 250ms;
+}
+.start-cover.gone { opacity: 0; pointer-events: none; }

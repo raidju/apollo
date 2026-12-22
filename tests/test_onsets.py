@@ -65,6 +65,13 @@ def test_pluck_settling_onto_its_pitch_is_one_note() -> None:
     assert len(events) == 1
 
 
+def test_pluck_that_settles_late_is_corrected_to_its_real_pitch() -> None:
+    # The attack reads an octave high long enough to be believed, then settles.
+    readings = [silence()] * 3 + [note(64)] * 4 + [note(52)] * 30
+    events = find_onsets(timed(readings))
+    assert [e.midi for e in events] == [52]
+
+
 def test_quiet_or_unclear_readings_are_not_notes() -> None:
     readings = (
         [note(60, rms=0.001)] * 20 + [note(60, confidence=0.2)] * 20 + [silence()] * 20
