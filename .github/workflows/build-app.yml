@@ -50,7 +50,6 @@ jobs:
           app="${{ matrix.app }}"
           "$RUNNER_TEMP/apollo-test/${app#launch/}" --self-check "$PWD/out/report.json" || true
           cat out/report.json
-          echo "::notice title=Self-check ${{ matrix.name }}::$(tr -d '\n' < out/report.json)"
           grep -q '"ok": true' out/report.json
 
       - name: Zip it
