@@ -1,5 +1,5 @@
 """
-test_parts.py — splitting a song into parts and pieces, and saving the parts.
+test_parts.py — splitting a song into parts, and saving them.
 """
 
 import json
@@ -116,37 +116,6 @@ def test_parts_start_on_a_strum_and_can_be_selected_again(notes):
     for start_s, end_s in _times(parts.make_parts(notes)):
         assert start_s in starts
         assert practice.snap_section(notes, start_s, end_s) == Section(start_s, end_s)
-
-
-# ── pieces, for "back a bit" ─────────────────────────────────────────────
-
-
-def test_pieces_start_on_notes_two_to_four_seconds_apart():
-    notes = _steady_notes(10, 35)
-    starts = parts.piece_starts(notes, Section(10, 35))
-    assert starts[0] == 10
-    assert set(starts) <= {note["start_s"] for note in notes}
-    assert all(2 <= b - a <= 4 for a, b in itertools.pairwise(starts))
-
-
-def test_pieces_stay_inside_the_part():
-    starts = parts.piece_starts(_steady_notes(0, 60), Section(20, 30))
-    assert min(starts) == 20
-    assert max(starts) < 30
-
-
-def test_back_a_bit_goes_to_the_start_of_this_piece():
-    assert parts.back_a_bit([10.0, 13.0, 16.0], 15.5) == 13.0
-
-
-def test_back_a_bit_just_after_a_piece_starts_goes_one_further():
-    """Pressing it twice in a row goes back two pieces."""
-    assert parts.back_a_bit([10.0, 13.0, 16.0], 13.4) == 10.0
-
-
-def test_back_a_bit_stops_at_the_start_of_the_part():
-    assert parts.back_a_bit([10.0, 13.0], 10.2) == 10.0
-    assert parts.back_a_bit([10.0, 13.0], 8.5) == 10.0  # during the lead-in
 
 
 # ── renaming, and the player's own parts ─────────────────────────────────

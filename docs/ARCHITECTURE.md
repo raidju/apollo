@@ -138,7 +138,7 @@ Fill in an owner and a reviewer before any real code is written. The reviewer is
 | tuner | T3 | | |
 | playalong | Connects L2 to L5: frames → pitch → note starts → score. Same code for a recording file and the live mic | | |
 | chords | Finds the strums in a chart and makes their chords easier: root notes or power chords. Plain Python | | |
-| parts | Splits a song into parts and short pieces, renaming, the player's own parts. Plain Python, no audio | | |
+| parts | Splits a song into parts, renaming, the player's own parts. Plain Python, no audio | | |
 | practice | Choosing a section, song time to clip time, saved lessons. Plain Python, no audio | | |
 | history | Remembers how every practice run went, and works out best scores, the last run, and accuracy by day. Plain Python | | |
 | stretch | Slows the backing track with the pitch kept, and cuts practice clips from it | | |
@@ -266,8 +266,6 @@ One section of a song at one speed: a 2 second lead-in, the section, then a half
 ```
 
 `store.load_parts()` makes the parts from the chart the first time and saves them. After that they never move, even if the chart changes, because practice scores are matched to a part by its times. To rename a part or add one, pass the result of `parts.save_part()` to `store.write_parts()`. The parts are in song order, and one the player made can overlap the others. Times are song time. A long rest between two parts belongs to neither.
-
-For "back a bit", `parts.piece_starts()` splits a section into pieces of 2 to 4 seconds, and `parts.back_a_bit()` picks the one to jump to. Neither is saved.
 
 ### Lessons (`practice` → `ui`)
 

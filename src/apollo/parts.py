@@ -5,9 +5,6 @@ A part is 20 to 30 seconds of the song. It starts on a note, and the cut is made
 where the guitar is quiet for longest. The parts start out as Part 1, Part 2 and
 so on. The player can rename them, or add their own.
 
-Each part is made of pieces, 2 to 4 seconds long. "Back a bit" jumps to the
-start of a piece.
-
 Parts are only made once per song and then saved. Practice scores are matched to
 a part by its times, so the times must not move later.
 
@@ -24,12 +21,6 @@ import itertools
 PART_SHORTEST_S = 20.0
 PART_LONGEST_S = 30.0
 
-PIECE_SHORTEST_S = 2.0
-PIECE_LONGEST_S = 4.0
-
-# Pressing "back a bit" this soon after a piece starts goes to the piece before it.
-JUST_STARTED_S = 1.0
-
 
 # ── splitting ────────────────────────────────────────────────────────────
 
@@ -37,7 +28,7 @@ JUST_STARTED_S = 1.0
 def make_parts(notes: list[dict]) -> list[dict]:
     """Split a whole song into parts named Part 1, Part 2 and so on."""
     strums = group_strums(notes)
-    firsts = _choose_cuts(strums, PART_SHORTEST_S, PART_LONGEST_S)
+    firsts = _choose_cuts(strums)
     parts = []
     for number, first in enumerate(firsts, start=1):
         # A part ends with the strum before the next part, or the song's last one.
@@ -47,27 +38,11 @@ def make_parts(notes: list[dict]) -> list[dict]:
     return parts
 
 
-def piece_starts(notes: list[dict], section: Section) -> list[float]:
-    """When each piece of a section starts, in song time."""
-    inside = [n for n in notes if section.start_s <= n["start_s"] < section.end_s]
-    strums = group_strums(inside)
-    firsts = _choose_cuts(strums, PIECE_SHORTEST_S, PIECE_LONGEST_S)
-    return [strums[first][0]["start_s"] for first in firsts]
+def _choose_cuts(strums: list[list[dict]]) -> list[int]:
+    """Which strums start a new part. Returns their positions in the list.
 
-
-def back_a_bit(starts: list[float], song_time_s: float) -> float:
-    """Where "back a bit" jumps to. starts comes from piece_starts."""
-    earlier = [start for start in starts if start <= song_time_s - JUST_STARTED_S]
-    return earlier[-1] if earlier else starts[0]
-
-
-def _choose_cuts(
-    strums: list[list[dict]], shortest_s: float, longest_s: float
-) -> list[int]:
-    """Which strums start a new stretch. Returns their positions in the list.
-
-    From each start, it looks at the strums between shortest_s and longest_s
-    later, and cuts before the one with the longest quiet gap in front of it.
+    From each start, it looks at the strums 20 to 30 seconds later, and cuts
+    before the one with the longest quiet gap in front of it.
     """
     if not strums:
         return []
@@ -75,18 +50,18 @@ def _choose_cuts(
     gaps = _gaps_before(strums)
 
     cuts = [0]
-    while starts[-1] - starts[cuts[-1]] > longest_s:
+    while starts[-1] - starts[cuts[-1]] > PART_LONGEST_S:
         from_s = starts[cuts[-1]]
-        # Near the end of the song, cut early enough to leave a useful last stretch.
-        latest_s = min(from_s + longest_s, starts[-1] - shortest_s / 2)
+        # Near the end of the song, cut early enough to leave a useful last part.
+        latest_s = min(from_s + PART_LONGEST_S, starts[-1] - PART_SHORTEST_S / 2)
         choices = [
             i
             for i, start_s in enumerate(starts)
-            if from_s + shortest_s <= start_s <= latest_s
+            if from_s + PART_SHORTEST_S <= start_s <= latest_s
         ]
         if not choices:  # a long rest: carry on where the guitar comes back
             choices = [
-                next(i for i, s in enumerate(starts) if s >= from_s + shortest_s)
+                next(i for i, s in enumerate(starts) if s >= from_s + PART_SHORTEST_S)
             ]
         cuts.append(max(choices, key=lambda i: gaps[i]))
     return cuts
