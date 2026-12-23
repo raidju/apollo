@@ -26,6 +26,7 @@ from test_playalong import (
 
 from apollo.__main__ import main as cli_main
 from apollo.live_practice import LivePractice
+from apollo.store import SongStore
 
 BLOCK = 700  # not a multiple of the frame size, on purpose
 INPUT_DELAY_S = 0.05
@@ -239,5 +240,9 @@ def test_practice_and_latency_commands(
     assert cli_main(["latency", suggested]) == 0
     assert cli_main(["practice", "riff"]) == 0
     assert "Perfect:  100.0%" in capsys.readouterr().out
+
+    runs = SongStore(tmp_path / "songs").read_history("riff")["runs"]
+    assert [run["perfect_pct"] for run in runs] == [0.0, 100.0]
+    assert all(run["finished"] for run in runs)
 
     assert cli_main(["practice", "nope"]) == 1
