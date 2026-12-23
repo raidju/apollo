@@ -169,3 +169,20 @@ def test_prep_starts_a_fresh_process(tmp_path):
     finally:
         proc.kill()
         proc.join()
+
+
+def test_failed_step_reason_is_in_prep_log(tmp_path, monkeypatch):
+    # An empty model folder makes the split step fail on every machine.
+    monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "no_models"))
+    store = _make_store(tmp_path)
+    song_id = _ingest_sample(store, tmp_path)
+
+    proc = start_prep(song_id, "guitar", store.root)
+    proc.join(timeout=60)
+
+    assert store.read_song(song_id)["stages"]["separate"] == "failed"
+    log = (store.song_dir(song_id) / "prep.log").read_text(encoding="utf-8")
+    assert "start_prep:" in log, "the first line must be kept"
+    assert "[prep] separate: failed — " in log
+    reason = log.split("separate: failed — ")[1].strip()
+    assert "not downloaded" in reason or "No module named" in reason
