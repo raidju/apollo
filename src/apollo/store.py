@@ -12,6 +12,7 @@ import pathlib
 import tempfile
 from typing import Any
 
+from apollo import history
 from apollo.parts import make_parts
 
 SCHEMA_VERSION = 1
@@ -68,6 +69,9 @@ class SongStore:
     def parts_path(self, song_id: str, target: str) -> pathlib.Path:
         return self.song_dir(song_id) / "parts" / f"{target}.json"
 
+    def history_path(self, song_id: str) -> pathlib.Path:
+        return self.song_dir(song_id) / "history.json"
+
     # ── JSON read/write ────────────────────────────────────────────────
 
     def read_song(self, song_id: str) -> dict[str, Any]:
@@ -111,6 +115,18 @@ class SongStore:
 
     def write_parts(self, song_id: str, target: str, data: dict[str, Any]) -> None:
         self._atomic_write(self.parts_path(song_id, target), data)
+
+    def read_history(self, song_id: str) -> dict[str, Any]:
+        """Every saved practice run of the song. A new song gives an empty list."""
+        path = self.history_path(song_id)
+        if not path.exists():
+            return {"schema_version": SCHEMA_VERSION, "runs": []}
+        return self._read_json(path)
+
+    def add_run(self, song_id: str, run: dict[str, Any]) -> None:
+        """Save one practice run (from history.make_run) at the end of the list."""
+        data = history.add_run(self.read_history(song_id), run)
+        self._atomic_write(self.history_path(song_id), data)
 
     # ── internals ─────────────────────────────────────────────────────
 

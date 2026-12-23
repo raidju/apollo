@@ -17,6 +17,7 @@ This module only uses plain Python, so it can be reused on any platform.
 from __future__ import annotations
 
 from apollo.chords import group_strums
+from apollo.history import SAME_TIME_S
 from apollo.practice import Section, section_from_strums
 import itertools
 
@@ -28,9 +29,6 @@ PIECE_LONGEST_S = 4.0
 
 # Pressing "back a bit" this soon after a piece starts goes to the piece before it.
 JUST_STARTED_S = 1.0
-
-# Section times this close together are the same section.
-SAME_TIME_S = 0.01
 
 
 # ── splitting ────────────────────────────────────────────────────────────
