@@ -26,6 +26,7 @@
 - **Automatic calibration** — the latency setting is typed in by hand for now.
 - **Section looping** — not started.
 - **Final UI framework** — current GUI is `dev_gui.py` (tkinter), marked temporary in the source. README says "UI framework: not chosen yet."
+- **First-open warm-up (new GUI)**: the app plays one hidden launch zoom at startup, under a plain cover for about 1.3 s, so the first song should open without a freeze. Not yet confirmed on a real PC.
 
 ## Known issues
 
