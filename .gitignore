@@ -19,8 +19,8 @@ desktop.ini
 
 # Local song library (imported audio and prep output)
 songs/
+launch/
 settings.json
-launch/*.exe
 
 # Genre benchmark audio and results
 benchmark_output/

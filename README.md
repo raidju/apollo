@@ -88,6 +88,27 @@ Opens the new pywebview window: the Shelf with your imported songs, the moving b
 
 To work on the look without Python or a mic, open `src/apollo/ui/web/index.html` in Chrome or Edge. It shows fake songs and a fake tuner. On Linux, pywebview also needs GTK or Qt installed (see the pywebview docs).
 
+#### Package the new GUI (Windows and Mac)
+
+Each system has to build its own version:
+
+```bash
+uv sync --locked
+uv run pyinstaller apollo-gui.spec --distpath launch --noconfirm
+```
+
+- **Windows:** open `launch/ApolloPreview/ApolloPreview.exe`. Keep the whole `ApolloPreview` folder together.
+- **Mac:** open `launch/ApolloPreview.app` and allow the microphone when it asks.
+
+While the app stays inside the project folder, it uses the project's `songs/` folder and the ML extras you installed. If you move it out, the Shelf, importing and the tuner still work, but prep stops at the Split step because the ML extras are not bundled. Its songs then go in your user folder (`%LOCALAPPDATA%\Apollo` on Windows, `~/Library/Application Support/Apollo` on Mac).
+
+GitHub also builds both versions after a change to the app: open the latest "Build app" run on the Actions tab and download the one you need. The apps are not signed, so unblock a download before opening it:
+
+- **Windows:** right-click the zip, choose Properties, tick Unblock, then extract it.
+- **Mac:** after extracting, run `xattr -dr com.apple.quarantine ApolloPreview.app` in Terminal.
+
+To check a build, run it with `--self-check report.json`. It opens the window, tests the page, ffmpeg and audio libraries, writes the report, and closes.
+
 ---
 
 Opens the preview window with three tabs: Tuner, Songs, and Chart.

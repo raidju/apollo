@@ -1,0 +1,70 @@
+# Packages the new GUI on Windows and Mac, opens it once to check that it
+# works, and keeps the result for two weeks as a download on the run's page.
+name: Build app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, ryoko/gui-packaging]
+    paths:
+      - "src/apollo/**"
+      - "launcher_gui.py"
+      - "apollo-gui.spec"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/build-app.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: Windows
+            app: launch/ApolloPreview/ApolloPreview.exe
+          - os: macos-latest
+            name: Mac
+            app: launch/ApolloPreview.app/Contents/MacOS/ApolloPreview
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv sync --locked
+      - run: uv run --no-sync pyinstaller apollo-gui.spec --distpath launch --noconfirm
+
+      - name: Open the app and check it
+        timeout-minutes: 3
+        run: |
+          mkdir -p out "$RUNNER_TEMP/apollo-test"
+          # Run a copy outside the project, the way someone who downloads it would.
+          cp -R launch/. "$RUNNER_TEMP/apollo-test/"
+          app="${{ matrix.app }}"
+          "$RUNNER_TEMP/apollo-test/${app#launch/}" --self-check "$PWD/out/report.json" || true
+          cat out/report.json
+          grep -q '"ok": true' out/report.json
+
+      - name: Zip it
+        if: always()
+        run: |
+          mkdir -p out
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            ditto -c -k --keepParent launch/ApolloPreview.app out/ApolloPreview-Mac.zip
+          else
+            7z a out/ApolloPreview-Windows.zip ./launch/ApolloPreview > /dev/null
+          fi
+          ls -l out
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: ApolloPreview-${{ matrix.name }}
+          path: out/
+          retention-days: 14

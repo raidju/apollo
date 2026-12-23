@@ -12,7 +12,11 @@ import pathlib
 import subprocess
 import sys
 
+from apollo.paths import is_packaged, project_root
 from apollo.store import SongStore
+
+# Stops Windows opening a black console window while prep runs.
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def start_prep(
@@ -46,7 +50,7 @@ def start_prep(
         # Frozen exe: spawn the venv Python directly so it can import torch.
         # Use a bootstrap -c script that adds src/ to sys.path explicitly,
         # avoiding reliance on the editable-install -m apollo.jobs mechanism.
-        src_dir = str(pathlib.Path(sys.executable).parent.parent / "src")
+        src_dir = str(project_root() / "src")
         bootstrap = (
             "import sys, pathlib; "
             f"sys.path.insert(0, {src_dir!r}); "
@@ -70,6 +74,7 @@ def start_prep(
             stdout=log_file,
             stderr=log_file,
             env=env,
+            creationflags=NO_WINDOW,
         )
         log_file.close()  # child has its own inherited handle
         return _SubprocWrapper(proc)
@@ -102,22 +107,20 @@ def _find_ml_python() -> str | None:
     never has torch. Use the project venv Python so the child gets a full
     site-packages with torch and demucs.
     Returns None when not frozen; ordinary multiprocessing behaviour is fine.
+    Also returns None when the app was moved out of the project folder: prep
+    then runs inside the app and its first step is marked failed, because
+    the ML extras are not bundled.
     """
-    if not getattr(sys, "frozen", False):
+    root = project_root() if is_packaged() else None
+    if root is None:
         return None
-    import shutil
-    exe_path = pathlib.Path(sys.executable)
-    # Search both the exe's own directory and its parent — the exe lives in
-    # launch/ so the venv is one level up at apollo/.venv/.
-    for root in [exe_path.parent, exe_path.parent.parent]:
-        for rel in [
-            pathlib.Path(".venv") / "Scripts" / "python.exe",  # Windows
-            pathlib.Path(".venv") / "bin" / "python",           # macOS/Linux
-        ]:
-            candidate = root / rel
-            if candidate.exists():
-                return str(candidate)
-    return shutil.which("python") or shutil.which("python3")
+    for rel in [
+        pathlib.Path(".venv") / "Scripts" / "python.exe",  # Windows
+        pathlib.Path(".venv") / "bin" / "python",           # macOS/Linux
+    ]:
+        if (root / rel).exists():
+            return str(root / rel)
+    return None
 
 
 def _run_prep(song_id: str, target: str, store_root: pathlib.Path) -> None:
