@@ -118,6 +118,24 @@ def test_clip_and_chart_line_up_at_every_speed(store, speed_pct):
     assert score.perfect_pct == 100.0
 
 
+@pytest.mark.parametrize("chord_mode, midis", [("roots", [48]), ("power", [48, 55])])
+def test_clip_chart_uses_the_chord_setting(store, chord_mode, midis):
+    """A C chord in the song becomes C, or C and G, in the clip."""
+    chart = _riff_chart()
+    first = {**chart["notes"][0], "start_s": 1.0, "end_s": 1.9}
+    chart["notes"] = [
+        {**first, "id": i, "midi": midi, "string": i + 1, "fret": fret}
+        for i, (midi, fret) in enumerate([(48, 3), (52, 2), (55, 0)])
+    ]
+    store.write_chart(SONG_ID, "guitar", chart)
+    clip = stretch.prepare_clip(
+        store, SONG_ID, "guitar", Section(1.0, 1.9), 50, chord_mode
+    )
+    assert [note["midi"] for note in clip.chart["notes"]] == midis
+    assert clip.chart["chord_mode"] == chord_mode
+    assert {note["start_s"] for note in clip.chart["notes"]} == {practice.LEAD_IN_S}
+
+
 def test_clip_has_lead_in_section_and_tail(store):
     clip = stretch.prepare_clip(store, SONG_ID, "guitar", Section(1.0, 3.0), 50)
     expected_s = practice.LEAD_IN_S + 2.0 / 0.5 + practice.TAIL_S
