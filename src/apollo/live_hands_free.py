@@ -231,9 +231,9 @@ class LiveHandsFree:
             self._tracks_wanted.wait()
 
     def _speeds_to_have(self) -> list[int]:
-        """The current speed first, then the one it would slow down to."""
+        """The current speed first, then the ones it could change to by itself."""
         with self._lock:
-            speeds = [self._practice.speed_pct]
+            speeds = [self._practice.speed_pct, self._practice.chosen_speed_pct]
             settings = self._practice.settings
             if settings.slow_down and settings.go_back_on_misses:
                 speeds.append(self._practice.next_speed_down())
