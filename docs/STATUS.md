@@ -27,7 +27,7 @@
 - **Play-along screen** — live scoring works from the command line but has no screen yet. "Score my playing" in the old Chart tab stays disabled.
 - **Real-guitar check** — live scoring has been tested with a simulated sound card and a loopback, not yet with a guitar, a mic, and headphones.
 - **Automatic calibration** — the latency setting is typed in by hand for now.
-- **Final UI framework** — current GUI is `dev_gui.py` (tkinter), marked temporary in the source. README says "UI framework: not chosen yet."
+- **Finish the new GUI** — built with pywebview: HTML and CSS screens in a desktop window (`src/apollo/ui/`). It has the song shelf and the tuner so far. `python -m apollo` still opens the old tkinter window (`dev_gui.py`) until the new one can do everything.
 - **First-open warm-up (new GUI)**: the app plays one hidden launch zoom at startup, under a plain cover for about 1.3 s, so the first song should open without a freeze. Not yet confirmed on a real PC.
 
 ## Known issues
@@ -35,7 +35,7 @@
 - Note finding is still weakest on octave-down riffs, slow downtuned metal, and heavy electronic metal, mostly because separation mixes the guitar with the bass. The genre benchmark shows the current scores.
 - A guitar tuned lower than Drop C is below what live pitch detection hears (about 65 Hz), so practice scoring can miss its lowest notes.
 - Separating the same song twice gives slightly different notes, because Demucs starts at a random offset.
-- UI is a temporary tkinter preview; production framework not chosen.
+- There are two windows for now: the old tkinter preview and the new GUI (`python -m apollo ui`). Only the old one shows the tab.
 - ML extras (torch, Demucs, Basic Pitch) must be installed separately with `uv sync --extra ml`. The exe bundles everything except these song-prep packages (too large to bundle).
 - Separation model (~55 MB) must be downloaded once per machine while online; prep fails offline until this is done.
 - Notes are not grouped into chords yet; `chord` is always empty in the chart.
