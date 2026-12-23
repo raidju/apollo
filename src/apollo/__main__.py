@@ -16,8 +16,10 @@ import argparse
 import json
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
+from apollo.history import is_worth_saving, make_run
 from apollo.scoring import usual_timing_error_ms
 from apollo.settings import clamp_latency, load_settings, save_settings
 
@@ -54,8 +56,9 @@ def _practice_command(args: argparse.Namespace) -> int:
     if latency_ms is None:
         latency_ms = load_settings(SETTINGS_FILE).latency_ms
 
+    chart = store.read_chart(args.song_id, "guitar")
     practice = LivePractice(
-        store.read_chart(args.song_id, "guitar"),
+        chart,
         store.backing_path(args.song_id, "guitar"),
         latency_ms,
     )
@@ -70,13 +73,25 @@ def _practice_command(args: argparse.Namespace) -> int:
             time.sleep(0.1)
     except KeyboardInterrupt:
         pass
-    practice.stop()
+    status = practice.stop()
 
     if practice.error:
         print(practice.error)
     _print_score(practice.score)
     _print_timing_tip(practice.score, latency_ms)
+    _save_run(store, args.song_id, chart, practice.score, status["duration_s"])
     return 0
+
+
+def _save_run(store, song_id: str, chart: dict, score, duration_s: float) -> None:
+    """Add this run through the whole song to its history."""
+    if not is_worth_saving(score):
+        return
+    played_at = datetime.now().astimezone().isoformat(timespec="seconds")
+    try:
+        store.add_run(song_id, make_run(chart, score, 0.0, duration_s, played_at))
+    except (OSError, ValueError) as problem:
+        print(f"Could not save this run. ({problem})")
 
 
 def _print_timing_tip(score, latency_ms: float) -> None:
