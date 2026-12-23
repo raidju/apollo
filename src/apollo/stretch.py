@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 import soundfile
 
-from apollo import practice
+from apollo import chords, practice
 from apollo.practice import PracticeClock, Section
 from apollo.store import SongStore
 
@@ -101,20 +101,27 @@ def read_backing(
 
 
 def prepare_clip(
-    store: SongStore, song_id: str, target: str, section: Section, speed_pct: int
+    store: SongStore,
+    song_id: str,
+    target: str,
+    section: Section,
+    speed_pct: int,
+    chord_mode: str = "as_played",
 ) -> PracticeClip:
     """Make the audio and chart for practicing one section at one speed.
 
     Stop playback first: the clip replaces the last one, and Windows can't
     replace a file that is still open.
     """
+    chords.check_chord_mode(chord_mode)
     clock = PracticeClock(section.start_s, speed_pct)
     slowed = slowed_backing(store, song_id, target, speed_pct)
     audio, sample_rate = _cut_clip(slowed, section, clock)
 
     clip_path = store.clip_path(song_id, target)
     _write_wav(clip_path, audio, sample_rate)
-    chart = practice.practice_chart(store.read_chart(song_id, target), section, clock)
+    chart = chords.simplify_chart(store.read_chart(song_id, target), chord_mode)
+    chart = practice.practice_chart(chart, section, clock)
     return PracticeClip(clip_path, chart, clock)
 
 

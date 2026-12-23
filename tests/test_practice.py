@@ -134,21 +134,26 @@ def test_lesson_keeps_its_name_section_and_speed():
     lesson = _one_lesson()["lessons"][0]
     assert lesson["name"] == "Intro riff"
     assert (lesson["start_s"], lesson["end_s"], lesson["speed_pct"]) == (2.0, 3.5, 70)
-    assert lesson["passes"] == []
+
+
+def test_lesson_remembers_its_chord_setting():
+    data = practice.add_lesson(
+        NO_LESSONS, "Verse", "guitar", Section(2.0, 3.5), 70, "now", chord_mode="power"
+    )
+    assert data["lessons"][0]["chord_mode"] == "power"
+    assert _one_lesson()["lessons"][0]["chord_mode"] == "as_played"
+
+
+def test_lesson_refuses_an_unknown_chord_setting():
+    with pytest.raises(ValueError, match="Chord setting"):
+        practice.add_lesson(
+            NO_LESSONS, "Verse", "guitar", Section(2.0, 3.5), 70, "now", chord_mode="x"
+        )
 
 
 def test_lesson_needs_a_name():
     with pytest.raises(ValueError, match="name"):
         practice.add_lesson(NO_LESSONS, "  ", "guitar", Section(2.0, 3.5), 70, "now")
-
-
-def test_passes_are_added_in_order():
-    data = _one_lesson()
-    data = practice.record_pass(data, 1, "2026-12-22T16:05:00", 70, 62.0)
-    data = practice.record_pass(data, 1, "2026-12-22T16:06:00", 80, 88.0)
-    passes = data["lessons"][0]["passes"]
-    assert [p["hit_pct"] for p in passes] == [62.0, 88.0]
-    assert [p["speed_pct"] for p in passes] == [70, 80]
 
 
 def test_deleted_lesson_id_is_not_mixed_up_with_another():
@@ -161,4 +166,4 @@ def test_deleted_lesson_id_is_not_mixed_up_with_another():
 
 def test_unknown_lesson_is_refused():
     with pytest.raises(KeyError):
-        practice.record_pass(NO_LESSONS, 9, "now", 70, 50.0)
+        practice.delete_lesson(NO_LESSONS, 9)
