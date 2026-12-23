@@ -33,6 +33,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from apollo import practice
+from apollo.chords import group_strums
 from apollo.onsets import PlayedEvent
 from apollo.practice import LEAD_IN_S, PracticeClock, Section
 from apollo.scoring import (
@@ -347,7 +348,7 @@ class HandsFree:
         self._clock = PracticeClock(rest_of_section.start_s, self.speed_pct)
         chart = practice.practice_chart(self._chart, rest_of_section, self._clock)
         shift_s = first_note_at_s - LEAD_IN_S
-        self._run_strums = practice.group_strums(
+        self._run_strums = group_strums(
             [
                 {
                     **note,
@@ -492,6 +493,6 @@ class HandsFree:
 
 def _strums_in(notes: list[dict], section: Section) -> list[list[dict]]:
     """The strums that start inside a section."""
-    return practice.group_strums(
+    return group_strums(
         [n for n in notes if section.start_s <= n["start_s"] < section.end_s]
     )

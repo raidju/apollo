@@ -19,6 +19,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from apollo.chords import check_chord_mode, group_strums
+
 # The speeds the player can pick, in percent of normal speed.
 SPEEDS_PCT = (50, 60, 70, 75, 80, 90, 100)
 
@@ -27,9 +29,6 @@ LEAD_IN_S = 2.0
 
 # Time after the last note, so a note played late can still be graded.
 TAIL_S = 0.5
-
-# Notes that start this close together are one strum, so they stay together.
-SAME_STRUM_S = 0.04
 
 
 @dataclass(frozen=True)
@@ -87,27 +86,19 @@ def snap_section(notes: list[dict], from_s: float, to_s: float) -> Section:
     while last + 1 < len(starts) and starts[last + 1] < to_s:
         last += 1
 
+    return section_from_strums(strums, first, last)
+
+
+def section_from_strums(strums: list[list[dict]], first: int, last: int) -> Section:
+    """The section holding the strums from position first to position last.
+
+    It ends where the last note stops, or at the next strum if that comes first.
+    """
     chosen = [note for strum in strums[first : last + 1] for note in strum]
     end_s = max(note["end_s"] for note in chosen)
-    if last + 1 < len(starts):
-        end_s = min(end_s, starts[last + 1])
-    return Section(starts[first], end_s)
-
-
-def group_strums(notes: list[dict]) -> list[list[dict]]:
-    """Group notes that start almost together, in time order."""
-    strums: list[list[dict]] = []
-    for note in sorted(notes, key=lambda n: n["start_s"]):
-        if strums and _gap_s(strums[-1][-1], note) <= SAME_STRUM_S:
-            strums[-1].append(note)
-        else:
-            strums.append([note])
-    return strums
-
-
-def _gap_s(earlier: dict, later: dict) -> float:
-    """Time between two note starts, rounded so exactly 40 ms counts as 40 ms."""
-    return round(later["start_s"] - earlier["start_s"], 4)
+    if last + 1 < len(strums):
+        end_s = min(end_s, strums[last + 1][0]["start_s"])
+    return Section(strums[first][0]["start_s"], end_s)
 
 
 def practice_chart(chart: dict, section: Section, clock: PracticeClock) -> dict:
@@ -134,9 +125,9 @@ def practice_chart(chart: dict, section: Section, clock: PracticeClock) -> dict:
 
 # ── lessons ──────────────────────────────────────────────────────────────
 #
-# A lesson is a named section with a speed and a history of passes. These
-# functions take the contents of lessons.json and return the new contents.
-# store.py does the reading and writing.
+# A lesson is a named section with a speed and a chord setting. These functions
+# take the contents of lessons.json and return the new contents. store.py does
+# the reading and writing.
 
 
 def add_lesson(
@@ -146,9 +137,11 @@ def add_lesson(
     section: Section,
     speed_pct: int,
     created_at: str,
+    chord_mode: str = "as_played",
 ) -> dict:
     """Add a lesson to the end of the list. created_at is an ISO date and time."""
     check_speed(speed_pct)
+    check_chord_mode(chord_mode)
     if not name.strip():
         raise ValueError("A lesson needs a name.")
 
@@ -160,24 +153,10 @@ def add_lesson(
         "start_s": section.start_s,
         "end_s": section.end_s,
         "speed_pct": speed_pct,
+        "chord_mode": chord_mode,
         "created_at": created_at,
-        "passes": [],
     }
     return {**data, "lessons": data["lessons"] + [lesson]}
-
-
-def record_pass(
-    data: dict, lesson_id: int, played_at: str, speed_pct: int, hit_pct: float
-) -> dict:
-    """Add one run through the lesson to its history."""
-    find_lesson(data, lesson_id)
-    new_pass = {"played_at": played_at, "speed_pct": speed_pct, "hit_pct": hit_pct}
-    lessons = []
-    for lesson in data["lessons"]:
-        if lesson["lesson_id"] == lesson_id:
-            lesson = {**lesson, "passes": lesson["passes"] + [new_pass]}
-        lessons.append(lesson)
-    return {**data, "lessons": lessons}
 
 
 def delete_lesson(data: dict, lesson_id: int) -> dict:
