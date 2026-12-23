@@ -21,6 +21,7 @@
 
   Hearing one note of a chord counts for the whole chord. The recordings were made close to the guitar, with no backing track playing. The recordings are a 700 MB download and are not in the repo. GuitarSet is by Q. Xi, R. Bittner, J. Pauwels, X. Ye, and J. P. Bello (CC BY 4.0). Tested in `tests/test_real_guitar.py`.
 - **Live play-along** — `uv run python -m apollo practice SONG_ID` plays the backing track, listens to the mic, and prints the score at the end. Stopping early only grades the notes that went by. It also prints how early or late the player usually was, and the command that corrects it. `src/apollo/live_practice.py` is what a screen will use. Tested in `tests/test_live_practice.py`.
+- **Hands-free practice** — `uv run python -m apollo practice SONG_ID --hands-free` starts the song on the player's first note, waits when they stop, goes back a few seconds after several misses, and slows down when the same part goes wrong again. A rest never counts as stopping, because it only waits when the chart had notes to play. Each part can be turned off or adjusted in `HandsFreeSettings` (`src/apollo/hands_free.py`). Not on a screen yet. Checked on 120 GuitarSet recordings (an hour of correct playing, players not used to adjust it): it never stopped a player who was still playing. It never went back during solos, and went back wrongly 12 times in 30 minutes of strummed chords. Tested in `tests/test_hands_free.py` and `tests/test_live_hands_free.py`.
 - **Latency setting** — `uv run python -m apollo latency 40` saves this computer's extra audio delay in `settings.json`. Tested in `tests/test_settings.py`.
 - **Songs without a guitar** — when the guitar track is nearly silent, the chart is made from the track that holds the lead, such as a synth (`src/apollo/lead_track.py`).
 - **Low tunings** — a song that keeps going below low E gets a chart in the matching tuning, from Eb standard down to Drop A (`src/apollo/tuning.py`). Setting `low_note_mode` to `shift` keeps standard tuning and moves the low notes up an octave instead.
@@ -34,6 +35,7 @@
 - **Slow-down and looping screens** — the logic is done; the controls to pick a speed, drag a section, and open a lesson are not built.
 - **Play-along screen** — live scoring works from the command line but has no screen yet. "Score my playing" in the old Chart tab stays disabled.
 - **Real-guitar check** — scoring has been checked on recordings of real guitars, but live play-along has not been tried with a guitar, a mic, and headphones.
+- **Hands-free practice with a real guitar** — tried on recordings only. It needs headphones or a cable: through speakers, the mic hears the song and may not notice the player stopping.
 - **Automatic calibration** — the latency setting is typed in by hand for now.
 - **Final UI framework** — current GUI is `dev_gui.py` (tkinter), marked temporary in the source. README says "UI framework: not chosen yet."
 - **First-open warm-up (new GUI)**: the app plays one hidden launch zoom at startup, under a plain cover for about 1.3 s, so the first song should open without a freeze. Not yet confirmed on a real PC.

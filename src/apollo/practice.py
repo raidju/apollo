@@ -76,7 +76,7 @@ def snap_section(notes: list[dict], from_s: float, to_s: float) -> Section:
     The start moves to the nearest note. The end moves to where the last
     chosen note stops, or to the next note if that comes first.
     """
-    strums = _group_strums(notes)
+    strums = group_strums(notes)
     if not strums:
         raise ValueError("This chart has no notes to practice.")
     from_s, to_s = min(from_s, to_s), max(from_s, to_s)
@@ -94,7 +94,7 @@ def snap_section(notes: list[dict], from_s: float, to_s: float) -> Section:
     return Section(starts[first], end_s)
 
 
-def _group_strums(notes: list[dict]) -> list[list[dict]]:
+def group_strums(notes: list[dict]) -> list[list[dict]]:
     """Group notes that start almost together, in time order."""
     strums: list[list[dict]] = []
     for note in sorted(notes, key=lambda n: n["start_s"]):
@@ -123,7 +123,7 @@ def practice_chart(chart: dict, section: Section, clock: PracticeClock) -> dict:
         if section.start_s <= note["start_s"] < section.end_s
     ]
     moved = []
-    for number, strum in enumerate(_group_strums(chosen)):
+    for number, strum in enumerate(group_strums(chosen)):
         chord = number if len(strum) > 1 else None
         start_s = clock.to_clip_time(strum[0]["start_s"])
         for note in strum:

@@ -7,6 +7,7 @@ Command line entry point.
       [--latency-ms N] [--save RESULT.json]
   python -m apollo practice SONG_ID                  play along live and get a score
       [--latency-ms N] [--songs FOLDER]
+      [--hands-free] [--speed N]                     wait for the player, go back, slow down
   python -m apollo latency N                         save this computer's audio delay
 """
 
@@ -18,6 +19,7 @@ import sys
 import time
 from pathlib import Path
 
+from apollo.practice import SPEEDS_PCT
 from apollo.scoring import usual_timing_error_ms
 from apollo.settings import clamp_latency, load_settings, save_settings
 
@@ -54,6 +56,9 @@ def _practice_command(args: argparse.Namespace) -> int:
     if latency_ms is None:
         latency_ms = load_settings(SETTINGS_FILE).latency_ms
 
+    if args.hands_free:
+        return _practice_hands_free(store, args.song_id, latency_ms, args.speed)
+
     practice = LivePractice(
         store.read_chart(args.song_id, "guitar"),
         store.backing_path(args.song_id, "guitar"),
@@ -77,6 +82,70 @@ def _practice_command(args: argparse.Namespace) -> int:
     _print_score(practice.score)
     _print_timing_tip(practice.score, latency_ms)
     return 0
+
+
+# What to tell the player when hands-free practice waits.
+WAITING_MESSAGES = {
+    "first_note": "Waiting. Play the first note to start.",
+    "stopped": "You stopped, so it went back a little. Play to go again.",
+    "missed": "A few misses, so it went back a little. Play to go again.",
+    "slowed": "Same part again, so it is slower now. Play to go again.",
+}
+
+
+def _practice_hands_free(store, song_id: str, latency_ms: float, speed_pct: int) -> int:
+    """Practice a whole song without touching the computer, and print the score."""
+    import soundfile
+
+    from apollo.live_hands_free import LiveHandsFree
+    from apollo.practice import Section
+    from apollo.stretch import read_backing
+
+    chart = store.read_chart(song_id, "guitar")
+    if not chart["notes"]:
+        print("This chart has no notes to practice.")
+        return 1
+    song_length_s = soundfile.info(str(store.backing_path(song_id, "guitar"))).duration
+    practice = LiveHandsFree(
+        chart,
+        Section(chart["notes"][0]["start_s"], song_length_s),
+        lambda speed: read_backing(store, song_id, "guitar", speed),
+        speed_pct,
+        latency_ms,
+    )
+    error = practice.start()
+    if error:
+        print(error)
+        return 1
+
+    print("Use headphones. Press Ctrl+C to stop.")
+    shown = None
+    try:
+        while not (status := practice.status())["finished"]:
+            news = (status["state"], status["reason"], status["stops"], status["go_backs"])
+            if news != shown:
+                shown = news
+                _print_hands_free_news(status)
+            time.sleep(0.05)
+    except KeyboardInterrupt:
+        pass
+    status = practice.stop()
+
+    if status["error"]:
+        print(status["error"])
+    _print_score(practice.score)
+    print(f"First try: {status['first_try_hit_pct']:.1f}% hit")
+    print(f"Waited after a stop: {status['stops']}, went back: {status['go_backs']}")
+    return 0
+
+
+def _print_hands_free_news(status: dict) -> None:
+    """Say what just changed."""
+    at = f"{status['song_time_s']:.1f} s, {status['speed_pct']}% speed"
+    if status["state"] == "waiting":
+        print(f"[{at}] {WAITING_MESSAGES[status['reason']]}")
+    elif status["state"] == "playing":
+        print(f"[{at}] Playing.")
 
 
 def _print_timing_tip(score, latency_ms: float) -> None:
@@ -125,6 +194,18 @@ def main(argv: list[str] | None = None) -> int:
     practice.add_argument("--songs", default="songs", help="where songs are kept")
     practice.add_argument(
         "--latency-ms", type=float, help="use this instead of the saved latency"
+    )
+    practice.add_argument(
+        "--hands-free",
+        action="store_true",
+        help="start on the first note, wait when you stop, go back after misses",
+    )
+    practice.add_argument(
+        "--speed",
+        type=int,
+        default=100,
+        choices=SPEEDS_PCT,
+        help="starting speed for --hands-free",
     )
 
     latency = commands.add_parser("latency", help="save this computer's audio delay")

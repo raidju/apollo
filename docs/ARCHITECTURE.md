@@ -140,6 +140,8 @@ Fill in an owner and a reviewer before any real code is written. The reviewer is
 | practice | Choosing a section, song time to clip time, saved lessons. Plain Python, no audio | | |
 | stretch | Slows the backing track with the pitch kept, and cuts practice clips from it | | |
 | live_practice | Runs L2 to L5 for one live run and gives the ui the song time and score | | |
+| hands_free | Decides when hands-free practice plays, waits, goes back, or slows down. Plain Python, no audio | | |
+| live_hands_free | Runs a hands-free session: plays the backing track when `hands_free` says so, and listens the whole time | | |
 | settings | L1 and saved device settings | | |
 | ui | Every screen | | |
 
@@ -274,6 +276,11 @@ Decided so far:
 - **Audio frames** (`audio_io` → `pitch`): `(song_time_s, frame)`, where `frame` is 2048 mono float32 samples and `song_time_s` is the time of its first sample. A new frame every 512 samples (about 12 ms).
 - **Pitch readings** (`pitch` → `onsets`): `(song_time_s, PitchReading)` pairs, in time order. See docs/specs/pitch.md.
 - **Live run** (`live_practice` → `ui`): the ui makes a `LivePractice(chart, backing_path, latency_ms)`, calls `start()` (returns None or an error message), polls `status()`, and calls `stop()`. The status is `song_time_s`, `duration_s`, `finished`, `error`, and `score` (a SessionScore of the notes that have gone by). `song_time_s` moves in small steps, so the ui glides between polls.
+- **Hands-free session** (`live_hands_free` → `ui`): the ui makes a `LiveHandsFree(chart, section, load_track, speed_pct, latency_ms, settings)`, calls `start()`, polls `status()`, and calls `stop()`. For the keys there are `play()`, `pause()`, `restart()`, `go_back()`, and `set_speed()`. The status holds:
+  - `state`: `waiting`, `playing`, `paused`, or `finished`, and `reason` for not playing: `first_note`, `stopped`, `missed`, `slowed`, or `by_hand`
+  - `song_time_s`, `speed_pct`, and `getting_ready` (a new speed is still being made)
+  - `pieces`: the section cut into pieces of about 2 to 4 seconds, each with `start_s`, `end_s`, `hit_pct`, and `state` (`new`, `clean`, or `missed`). `piece` is the current one, and `next_note_ids` are the notes that start it. Charts have no bars, so pieces are what the song goes back by
+  - `stops`, `go_backs`, `score` (the latest try at every note), `first_try_hit_pct`, `finished`, and `error`
 - **Settings file** (`settings`): `{"schema_version": 1, "latency_ms": 0.0}`. The caller says where it lives. `latency_ms` is extra delay on top of what the audio driver reports, from -500 to 500.
 
 Still open:
