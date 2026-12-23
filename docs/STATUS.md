@@ -10,6 +10,8 @@
 - **Prep pipeline** — separate → transcribe → chart runs in a background process (`jobs.start_prep`). Updates `song.json` stages live so the Songs tab can show progress. Tested end-to-end in `tests/test_prep.py`.
 - **Chart display** — scrollable guitar tab (Tkinter canvas), color-coded by string, fret numbers shown.
 - **Scoring a recording** — `uv run python -m apollo score CHART.json RECORDING.wav` finds every note played in a WAV file (`onsets`), grades it against the chart (`scoring`: perfect, good, early, late, wrong_pitch, miss), and prints hit %, perfect %, average timing, and extra notes. `--latency-ms` removes a known audio delay; `--save` writes the full result as JSON. Runs about 10× faster than real time. Tested in `tests/test_onsets.py`, `tests/test_scoring.py`, `tests/test_playalong.py`.
+- **Live play-along** — `uv run python -m apollo practice SONG_ID` plays the backing track, listens to the mic, and prints the score at the end. Stopping early only grades the notes that went by. It also prints how early or late the player usually was, and the command that corrects it. `src/apollo/live_practice.py` is what a screen will use. Tested in `tests/test_live_practice.py`.
+- **Latency setting** — `uv run python -m apollo latency 40` saves this computer's extra audio delay in `settings.json`. Tested in `tests/test_settings.py`.
 - **Songs without a guitar** — when the guitar track is nearly silent, the chart is made from the track that holds the lead, such as a synth (`src/apollo/lead_track.py`).
 - **Low tunings** — a song that keeps going below low E gets a chart in the matching tuning, from Eb standard down to Drop A (`src/apollo/tuning.py`). Setting `low_note_mode` to `shift` keeps standard tuning and moves the low notes up an octave instead.
 - **Genre benchmark** — `uv run python -m apollo.benchmark.run` makes 11 short original clips in different styles (rock, downtuned metal, trance, chiptune and more) with known notes, runs them through the real prep code, and prints how many notes came out right. Needs the ML extras and the separation model. Scoring and clips are tested in `tests/test_benchmark.py`; rules checked on random notes are in `tests/test_note_rules.py`.
@@ -19,8 +21,9 @@
 
 ## What's next
 
-- **Live play-along scoring** — the "Score my playing" button in the Chart tab is still disabled. Next: `audio_io` plays the backing track and records at the same time, then the button and a results screen.
-- **Calibration** — latency measurement for fair timing. `src/apollo/settings.py` does not exist yet. A manual latency slider comes first.
+- **Play-along screen** — live scoring works from the command line but has no screen yet. "Score my playing" in the old Chart tab stays disabled.
+- **Real-guitar check** — live scoring has been tested with a simulated sound card and a loopback, not yet with a guitar, a mic, and headphones.
+- **Automatic calibration** — the latency setting is typed in by hand for now.
 - **Section looping** — not started.
 - **Final UI framework** — current GUI is `dev_gui.py` (tkinter), marked temporary in the source. README says "UI framework: not chosen yet."
 

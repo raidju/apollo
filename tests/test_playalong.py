@@ -122,6 +122,33 @@ def test_missed_and_wrong_notes(tmp_path, chart_file) -> None:
     assert grades.count("perfect") == len(RIFF) - 2
 
 
+@pytest.mark.parametrize("start_midi", [33, 47, 61, 75])
+def test_every_note_on_the_neck_is_heard_at_the_right_pitch(
+    tmp_path, start_midi
+) -> None:
+    # Low A on a tuned-down guitar up to the 24th fret of the high E string.
+    scale = list(range(start_midi, start_midi + 14))
+    chart = tmp_path / "chart.json"
+    chart.write_text(json.dumps(make_chart(scale)))
+    recording = tmp_path / "scale.wav"
+    make_recording(
+        recording, [(FIRST_NOTE_S + i * NOTE_GAP_S, m) for i, m in enumerate(scale)]
+    )
+    score = score_recording(chart, recording)
+    assert [r.played_midi for r in score.results] == scale
+
+
+def test_low_notes_are_heard_in_a_high_rate_recording(tmp_path, chart_file) -> None:
+    recording = tmp_path / "take.wav"
+    make_recording(recording, chart_times())
+    audio, _rate = soundfile.read(str(recording))
+    twice_as_many = np.interp(
+        np.arange(len(audio) * 2) / 2, np.arange(len(audio)), audio
+    )
+    soundfile.write(str(recording), twice_as_many, SAMPLE_RATE * 2)
+    assert score_recording(chart_file, recording).perfect_pct == 100.0
+
+
 def test_score_command_prints_and_saves(tmp_path, chart_file, capsys) -> None:
     recording = tmp_path / "take.wav"
     make_recording(recording, chart_times())

@@ -2,14 +2,14 @@
 Connects the live steps: audio frames (L2) -> pitch (L3) -> note starts (L4)
 -> score (L5).
 
-The same functions run for a recording file and, later, for the live mic, so
+The same functions run for a recording file and for the live mic, so
 anything tested on recordings behaves the same way live.
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 import numpy as np
@@ -18,23 +18,40 @@ from apollo import audio_io, pitch
 from apollo.onsets import OnsetDetector, PlayedEvent
 from apollo.scoring import SessionScore, score_session
 
+# The pitch range to listen for: from the lowest string of a tuned-down guitar
+# to past the highest fret. The pitch detector's own range is set for the tuner,
+# which only needs open strings.
+LOWEST_HZ = 50
+HIGHEST_HZ = 2400
+
+
+def listen(
+    frames: Iterable[tuple[float, np.ndarray]], sample_rate: int, latency_s: float = 0.0
+) -> Iterator[tuple[float, PlayedEvent | None]]:
+    """Find played notes in a stream of timed frames, one frame at a time.
+
+    Yields the song time of each frame, with the note found there or None.
+    latency_s is the extra delay of this computer's audio setup. It is
+    subtracted so a note played exactly on the beat scores as on time.
+    """
+    detector = OnsetDetector()
+    for frame_time_s, frame in frames:
+        song_time_s = frame_time_s - latency_s
+        reading = pitch.detect(
+            frame,
+            sample_rate,
+            tau_min=sample_rate // HIGHEST_HZ,
+            tau_max=sample_rate // LOWEST_HZ,
+        )
+        yield song_time_s, detector.update(song_time_s, reading)
+
 
 def played_notes_from_frames(
     frames: Iterable[tuple[float, np.ndarray]], sample_rate: int, latency_s: float = 0.0
 ) -> list[PlayedEvent]:
-    """Run pitch detection and note-start finding over a stream of timed frames.
-
-    latency_s is the measured delay of this computer's audio setup. It is
-    subtracted so a note played exactly on the beat scores as on time.
-    """
-    detector = OnsetDetector()
-    played = []
-    for song_time_s, frame in frames:
-        reading = pitch.detect(frame, sample_rate)
-        event = detector.update(song_time_s - latency_s, reading)
-        if event is not None:
-            played.append(event)
-    return played
+    """Every note played in a stream of timed frames."""
+    heard = listen(frames, sample_rate, latency_s)
+    return [event for _song_time_s, event in heard if event is not None]
 
 
 def played_notes_from_file(
