@@ -23,7 +23,7 @@ def start_prep(
     song_id: str,
     target: str,
     store_root: pathlib.Path | str,
-) -> multiprocessing.Process | _SubprocWrapper:
+) -> multiprocessing.process.BaseProcess | _SubprocWrapper:
     """Start the prep pipeline in a background process and return it.
 
     The caller is responsible for calling .join() or polling .exitcode.
@@ -79,7 +79,10 @@ def start_prep(
         log_file.close()  # child has its own inherited handle
         return _SubprocWrapper(proc)
 
-    proc = multiprocessing.Process(
+    # Always start from a clean process. Linux would otherwise copy this one,
+    # and torch freezes in a copy if it has already run here. Windows and Mac
+    # start a clean process by default.
+    proc = multiprocessing.get_context("spawn").Process(
         target=_run_prep,
         args=(song_id, target, store_root),
         daemon=False,  # must not be a daemon so it can spawn child workers later
