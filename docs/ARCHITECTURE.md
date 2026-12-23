@@ -87,11 +87,13 @@ Many times a second, works out which note is sounding, how confident that guess 
 </details>
 
 <details>
-<summary><b>L4 · Find note starts</b> · module <code>onsets</code> · team code</summary>
+<summary><b>L4 · Find note starts</b> · modules <code>onsets</code>, <code>strums</code> · team code</summary>
 
-Turns the stream of readings into notes actually played. A held note counts once, two quick repeats count twice, and each note is timed from when it started.
+`onsets` turns the stream of readings into notes actually played. A held note counts once, two quick repeats count twice, and each note is timed from when it started.
 
-**Hands off:** one event per note played.
+A second listener, `strums`, works from the sound itself instead of the pitch readings. It waits for a pluck, then picks out up to six notes ringing together. That is how strummed chords, and notes played while other strings ring, get heard.
+
+**Hands off:** one event per note heard.
 </details>
 
 <details>
@@ -131,6 +133,7 @@ Fill in an owner and a reviewer before any real code is written. The reviewer is
 | audio_io | L2 and T1 | | |
 | pitch | L3 and T2 | | |
 | onsets | L4 | | |
+| strums | L4 for several strings at once: finds the notes in a strum | | |
 | scoring | L5 | | |
 | tuner | T3 | | |
 | playalong | Connects L2 to L5: frames → pitch → note starts → score. Same code for a recording file and the live mic | | |
@@ -245,11 +248,13 @@ One section of a song at one speed: a 2 second lead-in, the section, then a half
 
 Section times are song time. Speeds are 50, 60, 70, 75, 80, 90, or 100 percent.
 
-### Played note (`onsets` → `scoring`)
+### Played note (`onsets` and `strums` → `scoring`)
 
 ```
 PlayedEvent: song_time_s (when the note started), midi (int), confidence (0 to 1)
 ```
+
+A strum arrives as several of these with the same time, one per note heard. `onsets` and `strums` can both report the same pluck; scoring counts it once.
 
 A MIDI keyboard could produce these directly later, and scoring wouldn't need to change.
 
@@ -279,7 +284,7 @@ These cross a boundary too, but their owner defines them in their spec: the tune
 
 - **Ghost notes:** Basic Pitch adds a quieter extra note above real notes (an overtone). The chart module has to filter them out.
 - **Very fast notes:** Basic Pitch skips notes shorter than about an eighth of a second by default. The setting can be lowered.
-- **Chords:** a single-pitch detector can't hear every note in a strum. In v1, hearing any one note of a chord on time counts.
+- **Chords:** `strums` hears most of the notes in a strum, not all of them. In v1, hearing any one note of a chord on time counts.
 - **Piano:** Demucs's piano track has a lot of bleed from other instruments. Guitar is the recommended first instrument.
 - **Speakers:** a mic near the speakers hears the backing track. Use a cable, headphones, or both at the demo.
 

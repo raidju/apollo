@@ -11,7 +11,15 @@
 - **Chart building** — all five architecture guarantees enforced (sorted, valid times, pitch arithmetic, no string overlaps, unplayable notes dropped) and tested in `tests/test_chart_guarantees.py`. Ghost-note filtering, octave-shift deduplication, and string/fret assignment are real implementations. One exception: a song with `low_note_mode` set to `shift` moves low notes up an octave instead of dropping them. The default is `drop`.
 - **Prep pipeline** — separate → transcribe → chart runs in a background process (`jobs.start_prep`). Updates `song.json` stages live so the Songs tab can show progress. Tested end-to-end in `tests/test_prep.py`.
 - **Chart display** — scrollable guitar tab (Tkinter canvas), color-coded by string, fret numbers shown.
-- **Scoring a recording** — `uv run python -m apollo score CHART.json RECORDING.wav` finds every note played in a WAV file (`onsets`), grades it against the chart (`scoring`: perfect, good, early, late, wrong_pitch, miss), and prints hit %, perfect %, average timing, and extra notes. `--latency-ms` removes a known audio delay; `--save` writes the full result as JSON. Runs about 10× faster than real time. Tested in `tests/test_onsets.py`, `tests/test_scoring.py`, `tests/test_playalong.py`.
+- **Scoring a recording** — `uv run python -m apollo score CHART.json RECORDING.wav` finds every note played in a WAV file (`onsets` for single notes, `strums` for several strings at once), grades it against the chart (`scoring`: perfect, good, early, late, wrong_pitch, miss), and prints hit %, perfect %, average timing, and extra notes. `--latency-ms` removes a known audio delay; `--save` writes the full result as JSON. Runs faster than real time. Tested in `tests/test_onsets.py`, `tests/test_strums.py`, `tests/test_scoring.py`, `tests/test_playalong.py`.
+- **Scoring accuracy on real guitar** — `uv run python -m apollo.benchmark.real_guitar` scores 120 recordings of real players from GuitarSet, where every note is written down. Each player's own notes are the chart, so every note should be a hit. On two players who were not used to tune the scoring (December 2026):
+
+  | | Scored as a hit | Before `strums` | Hits on a chart one fret too high (should be near 0) |
+  |---|---|---|---|
+  | Single-note solos, 4,763 notes | 96.3% | 88.2% | 7.4% |
+  | Strummed chords, 14,205 notes | 78.5% | 15.3% | 2.9% |
+
+  Hearing one note of a chord counts for the whole chord. The recordings were made close to the guitar, with no backing track playing. The recordings are a 700 MB download and are not in the repo. GuitarSet is by Q. Xi, R. Bittner, J. Pauwels, X. Ye, and J. P. Bello (CC BY 4.0). Tested in `tests/test_real_guitar.py`.
 - **Live play-along** — `uv run python -m apollo practice SONG_ID` plays the backing track, listens to the mic, and prints the score at the end. Stopping early only grades the notes that went by. It also prints how early or late the player usually was, and the command that corrects it. `src/apollo/live_practice.py` is what a screen will use. Tested in `tests/test_live_practice.py`.
 - **Latency setting** — `uv run python -m apollo latency 40` saves this computer's extra audio delay in `settings.json`. Tested in `tests/test_settings.py`.
 - **Songs without a guitar** — when the guitar track is nearly silent, the chart is made from the track that holds the lead, such as a synth (`src/apollo/lead_track.py`).
@@ -25,13 +33,14 @@
 
 - **Slow-down and looping screens** — the logic is done; the controls to pick a speed, drag a section, and open a lesson are not built.
 - **Play-along screen** — live scoring works from the command line but has no screen yet. "Score my playing" in the old Chart tab stays disabled.
-- **Real-guitar check** — live scoring has been tested with a simulated sound card and a loopback, not yet with a guitar, a mic, and headphones.
+- **Real-guitar check** — scoring has been checked on recordings of real guitars, but live play-along has not been tried with a guitar, a mic, and headphones.
 - **Automatic calibration** — the latency setting is typed in by hand for now.
 - **Final UI framework** — current GUI is `dev_gui.py` (tkinter), marked temporary in the source. README says "UI framework: not chosen yet."
 - **First-open warm-up (new GUI)**: the app plays one hidden launch zoom at startup, under a plain cover for about 1.3 s, so the first song should open without a freeze. Not yet confirmed on a real PC.
 
 ## Known issues
 
+- About 1 in 5 strummed chords played correctly is still not scored as a hit, and the weakest recording got 29%. Single notes are much more reliable.
 - Note finding is still weakest on octave-down riffs, slow downtuned metal, and heavy electronic metal, mostly because separation mixes the guitar with the bass. The genre benchmark shows the current scores.
 - A guitar tuned lower than Drop C is below what live pitch detection hears (about 65 Hz), so practice scoring can miss its lowest notes.
 - Separating the same song twice gives slightly different notes, because Demucs starts at a random offset.

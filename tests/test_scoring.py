@@ -89,6 +89,57 @@ def test_a_strum_without_chord_numbers_counts_as_one_chord() -> None:
     assert score.hit_pct == 100.0
 
 
+def test_a_slow_strum_is_still_one_strum() -> None:
+    # Real strums take up to about 0.1 s to cross the strings.
+    notes = [chart_note(i, 1.0 + 0.03 * i, 40 + 5 * i) for i in range(4)]
+    score = score_session(notes, [played(1.09, 55)])
+    assert [r.grade for r in score.results] == ["perfect"] * 4
+    assert score.results[0].timing_error_ms == 0.0
+
+
+def test_a_strum_that_is_heard_as_several_notes_is_not_extra() -> None:
+    heard = [played(1.0, 40), played(1.01, 47), played(1.0, 52)]
+    score = score_session([chart_note(0, 1.0, 40), chart_note(1, 1.0, 52)], heard)
+    assert score.hit_pct == 100.0
+    assert score.extra_notes == 0
+
+
+def test_an_uncharted_strum_is_one_extra() -> None:
+    heard = [played(3.0, 40), played(3.0, 47), played(3.0, 52)]
+    score = score_session([chart_note(0, 1.0, 40)], heard)
+    assert score.results[0].grade == "miss"
+    assert score.extra_notes == 1
+
+
+def test_leftover_notes_of_a_matched_strum_are_not_a_wrong_note() -> None:
+    # The second note was never played. The strum before it isn't a wrong try at it.
+    heard = [played(1.0, 40), played(1.0, 47)]
+    score = score_session([chart_note(0, 1.0, 40), chart_note(1, 1.1, 64)], heard)
+    assert [r.grade for r in score.results] == ["perfect", "miss"]
+
+
+def test_one_pluck_cannot_hit_two_chart_notes() -> None:
+    # The same pluck can be heard twice, a few milliseconds apart.
+    chart = [chart_note(0, 1.0, 60), chart_note(1, 1.125, 60)]
+    score = score_session(chart, [played(1.0, 60), played(1.005, 60)])
+    assert [r.grade for r in score.results] == ["perfect", "miss"]
+
+
+def test_strumming_a_broken_chord_only_hits_its_first_note() -> None:
+    chart = [chart_note(0, 1.0, 60), chart_note(1, 1.125, 64), chart_note(2, 1.25, 67)]
+    score = score_session(chart, [played(1.0, midi) for midi in (60, 64, 67)])
+    assert [r.grade for r in score.results] == ["perfect", "miss", "miss"]
+
+
+def test_a_slow_strum_heard_as_two_plucks_has_no_extras() -> None:
+    chart = [
+        chart_note(i, 1.0 + 0.035 * i, midi) for i, midi in enumerate((48, 52, 55, 60))
+    ]
+    score = score_session(chart, [played(1.0, 48), played(1.1, 60)])
+    assert score.hit_pct == 100.0
+    assert score.extra_notes == 0
+
+
 def test_fast_single_notes_are_not_a_strum() -> None:
     notes = [chart_note(0, 1.0, 40), chart_note(1, 1.075, 47)]
     score = score_session(notes, [played(1.0, 40)])
