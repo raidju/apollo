@@ -15,8 +15,15 @@ _CLEAN_MIDI_MIN = 33
 _CLEAN_MIDI_MAX = 88
 _MIN_DURATION_S = 0.06
 _MIN_AMPLITUDE = 0.30
+# A note must also have this share of the loudness the louder notes in the same
+# song reach (three quarters of the notes are quieter than that level). False
+# notes are quiet next to the real ones, however loud the song is.
+_MIN_SONG_LOUDNESS = 0.6
 _ONSET_WINDOW_S = 0.04
 _OCTAVE_INTERVALS = (12, 19)
+# Two notes an octave apart that start together are both kept when they are about
+# equally loud. If one has less than this share of the other's loudness, it is false.
+_OCTAVE_MIN_LOUDNESS = 0.8
 # Overtones two and three octaves up. These are weaker than the ones above,
 # so a ghost here only needs to be quieter than its parent, not half as loud.
 _WIDE_OCTAVE_INTERVALS = (24, 36)
@@ -105,10 +112,11 @@ def build_chart(song_id: str, target: str, store: SongStore) -> None:
 def clean_notes(events: list[dict]) -> list[dict]:
     """Remove junk from a raw Basic Pitch note list.
 
-    Runs four steps in order — each is small and tested independently.
+    Runs five steps in order — each is small and tested independently.
     """
     events = _drop_out_of_range(events)
     events = _drop_short_or_quiet(events)
+    events = _drop_quiet_for_this_song(events)
     events = _drop_octave_doubles(events)
     events = _merge_same_pitch(events)
     return events
@@ -194,14 +202,22 @@ def _drop_short_or_quiet(events: list[dict]) -> list[dict]:
     ]
 
 
+def _drop_quiet_for_this_song(events: list[dict]) -> list[dict]:
+    """Drop notes that are much quieter than the louder notes of the same song."""
+    if not events:
+        return []
+    amplitudes = sorted(e["amplitude"] for e in events)
+    loud_level = amplitudes[3 * len(amplitudes) // 4]
+    return [e for e in events if e["amplitude"] >= _MIN_SONG_LOUDNESS * loud_level]
+
+
 def _drop_octave_doubles(events: list[dict]) -> list[dict]:
     """When two notes start within _ONSET_WINDOW_S and are an octave or octave+fifth
-    apart, drop the quieter one, because one of them is usually an overtone.
+    apart, drop the quieter one if it is clearly quieter, because it is usually an
+    overtone and not a played note.
 
     A pair is left alone when the fifth above the lower note is there too: that is
     a power chord or a full chord, and its octave notes are really played.
-    If both have identical amplitude, the second (by index) is dropped to give a
-    deterministic result.
     """
     to_drop: set[int] = set()
     for i in range(len(events)):
@@ -213,9 +229,9 @@ def _drop_octave_doubles(events: list[dict]) -> list[dict]:
             lower = min(events[i], events[j], key=lambda e: e["midi"])
             if _has_fifth_above(lower, events):
                 continue
-            if events[i]["amplitude"] >= events[j]["amplitude"]:
+            if events[j]["amplitude"] < _OCTAVE_MIN_LOUDNESS * events[i]["amplitude"]:
                 to_drop.add(j)
-            else:
+            elif events[i]["amplitude"] < _OCTAVE_MIN_LOUDNESS * events[j]["amplitude"]:
                 to_drop.add(i)
     return [e for idx, e in enumerate(events) if idx not in to_drop]
 
