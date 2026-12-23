@@ -38,12 +38,14 @@ def make_run(
     played_at: str,
     clock: PracticeClock | None = None,
     target: str = "guitar",
+    waited: bool = False,
 ) -> dict:
     """Turn the score of one run into the record that gets saved.
 
     chart is the one that was played: the practice clip's, along with its clock,
     or the song's own chart with no clock. start_s and end_s are the section in
-    song time. played_at is a local ISO date and time.
+    song time. played_at is a local ISO date and time. waited means practice
+    stopped or went back for the player, so some notes had more than one try.
     """
     missed_ids = {r.note_id for r in score.results if r.grade not in HIT_GRADES}
     missed_at_s = [n["start_s"] for n in chart["notes"] if n["id"] in missed_ids]
@@ -58,6 +60,7 @@ def make_run(
         "chord_mode": chart.get("chord_mode", FULL_CHORDS),
         "played_at": played_at,
         "finished": len(score.results) == len(chart["notes"]),
+        "waited": waited,
         "notes_graded": len(score.results),
         "hit_pct": score.hit_pct,
         "perfect_pct": score.perfect_pct,
@@ -90,13 +93,14 @@ def section_runs(
 
 
 def best_run(runs: list[dict]) -> dict | None:
-    """The finished run with the most notes hit. If equal, the faster one.
+    """The best clean run: the most notes hit, or if equal, the faster one.
 
     A run that stopped early doesn't count: hitting the only two notes that went
-    by isn't a 100% on the section.
+    by isn't a 100% on the section. Neither does one that waited for the player,
+    because its score is for the last try at each note.
     """
-    finished = [run for run in runs if run["finished"]]
-    return max(finished, key=lambda r: (r["hit_pct"], r["speed_pct"]), default=None)
+    clean = [run for run in runs if run["finished"] and not run["waited"]]
+    return max(clean, key=lambda r: (r["hit_pct"], r["speed_pct"]), default=None)
 
 
 def song_score(data: dict) -> float | None:

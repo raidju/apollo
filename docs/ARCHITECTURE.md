@@ -235,13 +235,13 @@ Notes that belong to one chord share a `chord` number and the same `start_s`.
   "runs": [{
     "run_id": 1, "target": "guitar", "start_s": 12.304, "end_s": 18.92,
     "speed_pct": 70, "chord_mode": "as_played", "played_at": "2026-12-23T16:05:00-07:00",
-    "finished": true, "notes_graded": 24, "hit_pct": 87.5, "perfect_pct": 62.5,
+    "finished": true, "waited": false, "notes_graded": 24, "hit_pct": 87.5, "perfect_pct": 62.5,
     "usual_timing_error_ms": 14.2, "extra_notes": 3, "missed_at_s": [13.1, 15.72, 18.02]
   }]
 }
 ```
 
-One run is one time through a section, so a loop played five times is five runs. Save it with `store.add_run(song_id, history.make_run(...))` after checking `history.is_worth_saving(score)`. All times are song time at every speed. `chord_mode` comes from the chart, or `as_played` if the chart doesn't have one. A run that stopped early has `finished` false: it counts for accuracy by day, but never as a best score. A best score can come from a slowed run, so show its speed next to it.
+One run is one time through a section, so a loop played five times is five runs. Save it with `store.add_run(song_id, history.make_run(...))` after checking `history.is_worth_saving(score)`. All times are song time at every speed. `chord_mode` comes from the chart, or `as_played` if the chart doesn't have one. A run that stopped early has `finished` false: it counts for accuracy by day, but never as a best score. The same goes for `waited`, a run where practice stopped or went back for the player. A section with runs but no best score has been practiced, just not played straight through yet. A best score can come from a slowed run, so show its speed next to it.
 
 ### Practice clip (`stretch` → `audio_io`, `scoring`, `ui`)
 

@@ -68,6 +68,7 @@ def test_a_run_remembers_what_was_played_and_how_it_went() -> None:
         "chord_mode": "roots",
         "played_at": "2026-12-23T16:00:00",
         "finished": True,
+        "waited": False,
         "notes_graded": 4,
         "hit_pct": 50.0,
         "perfect_pct": 50.0,
@@ -107,6 +108,16 @@ def test_best_run_is_the_highest_finished_score() -> None:
     data = saved(a_run(hits=2), a_run(hits=3), stopped_early, a_run(hits=1))
     assert history.best_run(data["runs"])["hit_pct"] == 75.0
     assert history.best_run([stopped_early]) is None
+
+
+def test_a_run_that_waited_for_the_player_is_not_a_best_score() -> None:
+    score = make_score(["perfect"] * 10)
+    run = history.make_run(
+        SONG_CHART, score, 0.0, 12.0, "2026-12-23T16:00:00", waited=True
+    )
+    assert run["finished"]
+    assert run["waited"]
+    assert history.best_run([run]) is None
 
 
 def test_equal_scores_go_to_the_faster_run() -> None:
