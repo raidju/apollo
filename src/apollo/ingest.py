@@ -5,6 +5,8 @@ import pathlib
 import shutil
 import subprocess
 
+import soundfile
+
 from apollo.store import SongStore
 
 _WAV_FORMATS = {".wav"}
@@ -17,6 +19,8 @@ def ingest(source_path: str | pathlib.Path, store: SongStore) -> str:
     Accepts WAV, MP3, MP4, and other common formats. Non-WAV files are
     decoded to 44.1 kHz stereo 16-bit WAV via the ffmpeg binary bundled
     with imageio-ffmpeg. WAV files are copied as-is.
+
+    A file that was imported before keeps its title and its finished prep steps.
     """
     source_path = pathlib.Path(source_path)
     suffix = source_path.suffix.lower()
@@ -25,8 +29,11 @@ def ingest(source_path: str | pathlib.Path, store: SongStore) -> str:
         raise ValueError(f"Unsupported file format: {suffix!r}")
 
     # song_id is the first 16 hex characters of the file's SHA-256 hash.
-    # The same file always gets the same ID, so importing twice is free.
+    # The same file always gets the same ID, so a second import has nothing to do.
+    # song.json is written last, so if it exists the import was finished.
     song_id = _sha256_prefix(source_path)
+    if store.song_path(song_id).exists():
+        return song_id
 
     # Create the song directory (safe to call again if already exists).
     store.song_dir(song_id).mkdir(parents=True, exist_ok=True)
@@ -37,13 +44,17 @@ def ingest(source_path: str | pathlib.Path, store: SongStore) -> str:
     else:
         _convert_to_wav(source_path, mix_path)
 
+    try:
+        duration_s = soundfile.info(str(mix_path)).duration
+    except soundfile.LibsndfileError as error:
+        raise ValueError(f"{source_path.name} can't be read as audio") from error
+
     # Write the initial song.json with ingest marked done and the rest pending.
-    # duration_s is 0.0 here; the transcribe step fills it in from the WAV header.
     song_data = {
         "schema_version": 1,
         "song_id": song_id,
         "title": source_path.stem,
-        "duration_s": 0.0,  # stub: real code reads this from the WAV header
+        "duration_s": round(duration_s, 2),
         "low_note_mode": "drop",
         "stages": {
             "ingest": "done",

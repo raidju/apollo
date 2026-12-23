@@ -58,7 +58,8 @@ const Shelf = (() => {
     try {
       const result = await Bridge.call("import_song");
       if (result && result.planned) return App.toast(result.planned);
-      if (result) App.toast(`Added “${result.title}”. Prepping has started.`);
+      if (result && result.status === "ready") App.toast(`“${result.title}” is already on your shelf.`);
+      else if (result) App.toast(`Added “${result.title}”. Prepping has started.`);
       refresh();
     } catch (err) {
       App.toast("Could not add that file: " + err.message, true);
