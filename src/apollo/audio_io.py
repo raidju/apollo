@@ -10,6 +10,10 @@ each stamped with a time.
 
 Playing and recording go through one audio connection, so both share a clock
 and can't drift apart during a song.
+
+Both live classes can take a recorded guitar in place of the mic, for when the
+guitar or cable fails. It is played out loud with the song, and everything after
+this step works the same as with a real player.
 """
 
 from __future__ import annotations
@@ -75,6 +79,63 @@ class FrameSplitter:
             self._first_waiting_sample += self._hop_size
 
 
+class _RecordedGuitar:
+    """Stands in for the mic: hands out a recording, and plays it out loud too."""
+
+    # Two loud sounds are added together, so each is turned down.
+    VOLUME = 0.7
+
+    def __init__(self, recording: np.ndarray, on_audio: Any) -> None:
+        self._recording = recording
+        self._on_audio = on_audio
+        self._samples_done = 0
+
+    def on_output(self, to_play: np.ndarray, count: int, time, status) -> None:
+        """Runs on the audio thread, in place of a callback with a mic."""
+        guitar = np.zeros((count, 1), dtype=np.float32)
+        block = self._recording[self._samples_done : self._samples_done + count]
+        guitar[: len(block), 0] = block
+        self._samples_done += count
+        self._on_audio(guitar, to_play, count, time, status)
+        to_play[:] = np.clip((to_play + guitar) * self.VOLUME, -1.0, 1.0)
+
+
+def _open_stream(
+    sample_rate: int,
+    channels: int,
+    on_audio: Any,
+    on_finished: Any,
+    recording: np.ndarray | None,
+) -> tuple[Any, float, float]:
+    """Open the audio device. Return (stream, input delay, output delay) in seconds.
+
+    With a recording, no mic is needed.
+    """
+    # Imported here so machines without audio can still use the rest of the app.
+    import sounddevice
+
+    options = {
+        "samplerate": sample_rate,
+        "dtype": "float32",
+        # The bigger, safer buffer. The delay it adds is known, so it is
+        # taken out of the timing and doesn't affect the score.
+        "latency": "high",
+        "finished_callback": on_finished,
+    }
+    if recording is None:
+        stream = sounddevice.Stream(
+            channels=(1, channels), callback=on_audio, **options
+        )
+        return stream, *stream.latency
+
+    guitar = _RecordedGuitar(recording, on_audio)
+    stream = sounddevice.OutputStream(
+        channels=channels, callback=guitar.on_output, **options
+    )
+    # The guitar and the song leave together, so there is no round trip to take out.
+    return stream, -stream.latency, stream.latency
+
+
 # Keep recording this long after the track ends. Leaves room for the last note
 # to be heard and graded even with the largest latency setting (0.5 s).
 TAIL_S = 1.0
@@ -85,9 +146,12 @@ class PlayAndRecord:
 
     start() opens the audio device, frames() hands out what was recorded until
     the song ends, and stop() ends it early.
+
+    recording is a guitar to use in place of the mic, starting when the track does.
     """
 
-    def __init__(self, backing_path: Path) -> None:
+    def __init__(self, backing_path: Path, recording: np.ndarray | None = None) -> None:
+        self._recording = recording
         self._backing, self.sample_rate = soundfile.read(
             str(backing_path), dtype="float32", always_2d=True
         )
@@ -105,22 +169,16 @@ class PlayAndRecord:
 
     def start(self) -> None:
         """Open the audio device and start playing. Raises an error if it can't."""
-        # Imported here so machines without audio can still use the rest of the app.
         import sounddevice
 
-        self._stream = sounddevice.Stream(
-            samplerate=self.sample_rate,
-            channels=(1, self._backing.shape[1]),
-            dtype="float32",
-            # The bigger, safer buffer. The delay it adds is known, so it is
-            # taken out of the timing below and doesn't affect the score.
-            latency="high",
-            callback=self._on_audio,
-            finished_callback=self._on_finished,
-        )
         self._callback_stop = sounddevice.CallbackStop
-
-        input_delay_s, self._output_delay_s = self._stream.latency
+        self._stream, input_delay_s, self._output_delay_s = _open_stream(
+            self.sample_rate,
+            self._backing.shape[1],
+            self._on_audio,
+            self._on_finished,
+            self._recording,
+        )
         self._round_trip_s = input_delay_s + self._output_delay_s
         extra_s = self._round_trip_s + TAIL_S
         self._samples_to_run += int(extra_s * self.sample_rate)
@@ -197,9 +255,14 @@ class PlayOnCue:
 
     start() opens the audio device, frames() hands out what was recorded until
     stop() is called, and play() and go_quiet() can be called at any time.
+
+    recording is a guitar to use in place of the mic. It plays from start() on.
     """
 
-    def __init__(self, sample_rate: int, channels: int) -> None:
+    def __init__(
+        self, sample_rate: int, channels: int, recording: np.ndarray | None = None
+    ) -> None:
+        self._recording = recording
         self.sample_rate = sample_rate
         self.channels = channels
         self.error: str | None = None
@@ -219,18 +282,13 @@ class PlayOnCue:
 
     def start(self) -> None:
         """Open the audio device, playing nothing. Raises an error if it can't."""
-        # Imported here so machines without audio can still use the rest of the app.
-        import sounddevice
-
-        self._stream = sounddevice.Stream(
-            samplerate=self.sample_rate,
-            channels=(1, self.channels),
-            dtype="float32",
-            latency="high",
-            callback=self._on_audio,
-            finished_callback=self._on_finished,
+        self._stream, input_delay_s, self._output_delay_s = _open_stream(
+            self.sample_rate,
+            self.channels,
+            self._on_audio,
+            self._on_finished,
+            self._recording,
         )
-        input_delay_s, self._output_delay_s = self._stream.latency
         self.round_trip_s = input_delay_s + self._output_delay_s
         try:
             self._stream.start()
