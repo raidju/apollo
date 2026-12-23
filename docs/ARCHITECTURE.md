@@ -138,6 +138,7 @@ Fill in an owner and a reviewer before any real code is written. The reviewer is
 | tuner | T3 | | |
 | playalong | Connects L2 to L5: frames → pitch → note starts → score. Same code for a recording file and the live mic | | |
 | chords | Finds the strums in a chart and makes their chords easier: root notes or power chords. Plain Python | | |
+| parts | Splits a song into parts and short pieces, renaming, the player's own parts. Plain Python, no audio | | |
 | practice | Choosing a section, song time to clip time, saved lessons. Plain Python, no audio | | |
 | stretch | Slows the backing track with the pitch kept, and cuts practice clips from it | | |
 | live_practice | Runs L2 to L5 for one live run and gives the ui the song time and score | | |
@@ -168,6 +169,7 @@ songs/<song_id>/
   backing/<target>.wav   every stem except the one the chart was made from
   notes/<target>.json    raw notes from P4
   chart/<target>.json    cleaned chart from P5
+  parts/<target>.json    the parts of the song and their names
   lessons.json           saved lessons
   slowed/<target>_<speed>.wav   backing track at the last slow speed used
   clip/<target>.wav      the section being practiced right now
@@ -233,6 +235,21 @@ PracticeClip: audio_path, chart, clock
 ```
 
 One section of a song at one speed: a 2 second lead-in, the section, then a half second tail. `chart` has the same shape as above, but holds only the section's notes, and their times count from the start of the clip instead of the song. That way playback and scoring treat a clip like any other song, and the timing windows mean the same thing at every speed. Note ids don't change. `chart` also says which chord setting it was made with, in `chord_mode`. `clock.to_song_time()` turns clip time back into song time for the scrolling tab. To loop, play the same clip again.
+
+### Parts (`parts` → `ui`)
+
+```json
+{
+  "schema_version": 1,
+  "parts": [{
+    "part_id": 1, "name": "Part 1", "start_s": 0.52, "end_s": 24.7, "made_by_player": false
+  }]
+}
+```
+
+`store.load_parts()` makes the parts from the chart the first time and saves them. After that they never move, even if the chart changes, because practice scores are matched to a part by its times. To rename a part or add one, pass the result of `parts.save_part()` to `store.write_parts()`. The parts are in song order, and one the player made can overlap the others. Times are song time. A long rest between two parts belongs to neither.
+
+For "back a bit", `parts.piece_starts()` splits a section into pieces of 2 to 4 seconds, and `parts.back_a_bit()` picks the one to jump to. Neither is saved.
 
 ### Lessons (`practice` → `ui`)
 

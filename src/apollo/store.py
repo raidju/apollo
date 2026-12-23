@@ -12,6 +12,7 @@ import pathlib
 import tempfile
 from typing import Any
 
+from apollo.parts import make_parts
 
 SCHEMA_VERSION = 1
 
@@ -64,6 +65,9 @@ class SongStore:
     def lessons_path(self, song_id: str) -> pathlib.Path:
         return self.song_dir(song_id) / "lessons.json"
 
+    def parts_path(self, song_id: str, target: str) -> pathlib.Path:
+        return self.song_dir(song_id) / "parts" / f"{target}.json"
+
     # ── JSON read/write ────────────────────────────────────────────────
 
     def read_song(self, song_id: str) -> dict[str, Any]:
@@ -93,6 +97,20 @@ class SongStore:
 
     def write_lessons(self, song_id: str, data: dict[str, Any]) -> None:
         self._atomic_write(self.lessons_path(song_id), data)
+
+    def load_parts(self, song_id: str, target: str) -> dict[str, Any]:
+        """The song's parts. The first time, they are made from the chart and saved."""
+        path = self.parts_path(song_id, target)
+        if path.exists():
+            return self._read_json(path)
+        notes = self.read_chart(song_id, target)["notes"]
+        data = {"schema_version": SCHEMA_VERSION, "parts": make_parts(notes)}
+        if data["parts"]:
+            self.write_parts(song_id, target, data)
+        return data
+
+    def write_parts(self, song_id: str, target: str, data: dict[str, Any]) -> None:
+        self._atomic_write(self.parts_path(song_id, target), data)
 
     # ── internals ─────────────────────────────────────────────────────
 
