@@ -199,3 +199,8 @@ def test_the_command(sound_card, track, tmp_path, monkeypatch, capsys) -> None:
     printed = capsys.readouterr().out
     assert "Play the first note to start" in printed
     assert "Perfect:  100.0%" in printed
+
+    saved = json.loads((song / "history.json").read_text())["runs"][0]
+    assert (saved["hit_pct"], saved["speed_pct"], saved["start_s"]) == (100, 100, 0)
+    assert saved["finished"]
+    assert not saved["waited"]

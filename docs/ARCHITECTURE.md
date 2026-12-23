@@ -138,6 +138,7 @@ Fill in an owner and a reviewer before any real code is written. The reviewer is
 | tuner | T3 | | |
 | playalong | Connects L2 to L5: frames → pitch → note starts → score. Same code for a recording file and the live mic | | |
 | practice | Choosing a section, song time to clip time, saved lessons. Plain Python, no audio | | |
+| history | Remembers how every practice run went, and works out best scores, the last run, and accuracy by day. Plain Python | | |
 | stretch | Slows the backing track with the pitch kept, and cuts practice clips from it | | |
 | live_practice | Runs L2 to L5 for one live run and gives the ui the song time and score | | |
 | hands_free | Decides when hands-free practice plays, waits, goes back, or slows down. Plain Python, no audio | | |
@@ -170,6 +171,7 @@ songs/<song_id>/
   notes/<target>.json    raw notes from P4
   chart/<target>.json    cleaned chart from P5
   lessons.json           saved lessons and how each pass went
+  history.json           how every practice run went
   slowed/<target>_<speed>.wav   backing track at the last slow speed used
   clip/<target>.wav      the section being practiced right now
 ```
@@ -226,6 +228,22 @@ The chart module guarantees, and the tests check:
 5. Notes the instrument can't play are dropped, never moved up or down an octave, unless the player chose `low_note_mode: "shift"`.
 
 Notes that belong to one chord share a `chord` number and the same `start_s`.
+
+### Practice history (`history` → `ui`)
+
+```json
+{
+  "schema_version": 1,
+  "runs": [{
+    "run_id": 1, "target": "guitar", "start_s": 12.304, "end_s": 18.92,
+    "speed_pct": 70, "chord_mode": "as_played", "played_at": "2026-12-23T16:05:00-07:00",
+    "finished": true, "waited": false, "notes_graded": 24, "hit_pct": 87.5, "perfect_pct": 62.5,
+    "usual_timing_error_ms": 14.2, "extra_notes": 3, "missed_at_s": [13.1, 15.72, 18.02]
+  }]
+}
+```
+
+One run is one time through a section, so a loop played five times is five runs. Save it with `store.add_run(song_id, history.make_run(...))` after checking `history.is_worth_saving(score)`. All times are song time at every speed. `chord_mode` comes from the chart, or `as_played` if the chart doesn't have one. A run that stopped early has `finished` false: it counts for accuracy by day, but never as a best score. The same goes for `waited`, a run where practice stopped or went back for the player. A section with runs but no best score has been practiced, just not played straight through yet. A best score can come from a slowed run, so show its speed next to it.
 
 ### Practice clip (`stretch` → `audio_io`, `scoring`, `ui`)
 

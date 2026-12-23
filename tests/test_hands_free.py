@@ -245,7 +245,7 @@ def test_going_back_does_not_hide_the_first_try() -> None:
     player.play_first_note()
     player.go_on(22)
     assert player.practice.score().hit_pct == 100
-    assert player.practice.first_try_hit_pct() == 90  # 4 of 40 missed
+    assert player.practice.first_try_score().hit_pct == 90  # 4 of 40 missed
 
 
 def test_stopping_is_not_a_failed_first_try() -> None:
@@ -255,7 +255,7 @@ def test_stopping_is_not_a_failed_first_try() -> None:
     player.go_on(99, silent=True)
     player.play_first_note()
     player.go_on(22)
-    assert player.practice.first_try_hit_pct() == 100
+    assert player.practice.first_try_score().hit_pct == 100
 
 
 def test_each_part_can_be_turned_off() -> None:

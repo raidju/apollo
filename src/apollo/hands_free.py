@@ -401,10 +401,12 @@ class HandsFree:
         for result in played:
             self._first_tries.setdefault(result.note_id, result)
 
-    def first_try_hit_pct(self) -> float:
-        """The share of notes hit the first time they were played."""
+    def first_try_score(self) -> SessionScore:
+        """The first try at every note so far. Going back can't raise this one."""
         latest = {r.note_id: r for r in self._run_score.results}
-        return summarize(list((latest | self._first_tries).values()), 0).hit_pct
+        first = latest | self._first_tries
+        in_order = [first[note_id] for note_id in sorted(first)]
+        return summarize(in_order, self._kept_extras + self._run_score.extra_notes)
 
     def score(self) -> SessionScore:
         """The latest try at every note so far."""

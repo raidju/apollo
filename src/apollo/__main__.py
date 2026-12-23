@@ -17,9 +17,11 @@ import argparse
 import json
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
-from apollo.practice import SPEEDS_PCT
+from apollo.history import is_worth_saving, make_run
+from apollo.practice import SPEEDS_PCT, PracticeClock, Section, practice_chart
 from apollo.scoring import usual_timing_error_ms
 from apollo.settings import clamp_latency, load_settings, save_settings
 
@@ -59,8 +61,9 @@ def _practice_command(args: argparse.Namespace) -> int:
     if args.hands_free:
         return _practice_hands_free(store, args.song_id, latency_ms, args.speed)
 
+    chart = store.read_chart(args.song_id, "guitar")
     practice = LivePractice(
-        store.read_chart(args.song_id, "guitar"),
+        chart,
         store.backing_path(args.song_id, "guitar"),
         latency_ms,
     )
@@ -75,12 +78,13 @@ def _practice_command(args: argparse.Namespace) -> int:
             time.sleep(0.1)
     except KeyboardInterrupt:
         pass
-    practice.stop()
+    status = practice.stop()
 
     if practice.error:
         print(practice.error)
     _print_score(practice.score)
     _print_timing_tip(practice.score, latency_ms)
+    _save_run(store, args.song_id, chart, practice.score, status["duration_s"])
     return 0
 
 
@@ -98,7 +102,6 @@ def _practice_hands_free(store, song_id: str, latency_ms: float, speed_pct: int)
     import soundfile
 
     from apollo.live_hands_free import LiveHandsFree
-    from apollo.practice import Section
     from apollo.stretch import read_backing
 
     chart = store.read_chart(song_id, "guitar")
@@ -106,9 +109,10 @@ def _practice_hands_free(store, song_id: str, latency_ms: float, speed_pct: int)
         print("This chart has no notes to practice.")
         return 1
     song_length_s = soundfile.info(str(store.backing_path(song_id, "guitar"))).duration
+    whole_song = Section(0.0, song_length_s)
     practice = LiveHandsFree(
         chart,
-        Section(chart["notes"][0]["start_s"], song_length_s),
+        whole_song,
         lambda speed: read_backing(store, song_id, "guitar", speed),
         speed_pct,
         latency_ms,
@@ -136,6 +140,18 @@ def _practice_hands_free(store, song_id: str, latency_ms: float, speed_pct: int)
     _print_score(practice.score)
     print(f"First try: {status['first_try_hit_pct']:.1f}% hit")
     print(f"Waited after a stop: {status['stops']}, went back: {status['go_backs']}")
+
+    # Saved with the first try at every note, so going back can't raise the score.
+    clock = PracticeClock(whole_song.start_s, status["speed_pct"])
+    _save_run(
+        store,
+        song_id,
+        practice_chart(chart, whole_song, clock),
+        practice.first_try_score,
+        song_length_s,
+        clock,
+        waited=status["stops"] > 0 or status["go_backs"] > 0,
+    )
     return 0
 
 
@@ -146,6 +162,26 @@ def _print_hands_free_news(status: dict) -> None:
         print(f"[{at}] {WAITING_MESSAGES[status['reason']]}")
     elif status["state"] == "playing":
         print(f"[{at}] Playing.")
+
+
+def _save_run(
+    store,
+    song_id: str,
+    chart: dict,
+    score,
+    duration_s: float,
+    clock: PracticeClock | None = None,
+    waited: bool = False,
+) -> None:
+    """Add this run through the whole song to its history."""
+    if not is_worth_saving(score):
+        return
+    played_at = datetime.now().astimezone().isoformat(timespec="seconds")
+    run = make_run(chart, score, 0.0, duration_s, played_at, clock, waited=waited)
+    try:
+        store.add_run(song_id, run)
+    except (OSError, ValueError) as problem:
+        print(f"Could not save this run. ({problem})")
 
 
 def _print_timing_tip(score, latency_ms: float) -> None:

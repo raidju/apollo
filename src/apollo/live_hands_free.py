@@ -140,7 +140,7 @@ class LiveHandsFree:
                 "error": self._error,
                 # The latest try at every note, and how the first tries went.
                 "score": practice.score().to_dict(),
-                "first_try_hit_pct": practice.first_try_hit_pct(),
+                "first_try_hit_pct": practice.first_try_score().hit_pct,
             }
 
     @property
@@ -148,6 +148,12 @@ class LiveHandsFree:
         """The latest try at every note so far."""
         with self._lock:
             return self._practice.score()
+
+    @property
+    def first_try_score(self) -> SessionScore:
+        """The first try at every note so far. Save this one in the history."""
+        with self._lock:
+            return self._practice.first_try_score()
 
     # ── listening ────────────────────────────────────────────────────────
 
