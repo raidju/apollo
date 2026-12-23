@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import multiprocessing
 import os
 import pathlib
@@ -23,7 +24,7 @@ def start_prep(
     song_id: str,
     target: str,
     store_root: pathlib.Path | str,
-) -> multiprocessing.Process | _SubprocWrapper:
+) -> multiprocessing.process.BaseProcess | _SubprocWrapper:
     """Start the prep pipeline in a background process and return it.
 
     The caller is responsible for calling .join() or polling .exitcode.
@@ -79,9 +80,12 @@ def start_prep(
         log_file.close()  # child has its own inherited handle
         return _SubprocWrapper(proc)
 
-    proc = multiprocessing.Process(
-        target=_run_prep,
-        args=(song_id, target, store_root),
+    # Always start from a clean process. Linux would otherwise copy this one,
+    # and torch freezes in a copy if it has already run here. Windows and Mac
+    # start a clean process by default.
+    proc = multiprocessing.get_context("spawn").Process(
+        target=_run_prep_with_log,
+        args=(song_id, target, store_root, log_path),
         daemon=False,  # must not be a daemon so it can spawn child workers later
     )
     proc.start()
@@ -121,6 +125,18 @@ def _find_ml_python() -> str | None:
         if (root / rel).exists():
             return str(root / rel)
     return None
+
+
+def _run_prep_with_log(
+    song_id: str, target: str, store_root: pathlib.Path, log_path: pathlib.Path
+) -> None:
+    """Run prep with everything it prints, including errors, added to prep.log."""
+    with (
+        open(log_path, "a", encoding="utf-8", buffering=1) as log_file,
+        contextlib.redirect_stdout(log_file),
+        contextlib.redirect_stderr(log_file),
+    ):
+        _run_prep(song_id, target, store_root)
 
 
 def _run_prep(song_id: str, target: str, store_root: pathlib.Path) -> None:
