@@ -35,7 +35,7 @@
 - Note finding is still weakest on octave-down riffs, slow downtuned metal, and heavy electronic metal, mostly because separation mixes the guitar with the bass. The genre benchmark shows the current scores.
 - On some very low guitar sounds (around Drop C and lower) the note finder hears an overtone, so an open low string can come out as a wrong, higher note.
 - Very fast, unmuted picking of one low note on a heavily distorted guitar can be joined into a single long note.
-- A guitar tuned lower than Drop C is below what live pitch detection hears (about 65 Hz), so practice scoring can miss its lowest notes.
+- The tuner hears down to about 65 Hz, so it can't show the lowest string of a guitar tuned below Drop C. Practice scoring listens down to 50 Hz, which covers every tuning Apollo writes tabs in.
 - Separating the same song twice gives slightly different notes, because Demucs starts at a random offset.
 - UI is a temporary tkinter preview; production framework not chosen.
 - ML extras (torch, Demucs, Basic Pitch) must be installed separately with `uv sync --extra ml`. The exe bundles everything except these song-prep packages (too large to bundle).
