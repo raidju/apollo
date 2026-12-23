@@ -52,3 +52,31 @@ def test_the_reason_is_cleared_when_prep_works_again(song, monkeypatch) -> None:
     jobs._run_prep(song_id, "guitar", store.root)
 
     assert store.read_song(song_id)["error"] is None
+
+
+def test_retry_does_not_keep_showing_the_old_failure(song) -> None:
+    store, song_id = song
+    saved = store.read_song(song_id)
+    saved["stages"]["separate"] = "done"
+    saved["stages"]["transcribe"]["guitar"] = "failed"
+    saved["error"] = "the disk is full"
+    store.write_song(song_id, saved)
+
+    # Look right after prep starts, long before it gets to finding the notes.
+    process = jobs.start_prep(song_id, "guitar", store.root)
+    try:
+        assert store.read_song(song_id)["stages"]["transcribe"]["guitar"] == "pending"
+    finally:
+        process.kill()
+        process.join()
+
+
+def test_starting_over_keeps_the_steps_that_worked(song) -> None:
+    store, song_id = song
+    jobs._run_prep(song_id, "guitar", store.root)
+
+    jobs._clear_old_failure(song_id, "guitar", store)
+
+    stages = store.read_song(song_id)["stages"]
+    assert stages["separate"] == "done"
+    assert stages["chart"]["guitar"] == "done"

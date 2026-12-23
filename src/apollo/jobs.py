@@ -34,6 +34,7 @@ def start_prep(
     subprocess so it can import torch/demucs from the venv site-packages.
     """
     store_root = pathlib.Path(store_root)
+    _clear_old_failure(song_id, target, SongStore(store_root))
 
     # Write a diagnostic line from the parent process so we can confirm
     # which path is taken even if the child crashes silently.
@@ -155,6 +156,23 @@ def _run_prep(song_id: str, target: str, store_root: pathlib.Path) -> None:
             _set_stage(song_id, stage_key, "failed", store, sub=sub, error=reason)
             print(f"[prep] {stage_key}: failed — {exc}", flush=True)
             sys.exit(1)
+
+
+def _clear_old_failure(song_id: str, target: str, store: SongStore) -> None:
+    """Forget how the last prep ended, so a retry doesn't look failed while it runs.
+
+    A step still marked "running" was cut off, for example when the app closed.
+    Steps that finished stay done, because their files are still there.
+    """
+    data = store.read_song(song_id)
+    stages = data["stages"]
+    if stages["separate"] != "done":
+        stages["separate"] = "pending"
+    for stage in ("transcribe", "chart"):
+        if stages[stage][target] != "done":
+            stages[stage][target] = "pending"
+    data["error"] = None
+    store.write_song(song_id, data)
 
 
 def _set_stage(
