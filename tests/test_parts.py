@@ -2,6 +2,7 @@
 test_parts.py — splitting a song into parts, and saving them.
 """
 
+import itertools
 import json
 
 import pytest
@@ -12,7 +13,6 @@ from apollo import parts, practice
 from apollo.chords import group_strums
 from apollo.practice import Section
 from apollo.store import SongStore
-import itertools
 
 SONG_ID = "a" * 16
 

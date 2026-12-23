@@ -13,10 +13,11 @@ This module only uses plain Python, so it can be reused on any platform.
 
 from __future__ import annotations
 
+import itertools
+
 from apollo.chords import group_strums
 from apollo.history import SAME_TIME_S
 from apollo.practice import Section, section_from_strums
-import itertools
 
 PART_SHORTEST_S = 20.0
 PART_LONGEST_S = 30.0
