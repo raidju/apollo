@@ -98,3 +98,22 @@ def test_noisy_high_note_is_not_read_an_octave_low(midi: int) -> None:
     reading = detect(sine_frame(freq_hz) + 0.2 * noise, SAMPLE_RATE)
     assert round(reading.midi) == midi
     assert reading.confidence >= 0.8
+
+
+# --- the right octave when the evidence is close ---
+
+
+def test_bright_d_string_is_not_read_an_octave_high() -> None:
+    # On a bright electric the second overtone can be 7 times stronger than the
+    # note itself, so half a cycle looks almost like a whole one.
+    loudness = {1: 0.14, 2: 1.0, 3: 0.09, 4: 0.12}
+    frame = sum(amp * sine_frame(146.83 * n) for n, amp in loudness.items())
+    reading = detect(frame, SAMPLE_RATE)
+    assert abs(freq_to_cents_error(reading.freq_hz, 146.83)) <= 3.0
+
+
+@pytest.mark.parametrize("seed", range(10))
+def test_unclear_high_e_is_not_read_low(seed: int) -> None:
+    noise = np.random.default_rng(seed).standard_normal(FRAME_SIZE)
+    reading = detect(sine_frame(329.63) + 0.3 * noise, SAMPLE_RATE)
+    assert round(reading.midi) == 64
