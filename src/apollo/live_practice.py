@@ -97,13 +97,12 @@ class LivePractice:
         """Runs on its own thread: find notes until the audio ends."""
         audio = self._audio
         try:
-            for song_time_s, event in listen(
+            for song_time_s, notes in listen(
                 audio.frames(), audio.sample_rate, self._latency_s
             ):
                 with self._lock:
                     self._listened_to_s = song_time_s
-                    if event is not None:
-                        self._played.append(event)
+                    self._played += notes
             self._error = audio.error
         except Exception as problem:  # noqa: BLE001 - shown to the player instead
             self._error = f"Listening stopped unexpectedly. ({problem})"

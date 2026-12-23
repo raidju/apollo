@@ -17,7 +17,7 @@ import queue
 import threading
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 import numpy as np
 import soundfile
@@ -31,14 +31,17 @@ FRAME_SIZE = 2048
 HOP_SIZE = 512
 
 
-def frames_from_file(path: Path) -> tuple[int, Iterator[tuple[float, np.ndarray]]]:
+def frames_from_file(
+    path: Path | BinaryIO,
+) -> tuple[int, Iterator[tuple[float, np.ndarray]]]:
     """Open a recording. Return its sample rate and a stream of (song_time_s, frame).
 
     song_time_s is the time of the start of the frame, counted from the start
     of the file. Stereo files are mixed down to mono.
     """
-    audio, sample_rate = soundfile.read(str(path), dtype="float32", always_2d=True)
-    mono = audio.mean(axis=1)
+    audio, sample_rate = soundfile.read(path, dtype="float32", always_2d=True)
+    # A little silence at the end, so a strum right before the end can still be heard.
+    mono = np.pad(audio.mean(axis=1), (0, int(0.2 * sample_rate)))
     return sample_rate, _split_into_frames(mono, sample_rate)
 
 

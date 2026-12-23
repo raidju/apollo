@@ -101,9 +101,12 @@ def test_replucked_note_is_not_timed_early(tmp_path, late_ms):
     path = tmp_path / "repluck.wav"
     soundfile.write(str(path), audio.astype(np.float32), SAMPLE_RATE)
 
-    first_note, second_note = played_notes_from_file(path)
-    assert first_note.midi == second_note.midi == 57
-    assert abs(second_note.song_time_s - second_s) < 0.025
+    # Each pluck can be reported twice, by the two ways of listening.
+    played = played_notes_from_file(path)
+    assert {note.midi for note in played} == {57}
+    second_pluck = [note.song_time_s for note in played if note.song_time_s > 0.6]
+    assert second_pluck
+    assert all(abs(time_s - second_s) < 0.025 for time_s in second_pluck)
 
 
 def test_playing_the_chart_exactly_scores_full_marks(tmp_path, chart_file) -> None:
@@ -168,6 +171,28 @@ def test_low_notes_are_heard_in_a_high_rate_recording(tmp_path, chart_file) -> N
     )
     soundfile.write(str(recording), twice_as_many, SAMPLE_RATE * 2)
     assert score_recording(chart_file, recording).perfect_pct == 100.0
+
+
+def test_strummed_chords_score_as_played(tmp_path) -> None:
+    # E major, A minor, G major, then E major again, 0.8 s apart.
+    chords = [[40, 47, 52, 56, 59, 64], [45, 52, 57, 60, 64], [43, 47, 50, 55, 59, 67]]
+    chords.append(chords[0])
+    notes = [
+        (0.5 + 0.8 * beat + 0.01 * string, midi)
+        for beat, chord in enumerate(chords)
+        for string, midi in enumerate(chord)
+    ]
+    chart = make_chart([midi for _start_s, midi in notes])
+    for note, (start_s, _midi) in zip(chart["notes"], notes, strict=True):
+        note["start_s"], note["end_s"] = start_s, start_s + 0.35
+    chart_path = tmp_path / "chart.json"
+    chart_path.write_text(json.dumps(chart))
+    recording = tmp_path / "strums.wav"
+    make_recording(recording, notes)
+
+    score = score_recording(chart_path, recording)
+    assert score.hit_pct == 100.0
+    assert score.perfect_pct == 100.0
 
 
 def test_score_command_prints_and_saves(tmp_path, chart_file, capsys) -> None:
