@@ -2,6 +2,8 @@
 
 ## What works
 
+- **Slow-down** — `src/apollo/stretch.py` makes a slowed copy of the backing track (50 to 90%) with the pitch kept. Hear it on any WAV file: `uv run python -m apollo.stretch IN.wav OUT.wav --speed 75`. Not on a screen yet. Tested in `tests/test_stretch.py`.
+- **Sections and lessons** — `src/apollo/practice.py` turns a rough drag into a section that never cuts a note, and saves it as a named lesson with a speed and a history of passes. `stretch.prepare_clip` makes the audio and chart for looping it. Not on a screen yet. Tested in `tests/test_practice.py`.
 - **Tuner** — live pitch detection (YIN algorithm), note name, cents sharp/flat, suggested guitar string. The display is smoothed so it stays steady: it averages the last 0.3 s, ignores the first moment of a pluck, holds the last note for 0.5 s when the sound fades, and shows whole cents. Tested in `tests/test_pitch_tuner.py` and `tests/test_tuner_steady.py`.
 - **Song import** — WAV, MP3, MP4 accepted. Content-addressed by SHA-256 so importing the same file twice does nothing. Tested in `tests/test_prep.py`.
 - **Instrument separation** — Demucs `htdemucs_6s` on CPU, offline after one model download. Real code in `src/apollo/separate.py`. Requires `uv sync --extra ml` and `uv run python -m apollo.separate --download` once per machine.
@@ -21,10 +23,10 @@
 
 ## What's next
 
+- **Slow-down and looping screens** — the logic is done; the controls to pick a speed, drag a section, and open a lesson are not built.
 - **Play-along screen** — live scoring works from the command line but has no screen yet. "Score my playing" in the old Chart tab stays disabled.
 - **Real-guitar check** — live scoring has been tested with a simulated sound card and a loopback, not yet with a guitar, a mic, and headphones.
 - **Automatic calibration** — the latency setting is typed in by hand for now.
-- **Section looping** — not started.
 - **Final UI framework** — current GUI is `dev_gui.py` (tkinter), marked temporary in the source. README says "UI framework: not chosen yet."
 - **First-open warm-up (new GUI)**: the app plays one hidden launch zoom at startup, under a plain cover for about 1.3 s, so the first song should open without a freeze. Not yet confirmed on a real PC.
 

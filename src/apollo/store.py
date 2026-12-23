@@ -55,6 +55,15 @@ class SongStore:
     def chart_path(self, song_id: str, target: str) -> pathlib.Path:
         return self.song_dir(song_id) / "chart" / f"{target}.json"
 
+    def slowed_path(self, song_id: str, target: str, speed_pct: int) -> pathlib.Path:
+        return self.song_dir(song_id) / "slowed" / f"{target}_{speed_pct}.wav"
+
+    def clip_path(self, song_id: str, target: str) -> pathlib.Path:
+        return self.song_dir(song_id) / "clip" / f"{target}.wav"
+
+    def lessons_path(self, song_id: str) -> pathlib.Path:
+        return self.song_dir(song_id) / "lessons.json"
+
     # ── JSON read/write ────────────────────────────────────────────────
 
     def read_song(self, song_id: str) -> dict[str, Any]:
@@ -74,6 +83,16 @@ class SongStore:
 
     def write_chart(self, song_id: str, target: str, data: dict[str, Any]) -> None:
         self._atomic_write(self.chart_path(song_id, target), data)
+
+    def read_lessons(self, song_id: str) -> dict[str, Any]:
+        """The song's saved lessons. A song without any gives an empty list."""
+        path = self.lessons_path(song_id)
+        if not path.exists():
+            return {"schema_version": SCHEMA_VERSION, "lessons": []}
+        return self._read_json(path)
+
+    def write_lessons(self, song_id: str, data: dict[str, Any]) -> None:
+        self._atomic_write(self.lessons_path(song_id), data)
 
     # ── internals ─────────────────────────────────────────────────────
 

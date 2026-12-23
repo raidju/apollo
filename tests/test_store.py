@@ -88,3 +88,15 @@ def test_path_structure(tmp_path):
     assert store.backing_path(sid, "guitar") == tmp_path / sid / "backing" / "guitar.wav"
     assert store.notes_path(sid, "guitar") == tmp_path / sid / "notes" / "guitar.json"
     assert store.chart_path(sid, "guitar") == tmp_path / sid / "chart" / "guitar.json"
+
+
+def test_song_without_lessons_gives_an_empty_list(tmp_path):
+    store = SongStore(tmp_path)
+    assert store.read_lessons(SONG_ID) == {"schema_version": 1, "lessons": []}
+
+
+def test_lessons_round_trip(tmp_path):
+    store = SongStore(tmp_path)
+    data = {"schema_version": 1, "lessons": [{"lesson_id": 1, "name": "Intro"}]}
+    store.write_lessons(SONG_ID, data)
+    assert store.read_lessons(SONG_ID) == data

@@ -134,6 +134,8 @@ Fill in an owner and a reviewer before any real code is written. The reviewer is
 | scoring | L5 | | |
 | tuner | T3 | | |
 | playalong | Connects L2 to L5: frames → pitch → note starts → score. Same code for a recording file and the live mic | | |
+| practice | Choosing a section, song time to clip time, saved lessons. Plain Python, no audio | | |
+| stretch | Slows the backing track with the pitch kept, and cuts practice clips from it | | |
 | live_practice | Runs L2 to L5 for one live run and gives the ui the song time and score | | |
 | settings | L1 and saved device settings | | |
 | ui | Every screen | | |
@@ -162,6 +164,9 @@ songs/<song_id>/
   backing/<target>.wav   every stem except the one the chart was made from
   notes/<target>.json    raw notes from P4
   chart/<target>.json    cleaned chart from P5
+  lessons.json           saved lessons and how each pass went
+  slowed/<target>_<speed>.wav   backing track at the last slow speed used
+  clip/<target>.wav      the section being practiced right now
 ```
 
 A guitar chart is normally made from the `guitar` stem. When a song has no guitar, `lead_track` picks the stem that holds the lead (usually `other`), and the chart, notes, and backing files are still named `guitar`, because that is what the user plays.
@@ -216,6 +221,29 @@ The chart module guarantees, and the tests check:
 5. Notes the instrument can't play are dropped, never moved up or down an octave, unless the player chose `low_note_mode: "shift"`.
 
 Notes that belong to one chord share a `chord` number and the same `start_s`.
+
+### Practice clip (`stretch` → `audio_io`, `scoring`, `ui`)
+
+```
+PracticeClip: audio_path, chart, clock
+```
+
+One section of a song at one speed: a 2 second lead-in, the section, then a half second tail. `chart` has the same shape as above, but holds only the section's notes, and their times count from the start of the clip instead of the song. That way playback and scoring treat a clip like any other song, and the timing windows mean the same thing at every speed. Note ids don't change. `clock.to_song_time()` turns clip time back into song time for the scrolling tab. To loop, play the same clip again.
+
+### Lessons (`practice` → `ui`)
+
+```json
+{
+  "schema_version": 1,
+  "lessons": [{
+    "lesson_id": 1, "name": "Intro riff", "target": "guitar",
+    "start_s": 12.304, "end_s": 18.92, "speed_pct": 70, "created_at": "2026-12-22T16:00:00",
+    "passes": [{"played_at": "2026-12-22T16:05:00", "speed_pct": 70, "hit_pct": 62.0}]
+  }]
+}
+```
+
+Section times are song time. Speeds are 50, 60, 70, 75, 80, 90, or 100 percent.
 
 ### Played note (`onsets` → `scoring`)
 
