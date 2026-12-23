@@ -224,6 +224,44 @@ def test_the_same_trouble_twice_slows_down_and_then_lets_the_player_past() -> No
     assert first_trouble.end_s > 8.5
 
 
+def slow_down_at_the_same_place(**settings) -> Player:
+    player = Player(make_chart(EVEN), **settings)
+    for _ in range(2):
+        fail_same_place(player)
+    assert player.practice.speed_pct == 90
+    player.now_s += 2.0
+    player.play_first_note()
+    return player
+
+
+def test_after_a_clean_pass_the_speed_comes_back_at_the_next_wait() -> None:
+    player = slow_down_at_the_same_place()
+    player.go_on(14.1)
+    assert player.practice.speed_pct == 90  # never changes while it plays
+    player.go_on(99, silent=True)
+    assert (player.practice.reason, player.practice.speed_pct) == ("stopped", 100)
+
+
+def test_stopping_inside_the_hard_piece_keeps_it_slow() -> None:
+    player = slow_down_at_the_same_place()
+    player.go_on(8.1)  # the piece runs from 7 to 9 s
+    player.go_on(99, silent=True)
+    assert (player.practice.reason, player.practice.speed_pct) == ("stopped", 90)
+
+
+def test_speeding_back_up_can_be_turned_off() -> None:
+    player = slow_down_at_the_same_place(speed_back_up=False)
+    player.go_on(14.1)
+    player.go_on(99, silent=True)
+    assert player.practice.speed_pct == 90
+
+
+def test_restart_goes_back_to_the_speed_the_player_chose() -> None:
+    player = slow_down_at_the_same_place()
+    player.practice.restart(player.now_s)
+    assert player.practice.speed_pct == 100
+
+
 def test_after_slowing_down_playing_in_step_still_scores_perfect() -> None:
     player = Player(make_chart(EVEN))
     for _ in range(2):

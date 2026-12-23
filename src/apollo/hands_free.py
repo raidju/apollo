@@ -5,7 +5,8 @@ The player has both hands on the guitar, so practice runs itself:
   - The song starts on the player's first note.
   - If the player stops, it goes back to the start of that piece and waits.
   - After several misses in a row, it goes back one piece and waits.
-  - If the same piece goes wrong again, it also slows down.
+  - If the same piece goes wrong again, it also slows down. Once that piece has been
+    played cleanly, the speed comes back the next time the song waits.
 Each of these can be turned off or adjusted in HandsFreeSettings.
 
 How it tells a rest from the player stopping: silence alone never counts. The
@@ -101,6 +102,8 @@ class HandsFreeSettings:
     tries_before_slowing: int = 2
     slow_down_by_pct: int = 10
     slowest_pct: int = 50
+    # Return to the player's speed after a clean pass of the piece that was slowed.
+    speed_back_up: bool = True
 
 
 def split_into_pieces(notes: list[dict], section: Section) -> list[Section]:
@@ -159,6 +162,7 @@ class HandsFree:
         self.section = section
         self.pieces = split_into_pieces(chart["notes"], section)
         self.speed_pct = speed_pct
+        self.chosen_speed_pct = speed_pct  # what the player picked
         self.run_number = 0
         self.first_note_at_s = 0.0
         self._chart = chart
@@ -173,6 +177,8 @@ class HandsFree:
         self._kept: dict[int, NoteResult] = {}
         self._kept_extras = 0
         self._first_tries: dict[int, NoteResult] = {}
+        # The piece it slowed down for, until that has been played cleanly.
+        self._slowed_for: int | None = None
         self._run_score = score_session([], [])
 
     # ── what the player does by hand ─────────────────────────────────────
@@ -190,6 +196,7 @@ class HandsFree:
     def restart(self, now_s: float) -> None:
         """Go back to the beginning of the section and forget the score."""
         self._forget_everything()
+        self.speed_pct = self.chosen_speed_pct
         self._hold(WAITING, BY_HAND, 0, now_s)
 
     def go_back(self, now_s: float) -> None:
@@ -201,6 +208,8 @@ class HandsFree:
         practice.check_speed(speed_pct)
         piece = self.piece_at(now_s)
         self.speed_pct = speed_pct
+        self.chosen_speed_pct = speed_pct
+        self._slowed_for = None
         self._hold(WAITING, BY_HAND, piece, now_s)
 
     # ── what the mic hears ───────────────────────────────────────────────
@@ -303,6 +312,7 @@ class HandsFree:
             return
         self._tries[piece] += 1
         self.go_backs += 1
+        self._speed_back_up_if_clean()
 
         reason = MISSED
         if settings.slow_down and (
@@ -311,9 +321,18 @@ class HandsFree:
             slower_pct = self.next_speed_down()
             if slower_pct < self.speed_pct:
                 self.speed_pct = slower_pct
+                self._slowed_for = piece
                 reason = SLOWED
         self._hold(WAITING, reason, max(0, piece - 1), now_s)
         self._listen_from_s = now_s + settings.ignore_after_go_back_s
+
+    def _speed_back_up_if_clean(self) -> None:
+        """Return to the player's speed if the slowed piece has gone well since."""
+        if not self.settings.speed_back_up or self._slowed_for is None:
+            return
+        if self.pieces_so_far()[self._slowed_for]["state"] == "clean":
+            self.speed_pct = self.chosen_speed_pct
+            self._slowed_for = None
 
     # ── starting and holding ─────────────────────────────────────────────
 
@@ -349,6 +368,7 @@ class HandsFree:
 
     def _hold(self, state: str, reason: str, piece: int, now_s: float) -> None:
         """Go quiet at the start of a piece."""
+        self._speed_back_up_if_clean()
         self._save_first_tries()
         self._keep_grades_before(piece)
         self.state = state
