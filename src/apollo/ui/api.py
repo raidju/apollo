@@ -50,6 +50,7 @@ def _explain_problems(method: Callable) -> Callable:
 
     @functools.wraps(method)
     def with_explanation(*args: Any, **kwargs: Any) -> Any:
+        """Run the method, and turn a problem into a message."""
         try:
             return method(*args, **kwargs)
         except FileNotFoundError:
@@ -65,6 +66,11 @@ def _explain_problems(method: Callable) -> Callable:
 
 
 class Api:
+    """Everything the page can ask Python to do. docs/ARCHITECTURE.md lists the calls.
+
+    pywebview runs each call on its own thread, so anything shared needs a lock.
+    """
+
     def __init__(self, songs_root: pathlib.Path | str = "songs") -> None:
         self._store = SongStore(songs_root)
         self._settings_path = self._store.root.parent / "settings.json"
@@ -373,6 +379,7 @@ class Api:
                 pass   # practice goes on, and it asks once more another day
 
     def _section_from(self, song_id: str, options: dict[str, Any]) -> Section:
+        """The section the page asked for, or the whole song if it named none."""
         if "start_s" in options and "end_s" in options:
             return self._checked_section(song_id, options["start_s"], options["end_s"])
         backing = self._store.backing_path(song_id, TARGET)
@@ -397,6 +404,7 @@ class Api:
         return self.practice_status()
 
     def _is_practicing(self) -> bool:
+        """True while practice is open and has not finished."""
         return self._practice is not None and self._practice.status()["state"] != FINISHED
 
     # ── Recordings ───────────────────────────────────────────────────
@@ -446,10 +454,12 @@ class Api:
         return self.listen_status()
 
     def listen_close(self) -> None:
+        """Stop the recording and let go of the speakers."""
         with self._sound_lock:
             self._close_player()
 
     def _close_player(self) -> None:
+        """Close the recording that is open, if there is one."""
         if self._player is not None:
             self._player.close()
             self._player = None
@@ -464,6 +474,7 @@ class Api:
             return {"error": self._tuner.start()}
 
     def tuner_stop(self) -> None:
+        """Close the microphone."""
         self._tuner.stop()
 
     def tuner_reading(self) -> dict[str, Any] | None:
@@ -499,9 +510,11 @@ class Api:
     # ── Settings (PLANNED, Jan 11 to 14) ─────────────────────────────
 
     def list_audio_devices(self) -> dict[str, str]:
+        """Not built yet: the mics and speakers to choose from."""
         return _planned("Jan 11 to 14")
 
     def run_calibration(self) -> dict[str, str]:
+        """Not built yet: measure this computer's audio delay."""
         return _planned("Jan 11 to 14")
 
     # ── Window ───────────────────────────────────────────────────────

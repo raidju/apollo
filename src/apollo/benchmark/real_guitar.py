@@ -101,6 +101,7 @@ def read_notes(annotations: dict) -> list[dict]:
 
 
 def count_hits(score: SessionScore) -> int:
+    """How many notes were graded as hit."""
     return sum(result.grade in HIT_GRADES for result in score.results)
 
 
@@ -132,9 +133,11 @@ def download(folder: Path) -> None:
 
 
 def print_results(style: str, results: list[ClipResult]) -> None:
+    """Print the totals for one style, and its weakest recording."""
     notes = sum(result.notes for result in results)
 
     def percent(count: int) -> str:
+        """A count as a share of all the notes, ready to print."""
         return f"{100 * count / notes:.1f}%"
 
     worst = min(results, key=lambda result: result.hits / result.notes)
@@ -150,6 +153,7 @@ def print_results(style: str, results: list[ClipResult]) -> None:
 
 
 def main() -> None:
+    """The command line for this check."""
     parser = argparse.ArgumentParser(
         description="Check play-along scoring on real guitar."
     )

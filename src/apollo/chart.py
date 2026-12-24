@@ -1,3 +1,10 @@
+"""Turns the raw notes heard in a song into a guitar tab that can be played.
+
+It works in three stages: remove notes that nobody really played, pick the
+tuning, then choose a string and fret for every note without making the hand
+jump around the neck. build_chart runs all of it.
+"""
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -237,6 +244,7 @@ def _drop_octave_doubles(events: list[dict]) -> list[dict]:
 
 
 def _start_together(a: dict, b: dict) -> bool:
+    """True when two notes start so close together that they count as one strum."""
     return abs(a["start_s"] - b["start_s"]) <= _ONSET_WINDOW_S
 
 

@@ -259,6 +259,7 @@ def _same_pluck(played: list[PlayedEvent], index: int) -> set[int]:
 
 
 def _song_time(event: PlayedEvent) -> float:
+    """When a note was played, for putting notes in order."""
     return event.song_time_s
 
 

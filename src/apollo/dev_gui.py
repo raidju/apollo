@@ -1,4 +1,9 @@
-# Temporary preview GUI — to be replaced by the ui module once the team picks a framework.
+"""The old preview window: a tuner, the song list, and the tab, made with tkinter.
+
+It is temporary. The new window in the ui folder replaces it once that one can do
+everything this one does.
+"""
+
 from __future__ import annotations
 
 import json
@@ -117,6 +122,7 @@ _TAB_DESCRIPTIONS = {
 
 
 def string_name(string_index: int) -> str:
+    """The name of a string, counted from 0, the lowest."""
     return STRING_NAMES[string_index]
 
 
@@ -132,6 +138,7 @@ def cents_to_needle_x(cents: float, bar_width: int) -> int:
 
 
 def time_to_x(seconds: float) -> int:
+    """How far right a moment of the song is drawn on the tab."""
     return LEFT_MARGIN + round(seconds * PIXELS_PER_SECOND)
 
 
@@ -174,6 +181,7 @@ def list_songs(store: SongStore) -> list[dict]:
 def stage_row(song: dict, target: str) -> tuple[str, ...]:
     """Return the display values for one Treeview row."""
     def sym(val: str) -> str:
+        """The symbol for one prep step, or a dot for one it does not know."""
         return _STAGE_SYMBOLS.get(val, "·")
 
     s = song.get("stages", {})
@@ -251,6 +259,8 @@ def prep_caption(display_states: list[str], elapsed_s: float, finished: bool) ->
 
 
 class TunerTab:
+    """The Tuner tab: note name, needle, and which string is being tuned."""
+
     def __init__(
         self,
         parent: ttk.Frame,
@@ -268,6 +278,7 @@ class TunerTab:
         self._setup_widgets(parent)
 
     def _setup_widgets(self, parent: ttk.Frame) -> None:
+        """Build everything on the tab."""
         parent.columnconfigure(0, weight=1)
 
         self._btn = ttk.Button(parent, text="Start", command=self._toggle)
@@ -326,12 +337,14 @@ class TunerTab:
             self._chips.append(chip)
 
     def _toggle(self) -> None:
+        """The Start and Stop button."""
         if self._running:
             self._stop()
         else:
             self._start()
 
     def _start(self) -> None:
+        """Open the microphone and start showing readings."""
         try:
             import sounddevice as sd  # lazy: machines without PortAudio can still import this module
         except Exception as exc:  # noqa: BLE001
@@ -362,6 +375,7 @@ class TunerTab:
         self._root.after(POLL_MS, self._poll_pitch)
 
     def _stop(self) -> None:
+        """Close the microphone and clear the display."""
         self._running = False
         if self._stream is not None:
             try:
@@ -378,11 +392,13 @@ class TunerTab:
     def _audio_callback(
         self, indata: np.ndarray, frames: int, time_info: object, status: object
     ) -> None:
+        """Keep the newest sound from the microphone."""
         # Runs on sounddevice's thread — no Tk calls here.
         with self._lock:
             self._buf.extend(indata[:, 0])
 
     def _poll_pitch(self) -> None:
+        """Read the newest sound, show the note, and do it again shortly."""
         if not self._running:
             return
         with self._lock:
@@ -394,6 +410,7 @@ class TunerTab:
         self._root.after(POLL_MS, self._poll_pitch)
 
     def _update_display(self, display: TunerDisplay | None) -> None:
+        """Show one reading, or clear everything when there is none."""
         if display is None:
             self._note_label.config(text="—")
             self._cents_label.config(text="")
@@ -422,6 +439,7 @@ class TunerTab:
                 chip.config(bg=COLORS["surface"], fg=COLORS["fg_dim"])
 
     def _draw_needle(self, cents: float | None, color: str = "#888888") -> None:
+        """Draw the needle on its scale. Without cents, only the scale is drawn."""
         c = self._needle_canvas
         c.delete("all")
         w = self._needle_width
@@ -456,6 +474,7 @@ class TunerTab:
         )
 
     def close(self) -> None:
+        """Let go of the microphone when the window closes."""
         if self._running:
             self._stop()
 
@@ -582,6 +601,8 @@ class PrepProgress:
 
 
 class SongsTab:
+    """The Songs tab: import a song, prep it, and open its tab."""
+
     def __init__(
         self,
         parent: ttk.Frame,
@@ -605,6 +626,7 @@ class SongsTab:
         self._refresh()
 
     def _setup_widgets(self, parent: ttk.Frame) -> None:
+        """Build everything on the tab."""
         parent.columnconfigure(0, weight=1)
         parent.rowconfigure(2, weight=1)
 
@@ -662,6 +684,7 @@ class SongsTab:
         self._tree.bind("<<TreeviewSelect>>", self._on_select)
 
     def _row_tag(self, song: dict) -> str:
+        """How the whole song is doing, which picks the color of its row."""
         s = song.get("stages", {})
         vals = [
             s.get("ingest", "pending"),
@@ -678,6 +701,7 @@ class SongsTab:
         return "pending"
 
     def _refresh(self) -> None:
+        """Read the songs again and keep the same one selected."""
         self._songs = list_songs(self._store)
         sel = self._tree.selection()
         self._tree.delete(*self._tree.get_children())
@@ -693,6 +717,7 @@ class SongsTab:
             self._tree.selection_set(sel[0])
 
     def _on_select(self, _event: object) -> None:
+        """Turn on only the buttons that make sense for the selected song."""
         sel = self._tree.selection()
         if not sel:
             self._prep_btn.config(state="disabled")
@@ -710,9 +735,11 @@ class SongsTab:
         self._chart_btn.config(state="normal" if chart_done else "disabled")
 
     def _find_song(self, song_id: str) -> dict | None:
+        """The song with this id, or None."""
         return next((s for s in self._songs if s["song_id"] == song_id), None)
 
     def _import(self) -> None:
+        """Ask for a file and add it to the library."""
         path = filedialog.askopenfilename(
             title="Import song",
             filetypes=[
@@ -734,6 +761,7 @@ class SongsTab:
             self._set_status(f"Import failed: {exc}")  # type: ignore[operator]
 
     def _start_prep(self) -> None:
+        """Prep the selected song in the background."""
         sel = self._tree.selection()
         if not sel:
             return
@@ -748,6 +776,7 @@ class SongsTab:
         self._root.after(PREP_POLL_MS, lambda: self._poll_prep(song_id))
 
     def _poll_prep(self, song_id: str) -> None:
+        """Show how prep is going, and check again shortly until it ends."""
         if self._proc is None:
             return
         try:
@@ -804,6 +833,7 @@ class SongsTab:
         self._progress.update(states, elapsed_s, finished)
 
     def _open_in_chart(self) -> None:
+        """Show the selected song's tab in the Chart tab."""
         sel = self._tree.selection()
         if not sel:
             return
@@ -830,6 +860,8 @@ class SongsTab:
 
 
 class ChartTab:
+    """The Chart tab: the guitar tab, which scrolls along with the backing track."""
+
     def __init__(
         self,
         parent: ttk.Frame,
@@ -849,6 +881,7 @@ class ChartTab:
         self._setup_widgets(parent)
 
     def _setup_widgets(self, parent: ttk.Frame) -> None:
+        """Build everything on the tab."""
         parent.columnconfigure(0, weight=1)
         parent.rowconfigure(1, weight=1)
 
@@ -909,6 +942,7 @@ class ChartTab:
         song_id: str | None,
         store: SongStore | None = None,
     ) -> None:
+        """Show a song's tab, stopping any song that is still playing."""
         self._chart = chart
         self._song_id = song_id
         self._store = store
@@ -950,6 +984,7 @@ class ChartTab:
             pass
 
     def _draw_chart(self, title: str = "") -> None:
+        """Draw the strings and every note."""
         c = self._canvas
         c.delete("all")
         if self._chart is None:
@@ -1008,6 +1043,7 @@ class ChartTab:
             )
 
     def _load_sample(self) -> None:
+        """Show the small sample chart that the tests use."""
         fixture = (
             pathlib.Path(__file__).resolve().parent.parent.parent
             / "tests" / "fixtures" / "chart" / "guitar.json"
@@ -1021,12 +1057,14 @@ class ChartTab:
         self._set_status("Sample chart loaded.")  # type: ignore[operator]
 
     def _toggle_play(self) -> None:
+        """The Play backing and Stop button."""
         if self._play_start is not None:
             self._stop_play()
         else:
             self._play()
 
     def _play(self) -> None:
+        """Play the backing track and start moving the play line."""
         if self._store is None or self._song_id is None:
             return
         backing_path = self._store.backing_path(self._song_id, "guitar")
@@ -1051,6 +1089,7 @@ class ChartTab:
             self._set_status(f"Playback failed: {exc}")  # type: ignore[operator]
 
     def _stop_play(self) -> None:
+        """Stop the sound, then clear the play line."""
         try:
             import sounddevice as sd  # lazy
             sd.stop()
@@ -1060,6 +1099,7 @@ class ChartTab:
         self._set_status("Playback stopped.")  # type: ignore[operator]
 
     def _stop_play_silent(self) -> None:
+        """Clear the play line and highlights without touching the sound."""
         self._play_start = None
         if self._play_line_id is not None:
             self._canvas.delete(self._play_line_id)
@@ -1069,6 +1109,7 @@ class ChartTab:
         self._reset_note_colors()
 
     def _reset_note_colors(self) -> None:
+        """Give every note its string's color again."""
         if self._chart is None:
             return
         for note in self._chart.get("notes", []):
@@ -1077,6 +1118,7 @@ class ChartTab:
             )
 
     def _poll_play(self) -> None:
+        """Move the play line to the current moment, until the song ends."""
         if self._play_start is None:
             return
         elapsed = time.monotonic() - self._play_start
@@ -1115,6 +1157,7 @@ class ChartTab:
         self._root.after(PLAY_POLL_MS, self._poll_play)
 
     def _auto_scroll_to(self, x: int) -> None:
+        """Scroll the tab when the play line gets near an edge."""
         if self._canvas_w <= 0:
             return
         visible_w = self._canvas.winfo_width()
@@ -1134,6 +1177,8 @@ class ChartTab:
 
 
 class App:
+    """The whole window: a header, the three tabs, and a status line."""
+
     def __init__(self, root: tk.Tk) -> None:
         self._root = root
         root.title("Apollo (preview)")
@@ -1143,6 +1188,7 @@ class App:
         self._build_layout(root)
 
     def _apply_style(self, root: tk.Tk) -> None:
+        """Set the colors and fonts of all the standard widgets."""
         style = ttk.Style(root)
         style.theme_use("clam")
         style.configure(
@@ -1212,6 +1258,7 @@ class App:
         )
 
     def _build_layout(self, root: tk.Tk) -> None:
+        """Build the header, the tabs, and the status line."""
         root.columnconfigure(0, weight=1)
         root.rowconfigure(1, weight=1)
 
@@ -1261,6 +1308,7 @@ class App:
         ).grid(row=2, column=0, sticky="ew")
 
         def set_status(msg: str) -> None:
+            """Show a message in the status line."""
             self._status_var.set(msg)
 
         store = SongStore(pathlib.Path("songs"))
@@ -1279,13 +1327,16 @@ class App:
         root.protocol("WM_DELETE_WINDOW", self._on_close)
 
     def _on_tab_change(self, _event: object) -> None:
+        """Called when the player switches tabs."""
         self._update_header()
 
     def _update_header(self) -> None:
+        """Describe the open tab in the header."""
         idx = self._notebook.index("current")
         self._header_desc.config(text=_TAB_DESCRIPTIONS.get(idx, ""))
 
     def _on_close(self) -> None:
+        """Let go of the microphone, then close the window."""
         self._tuner_tab.close()
         self._root.destroy()
 
@@ -1296,6 +1347,7 @@ class App:
 
 
 def main() -> None:
+    """Open the window and keep it running until it is closed."""
     root = tk.Tk()
     App(root)
     root.mainloop()

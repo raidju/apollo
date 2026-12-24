@@ -1,8 +1,9 @@
-# Real code: launches the full prep pipeline in a background process and
-# tracks progress by updating song.json stages via store.
-#
-# ingest is called by the caller before start_prep, so _run_prep only
-# handles separate, transcribe, and chart.
+"""Runs song prep in the background, so the window never freezes.
+
+Prep has three steps: separate, transcribe, and chart. They run in a process of
+their own, and song.json always says how far they got. Importing the song
+(ingest) comes first, and is done by whoever calls start_prep.
+"""
 
 from __future__ import annotations
 
@@ -101,6 +102,7 @@ class _SubprocWrapper:
 
     @property
     def exitcode(self) -> int | None:
+        """How the process ended (0 is success), or None while it still runs."""
         self._proc.poll()
         return self._proc.returncode
 

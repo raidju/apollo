@@ -1,3 +1,8 @@
+"""Adds a song to the library: copies or converts the file, and writes its song.json.
+
+Whatever the file type, the rest of the app only ever sees mix.wav.
+"""
+
 from __future__ import annotations
 
 import hashlib

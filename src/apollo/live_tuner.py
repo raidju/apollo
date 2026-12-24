@@ -36,6 +36,7 @@ class LiveTuner:
 
     @property
     def running(self) -> bool:
+        """True while the microphone is open."""
         return self._stream is not None
 
     def start(self) -> str | None:
@@ -44,6 +45,7 @@ class LiveTuner:
             return self._open_mic()
 
     def _open_mic(self) -> str | None:
+        """Does the work of start(), which makes sure only one runs at a time."""
         if self.running:
             return None
         try:
@@ -108,6 +110,7 @@ class LiveTuner:
         }
 
     def _on_audio(self, indata: np.ndarray, frames: int, time_info: object, status: object) -> None:
+        """Keep the newest sound from the microphone."""
         # Runs on the audio thread: only copy samples, never do slow work here.
         with self._lock:
             self._buffer.extend(indata[:, 0])

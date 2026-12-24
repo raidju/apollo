@@ -32,6 +32,11 @@ IN_TUNE_LEAVE_CENTS = 7.0   # ...and only goes off outside this
 
 @dataclass
 class TunerDisplay:
+    """What the tuner screen shows. cents is how far off the note is (minus is flat).
+
+    likely_string counts from 0, the lowest string.
+    """
+
     note_name: str
     cents: float
     likely_string: int
@@ -39,12 +44,14 @@ class TunerDisplay:
 
 
 def _midi_to_note_name(midi_int: int) -> str:
+    """The name of a note with its octave, so 40 gives "E2"."""
     octave = (midi_int // 12) - 1
     name = _NOTE_NAMES[midi_int % 12]
     return f"{name}{octave}"
 
 
 def _nearest_string(midi_int: int) -> int:
+    """Which string, counted from 0, has the open note closest to this one."""
     distances = [abs(midi_int - s) for s in STANDARD_TUNING]
     return distances.index(min(distances))
 

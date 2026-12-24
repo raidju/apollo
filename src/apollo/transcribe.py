@@ -1,3 +1,10 @@
+"""Finds the notes in the separated guitar track.
+
+The listening is done by Basic Pitch, a trained model made by Spotify. This
+module sets it up for guitar and adds a second listen for low tunings. The list
+is still raw: chart.py cleans it up.
+"""
+
 from __future__ import annotations
 
 import pathlib
@@ -56,6 +63,7 @@ def transcribe(song_id: str, target: str, store: SongStore) -> None:
 
 
 def _is_tuned_low(events: list[dict]) -> bool:
+    """True when these notes only fit a guitar tuned below standard."""
     return detect_tuning(clean_notes(events)) != STANDARD
 
 

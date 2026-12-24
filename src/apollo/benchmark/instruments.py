@@ -14,6 +14,7 @@ _OVERSAMPLE = 4  # distortion is run at 4x the sample rate so it doesn't alias
 
 
 def midi_to_hz(midi: float) -> float:
+    """The frequency of a MIDI note. 69 is A4, which is 440 Hz."""
     return 440.0 * 2 ** ((midi - 69) / 12)
 
 
@@ -81,6 +82,7 @@ def _overtone_wave(
 
 
 def kick(rng: np.random.Generator) -> np.ndarray:
+    """A bass drum: a low tone that drops in pitch, with a click at the start."""
     t = _time_axis(0.25)
     sweep_hz = 48 + 110 * np.exp(-t * 35)
     body = np.sin(2 * np.pi * np.cumsum(sweep_hz) / SAMPLE_RATE) * np.exp(-t * 14)
@@ -89,6 +91,7 @@ def kick(rng: np.random.Generator) -> np.ndarray:
 
 
 def snare(rng: np.random.Generator) -> np.ndarray:
+    """A snare drum: a burst of noise over a short tone."""
     t = _time_axis(0.2)
     rattle = band_pass(rng.standard_normal(len(t)), 900, 9000) * np.exp(-t * 22)
     body = np.sin(2 * np.pi * 190 * t) * np.exp(-t * 28) * 0.6
@@ -96,6 +99,7 @@ def snare(rng: np.random.Generator) -> np.ndarray:
 
 
 def hi_hat(rng: np.random.Generator) -> np.ndarray:
+    """A closed hi-hat: a very short burst of high noise."""
     t = _time_axis(0.06)
     return band_pass(rng.standard_normal(len(t)), 7000, 16000) * np.exp(-t * 70)
 
@@ -124,6 +128,7 @@ def add_room(audio: np.ndarray, rng: np.random.Generator, amount: float = 0.12) 
 
 
 def band_pass(audio: np.ndarray, low_hz: float, high_hz: float) -> np.ndarray:
+    """Keep only the sound between two frequencies."""
     sections = butter(2, [low_hz, high_hz], btype="bandpass", fs=SAMPLE_RATE, output="sos")
     return sosfilt(sections, audio)
 
@@ -132,6 +137,7 @@ def band_pass(audio: np.ndarray, low_hz: float, high_hz: float) -> np.ndarray:
 
 
 def _time_axis(length_s: float) -> np.ndarray:
+    """The time in seconds of every sample in a sound this long."""
     return np.arange(int(length_s * SAMPLE_RATE)) / SAMPLE_RATE
 
 

@@ -50,6 +50,7 @@ def run_clip(recipe: ClipRecipe, store: SongStore, window_s: float, fresh: bool)
         separate(song_id, TARGET, store)
 
     def score(notes: list[dict]) -> NoteAccuracy:
+        """Compare found notes with the ones really in this clip."""
         return compare_notes(real_notes, notes, window_s)
 
     by_stem = {}
@@ -110,16 +111,19 @@ def _lead_share_by_stem(clip: Clip, song_id: str, store: SongStore) -> dict[str,
 
 
 def _overlap(lead: np.ndarray, other: np.ndarray) -> float:
+    """How alike two tracks are. Close to 0 means they share no sound."""
     length = min(len(lead), len(other))
     return float(np.dot(lead[:length], other[:length]))
 
 
 def _write_audio(path: pathlib.Path, audio: np.ndarray) -> None:
+    """Save a track as a WAV file, making the folder if needed."""
     path.parent.mkdir(parents=True, exist_ok=True)
     sf.write(str(path), audio, samplerate=SAMPLE_RATE, subtype="PCM_16")
 
 
 def _as_dict(accuracy: NoteAccuracy) -> dict:
+    """The counts and percentages of one result, ready to save as JSON."""
     result = asdict(accuracy)
     result["found_pct"] = accuracy.found_pct
     result["trust_pct"] = accuracy.trust_pct
@@ -131,6 +135,7 @@ def _as_dict(accuracy: NoteAccuracy) -> dict:
 
 
 def print_results(results: list[dict]) -> None:
+    """Print a table with one line per style."""
     print("\nScore runs from 0 to 100. 'heard' is how many real notes the note finder got right;")
     print("'charted' is how many are right in the finished guitar chart. 'picked' is the track")
     print("the app read that chart from.\n")
@@ -147,6 +152,7 @@ def print_results(results: list[dict]) -> None:
 
 
 def _result_line(row: dict) -> str:
+    """One line of the table that print_results makes."""
     alone = row["lead_alone"]
     song = row["full_song"][TARGET]
     chart = song["chart"]
@@ -165,6 +171,7 @@ def _result_line(row: dict) -> str:
 
 
 def main() -> None:
+    """The command line for the benchmark."""
     parser = argparse.ArgumentParser(description="Measure note finding in different styles of music.")
     parser.add_argument("--output", type=pathlib.Path, default=pathlib.Path("benchmark_output"))
     parser.add_argument("--only", nargs="+", metavar="CLIP", help="run just these clips")

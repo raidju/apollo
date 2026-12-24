@@ -63,6 +63,7 @@ def _repeat(pattern: list[LeadNote], bars: list[int], pattern_bars: int = 1) -> 
 
 
 def _power_chord(root: int) -> tuple[int, ...]:
+    """The root, the fifth above it, and the octave."""
     return (root, root + 7, root + 12)
 
 
@@ -117,6 +118,7 @@ _OPEN_CHORDS = {"G": (43, 47, 50, 55, 59, 67), "Em": (40, 47, 52, 55, 59, 64),
 
 
 def _strummed(chord_names: list[str]) -> list[LeadNote]:
+    """Strum one open chord per bar, five times in the same rhythm."""
     notes = []
     for bar, name in enumerate(chord_names):
         for step, length in ((0, 4), (4, 4), (8, 2), (10, 2), (12, 4)):
@@ -204,6 +206,7 @@ def make_clip(recipe: ClipRecipe) -> Clip:
 
 
 def _step_s(recipe: ClipRecipe) -> float:
+    """How long one step (a sixteenth note) lasts."""
     return 60 / recipe.bpm / 4
 
 
@@ -218,6 +221,7 @@ def _real_notes(recipe: ClipRecipe) -> list[dict]:
 
 
 def _silence(recipe: ClipRecipe) -> np.ndarray:
+    """An empty track as long as the clip, for sounds to be added to."""
     length_s = recipe.bars * _STEPS_PER_BAR * _step_s(recipe) + _TAIL_S
     return np.zeros(int(length_s * SAMPLE_RATE))
 
@@ -238,6 +242,7 @@ def _lead_track(recipe: ClipRecipe, rng: np.random.Generator) -> np.ndarray:
 
 
 def _lead_take(recipe: ClipRecipe, rng: np.random.Generator) -> np.ndarray:
+    """Play the lead once from start to end, in mono."""
     track = _silence(recipe)
     step_s = _step_s(recipe)
     for step, length, pitches in recipe.lead_notes:
@@ -294,6 +299,7 @@ def _pad_track(recipe: ClipRecipe, rng: np.random.Generator) -> np.ndarray:
 
 
 def _drum_track(recipe: ClipRecipe, rng: np.random.Generator) -> np.ndarray:
+    """Kick, snare, and hi-hat in stereo, or silence for a clip without drums."""
     track = _silence(recipe)
     if recipe.drums == "none":
         return np.stack([track, track], axis=1)

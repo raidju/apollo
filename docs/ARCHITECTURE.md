@@ -118,43 +118,50 @@ Listens without playing anything, runs the same pitch detector tuned for a stead
 
 ## Modules
 
-Fill in an owner and a reviewer before any real code is written. The reviewer is never the owner.
+The owner looks after a module and can explain how it works. The reviewer checks changes to it, and is never the owner. **Team: put a real name in place of every _name_.**
 
 | Module | Job | Owner | Reviewer |
 | --- | --- | --- | --- |
-| store | The only module that knows the folder layout; reads, writes, and checks every file below | | |
-| ingest | P1 and P2 | | |
-| separate | P3 | | |
-| lead_track | Picks which separated track the chart is made from, for P3 and P4 | | |
-| held_notes | Joins a held note that was heard in pieces, for P4 | | |
-| transcribe | P4 | | |
-| chart | P5 | | |
-| tuning | Works out the guitar tuning for P5 | | |
-| jobs | Runs the prep steps in a background process with progress and cancel | | |
-| audio_io | L2 and T1 | | |
-| pitch | L3 and T2 | | |
-| onsets | L4 | | |
-| strums | L4 for several strings at once: finds the notes in a strum | | |
-| scoring | L5 | | |
-| tuner | T3 | | |
-| playalong | Connects L2 to L5: frames → pitch → note starts → score. Same code for a recording file and the live mic | | |
-| chords | Finds the strums in a chart and makes their chords easier: root notes or power chords. Plain Python | | |
-| parts | Splits a song into parts, renaming, the player's own parts. Plain Python, no audio | | |
-| practice | Choosing a section, song time to clip time, saved lessons. Plain Python, no audio | | |
-| history | Remembers how every practice run went, and works out best scores, the last run, and accuracy by day. Plain Python | | |
-| stretch | Slows the backing track with the pitch kept, and cuts practice clips from it | | |
-| live_practice | Runs L2 to L5 for one live run and gives the ui the song time and score | | |
-| recorded_guitar | Loads a recorded guitar to use in place of the mic, and lines it up with the song | | |
-| hands_free | Decides when hands-free practice plays, waits, goes back, or slows down. Plain Python, no audio | | |
-| live_hands_free | Runs a hands-free session: plays the backing track when `hands_free` says so, and listens the whole time | | |
-| takes | The list of recorded practice runs: which are kept, starred, or deleted. Plain Python | | |
-| take_recorder | Saves the player's own sound during a run, and which moment of the song goes with it | | |
-| listen_back | Mixes a recorded run with the song, for three ways to listen | | |
-| session | One practice session for the ui: starts each loop, saves its score and recording, and offers a faster speed | | |
-| take_player | Plays a recorded run for the Listen back screen | | |
-| overview | Works out what the Songs and Song screens show from the saved files: part names, best scores, what's next, where to continue. Plain Python | | |
-| settings | L1 and saved device settings | | |
-| ui | Every screen | | |
+| store | The only module that knows the folder layout; reads, writes, and checks every file below | _name_ | _name_ |
+| ingest | P1 and P2 | _name_ | _name_ |
+| separate | P3 | _name_ | _name_ |
+| lead_track | Picks which separated track the chart is made from, for P3 and P4 | _name_ | _name_ |
+| held_notes | Joins a held note that was heard in pieces, for P4 | _name_ | _name_ |
+| transcribe | P4 | _name_ | _name_ |
+| chart | P5 | _name_ | _name_ |
+| tuning | Works out the guitar tuning for P5 | _name_ | _name_ |
+| jobs | Runs the prep steps in a background process with progress and cancel | _name_ | _name_ |
+| audio_io | L2 and T1 | _name_ | _name_ |
+| pitch | L3 and T2 | _name_ | _name_ |
+| onsets | L4 | _name_ | _name_ |
+| strums | L4 for several strings at once: finds the notes in a strum | _name_ | _name_ |
+| scoring | L5 | _name_ | _name_ |
+| tuner | T3 | _name_ | _name_ |
+| live_tuner | Runs T1 to T3 with the real mic, for the ui | _name_ | _name_ |
+| playalong | Connects L2 to L5: frames → pitch → note starts → score. Same code for a recording file and the live mic | _name_ | _name_ |
+| chords | Finds the strums in a chart and makes their chords easier: root notes or power chords. Plain Python | _name_ | _name_ |
+| parts | Splits a song into parts, renaming, the player's own parts. Plain Python, no audio | _name_ | _name_ |
+| practice | Choosing a section, song time to clip time, saved lessons. Plain Python, no audio | _name_ | _name_ |
+| history | Remembers how every practice run went, and works out best scores, the last run, and accuracy by day. Plain Python | _name_ | _name_ |
+| trouble | Finds the few seconds of a run that went worst, ready to loop. Plain Python | _name_ | _name_ |
+| stretch | Slows the backing track with the pitch kept, and cuts practice clips from it | _name_ | _name_ |
+| live_practice | Runs L2 to L5 for one live run and gives the ui the song time and score | _name_ | _name_ |
+| recorded_guitar | Loads a recorded guitar to use in place of the mic, and lines it up with the song | _name_ | _name_ |
+| hands_free | Decides when hands-free practice plays, waits, goes back, or slows down. Plain Python, no audio | _name_ | _name_ |
+| live_hands_free | Runs a hands-free session: plays the backing track when `hands_free` says so, and listens the whole time | _name_ | _name_ |
+| takes | The list of recorded practice runs: which are kept, starred, or deleted. Plain Python | _name_ | _name_ |
+| take_recorder | Saves the player's own sound during a run, and which moment of the song goes with it | _name_ | _name_ |
+| listen_back | Mixes a recorded run with the song, for three ways to listen | _name_ | _name_ |
+| session | One practice session for the ui: starts each loop, saves its score and recording, and offers a faster speed | _name_ | _name_ |
+| take_player | Plays a recorded run for the Listen back screen | _name_ | _name_ |
+| overview | Works out what the Songs and Song screens show from the saved files: part names, best scores, what's next, where to continue. Plain Python | _name_ | _name_ |
+| library | The short summary of a song that the Shelf shows. Plain Python | _name_ | _name_ |
+| settings | L1 and saved device settings | _name_ | _name_ |
+| paths | Where songs and settings are kept, from source or as a packaged app | _name_ | _name_ |
+| ui | Every screen | _name_ | _name_ |
+| dev_gui | The old preview window, until the new one can do everything | _name_ | _name_ |
+| \_\_main\_\_ | The commands: `python -m apollo` and everything after it | _name_ | _name_ |
+| benchmark | Measures how well notes are found and playing is scored. Not used by the app itself | _name_ | _name_ |
 
 The ui never imports Demucs, torch, or Basic Pitch. Only the background prep process does. Keeping the heavy models out of the main app keeps memory use steady during long sessions.
 

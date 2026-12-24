@@ -1,3 +1,13 @@
+"""Works out which note is sounding in a short piece of audio.
+
+It uses a known method called YIN. A steady note repeats the same wave over and
+over. YIN slides a copy of the sound along itself and looks for the shift (the
+"lag", counted in samples) where the two line up best. That shift is the length
+of one cycle, and sample rate / cycle length is the frequency.
+
+The tuner and the play-along scoring both use detect().
+"""
+
 from __future__ import annotations
 
 import math
@@ -9,6 +19,13 @@ import numpy as np
 
 @dataclass
 class PitchReading:
+    """What was heard in one frame of audio.
+
+    freq_hz is None when the frame was too quiet to hear a note. midi is the note
+    number with decimals, so 69.1 is a little sharp of A4. confidence goes from
+    0 to 1, and rms is how loud the frame was.
+    """
+
     freq_hz: Optional[float]
     midi: float
     confidence: float

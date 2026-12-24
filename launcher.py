@@ -1,3 +1,5 @@
+"""Starts the packaged old preview window. See apollo.spec."""
+
 import multiprocessing
 
 if __name__ == "__main__":

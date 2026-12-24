@@ -31,6 +31,7 @@ def place_name(parts: list[dict], start_s: float, end_s: float) -> str:
 
 
 def _is_whole_song(parts: list[dict], start_s: float, end_s: float) -> bool:
+    """True when a section covers every part of the song."""
     if not parts:
         return False
     song_start_s = min(part["start_s"] for part in parts)
@@ -39,6 +40,7 @@ def _is_whole_song(parts: list[dict], start_s: float, end_s: float) -> bool:
 
 
 def _clock_time(seconds: float) -> str:
+    """Seconds as minutes and seconds, so 75 gives "1:15"."""
     return f"{int(seconds) // 60}:{int(seconds) % 60:02d}"
 
 
@@ -72,6 +74,7 @@ def next_up(parts: list[dict], data: dict) -> dict | None:
         return None
 
     def best_pct(row: dict) -> float:
+        """The best score of a part, or 0 if it has none yet."""
         return row["best_hit_pct"] or 0.0
 
     row = next((r for r in rows if best_pct(r) < GOOD_ENOUGH_PCT), None)
@@ -137,4 +140,5 @@ def latest(items: list[dict]) -> dict | None:
 
 
 def _when(played_at: str) -> float:
+    """A saved date as a number, so dates can be put in order."""
     return datetime.fromisoformat(played_at).timestamp()

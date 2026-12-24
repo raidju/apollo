@@ -178,6 +178,7 @@ class PracticeSession:
     def _continued(
         self, section: Section, came_from: Section | None
     ) -> PracticeSession:
+        """A new session of another section that keeps everything the player chose."""
         settings = self._settings
         if not self._may_offer_slow_down:
             settings = replace(settings, slow_down_offered=True)
@@ -236,6 +237,7 @@ class PracticeSession:
     # ── what the player does by hand ─────────────────────────────────────
 
     def _press(self, action: str) -> None:
+        """Play, pause, restart, or go back. Ignored until the song is loaded."""
         with self._lock:
             if not self._ready or self._closing.is_set():
                 return
@@ -254,6 +256,7 @@ class PracticeSession:
                     self._live.go_back()
 
     def _change_speed(self, action: str, speed_pct: int | None) -> None:
+        """Go one speed slower or faster, or to a certain speed."""
         with self._lock:
             now_pct = self._live.status()["speed_pct"]
             if action == "slower":
@@ -274,6 +277,7 @@ class PracticeSession:
             self._interrupted = True
 
     def _is_well_into_it(self) -> bool:
+        """True when at least half of the section's notes have gone by."""
         section = self._section
         notes = [
             note
@@ -309,6 +313,7 @@ class PracticeSession:
             self._finished = True
 
     def _new_live(self) -> LiveHandsFree:
+        """Set up the next loop, with the current speed and settings."""
         record = self._settings.record_practice
         return LiveHandsFree(
             self._chart,

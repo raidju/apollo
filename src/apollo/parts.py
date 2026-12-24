@@ -128,6 +128,7 @@ def part_at(parts: list[dict], start_s: float, end_s: float) -> dict | None:
 
 
 def _has_times(part: dict, section: Section) -> bool:
+    """True when a part covers the same stretch as this section."""
     return (
         abs(part["start_s"] - section.start_s) <= SAME_TIME_S
         and abs(part["end_s"] - section.end_s) <= SAME_TIME_S
@@ -135,6 +136,7 @@ def _has_times(part: dict, section: Section) -> bool:
 
 
 def _new_part(part_id: int, name: str, section: Section, by_player: bool) -> dict:
+    """One part, in the shape that is saved."""
     return {
         "part_id": part_id,
         "name": name,

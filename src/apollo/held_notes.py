@@ -53,6 +53,7 @@ def join_held_notes(events: list[dict], audio: np.ndarray, sample_rate: int) -> 
 
 
 def _is_picked(picks: np.ndarray, start_s: float) -> bool:
+    """True when a pick can be heard close to this moment."""
     step = int(start_s * _SAMPLE_RATE / _HOP)
     nearby = picks[max(0, step - _STEPS_BEFORE): step + _STEPS_AFTER + 1]
     return nearby.max(initial=0.0) >= _MIN_PICK_DB

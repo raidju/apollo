@@ -142,6 +142,7 @@ class LiveHandsFree:
         """Back to the beginning, with a new score. Waits for the first note."""
 
         def start_over(now_s: float) -> None:
+            """Clear the score, and the recording with it."""
             self._practice.restart(now_s)
             if self.recorder is not None:
                 self.recorder.start_over()
@@ -282,6 +283,7 @@ class LiveHandsFree:
     # ── slower versions of the song ──────────────────────────────────────
 
     def _track_ready(self) -> bool:
+        """True when the backing track is loaded at the current speed."""
         return self._practice.speed_pct in self._tracks
 
     def _make_tracks(self) -> None:

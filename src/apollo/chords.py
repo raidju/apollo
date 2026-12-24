@@ -143,6 +143,7 @@ def _power_shape(
             shapes.append([(string, root_fret), (string + 1, fifth_fret)])
 
     def effort(shape: list[tuple[int, int]]) -> tuple[bool, int]:
+        """Shapes near the hand come first, then the ones lowest on the neck."""
         root_fret = shape[0][1]
         return abs(root_fret - hand_fret) > NEARBY_FRETS, root_fret
 

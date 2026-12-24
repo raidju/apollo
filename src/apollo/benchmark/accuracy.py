@@ -29,6 +29,7 @@ class NoteAccuracy:
 
     @property
     def detected_notes(self) -> int:
+        """How many notes were found, right or wrong."""
         return self.correct + self.wrong_octave + self.wrong_note + self.extra
 
     @property
@@ -112,18 +113,22 @@ def _pair_up(
 
 
 def _same_pitch(real_midi: int, detected_midi: int) -> bool:
+    """The strictest match: exactly the same note."""
     return real_midi == detected_midi
 
 
 def _same_note_any_octave(real_midi: int, detected_midi: int) -> bool:
+    """Matches the right note name even in the wrong octave."""
     return (real_midi - detected_midi) % 12 == 0
 
 
 def _any_pitch(real_midi: int, detected_midi: int) -> bool:
+    """Matches any two notes, so only the timing counts."""
     return True
 
 
 def _percent(part: int, whole: int) -> float:
+    """part out of whole as a percentage, or 0 when there is nothing to count."""
     if whole == 0:
         return 0.0
     return 100.0 * part / whole
