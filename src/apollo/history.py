@@ -12,7 +12,8 @@ writing. This module only uses plain Python, so it can be reused on any platform
 
 from __future__ import annotations
 
-from apollo.practice import PracticeClock
+from apollo.chords import group_strums
+from apollo.practice import SPEEDS_PCT, PracticeClock
 from apollo.scoring import HIT_GRADES, SessionScore, usual_timing_error_ms
 
 # Section times this close together are the same section.
@@ -20,6 +21,14 @@ SAME_TIME_S = 0.01
 
 # How a chart's chords are shown when its chord_mode isn't set.
 FULL_CHORDS = "as_played"
+
+# This many clean runs in a row bring up the offer of a faster speed.
+RUNS_BEFORE_OFFER = 3
+
+# A run is clean from this share of notes hit. It isn't higher because Apollo
+# misses some notes that were played right, and more of them in chords.
+CLEAN_SINGLE_NOTES_PCT = 85.0
+CLEAN_CHORDS_PCT = 70.0
 
 
 # ── saving a run ─────────────────────────────────────────────────────────
@@ -139,3 +148,44 @@ def accuracy_by_day(runs: list[dict]) -> list[dict]:
         for day in sorted(notes)
         if notes[day] > 0
     ]
+
+
+# ── offering a faster speed ──────────────────────────────────────────────
+
+
+def faster_speed_offer(data: dict, notes: list[dict]) -> int | None:
+    """The speed to offer after the newest run, as in "Ready for 80%?", or None.
+
+    notes are the chart notes of the section that was just played. The offer
+    comes after every third clean run in a row at the same speed, so a player
+    who ignores it isn't asked again after each run.
+    """
+    newest = last_run(data)
+    if newest is None:
+        return None
+    needed_pct = clean_run_pct(notes)
+
+    runs = section_runs(data, newest["start_s"], newest["end_s"], newest["chord_mode"])
+    clean_in_a_row = 0
+    for run in reversed(runs):
+        if run["target"] != newest["target"]:
+            continue
+        straight_through = run["finished"] and not run["waited"]
+        same_speed = run["speed_pct"] == newest["speed_pct"]
+        if not (straight_through and same_speed and run["hit_pct"] >= needed_pct):
+            break
+        clean_in_a_row += 1
+
+    if clean_in_a_row == 0 or clean_in_a_row % RUNS_BEFORE_OFFER != 0:
+        return None
+    faster = [speed for speed in SPEEDS_PCT if speed > newest["speed_pct"]]
+    return min(faster, default=None)
+
+
+def clean_run_pct(notes: list[dict]) -> float:
+    """The share of notes to hit for a clean run: lower the more notes are in chords."""
+    if not notes:
+        return CLEAN_SINGLE_NOTES_PCT
+    in_chords = sum(len(strum) for strum in group_strums(notes) if len(strum) > 1)
+    lower_by_pct = CLEAN_SINGLE_NOTES_PCT - CLEAN_CHORDS_PCT
+    return CLEAN_SINGLE_NOTES_PCT - lower_by_pct * in_chords / len(notes)

@@ -147,6 +147,9 @@ Fill in an owner and a reviewer before any real code is written. The reviewer is
 | recorded_guitar | Loads a recorded guitar to use in place of the mic, and lines it up with the song | | |
 | hands_free | Decides when hands-free practice plays, waits, goes back, or slows down. Plain Python, no audio | | |
 | live_hands_free | Runs a hands-free session: plays the backing track when `hands_free` says so, and listens the whole time | | |
+| takes | The list of recorded practice runs: which are kept, starred, or deleted. Plain Python | | |
+| take_recorder | Saves the player's own sound during a run, and which moment of the song goes with it | | |
+| listen_back | Mixes a recorded run with the song, for three ways to listen | | |
 | settings | L1 and saved device settings | | |
 | ui | Every screen | | |
 
@@ -177,6 +180,8 @@ songs/<song_id>/
   parts/<target>.json    the parts of the song and their names
   lessons.json           saved lessons
   history.json           how every practice run went
+  takes.json             the list of recorded practice runs
+  takes/<take_id>.wav    the player's sound from one run, without the song
   slowed/<target>_<speed>.wav   backing track at the last slow speed used
   clip/<target>.wav      the section being practiced right now
 ```
@@ -250,6 +255,28 @@ Notes that belong to one chord share a `chord` number and the same `start_s`.
 
 One run is one time through a section, so a loop played five times is five runs. Save it with `store.add_run(song_id, history.make_run(...))` after checking `history.is_worth_saving(score)`. All times are song time at every speed. `chord_mode` comes from the chart, or `as_played` if the chart doesn't have one. A run that stopped early has `finished` false: it counts for accuracy by day, but never as a best score. The same goes for `waited`, a run where practice stopped or went back for the player. A section with runs but no best score has been practiced, just not played straight through yet. A best score can come from a slowed run, so show its speed next to it.
 
+After saving a run, `history.faster_speed_offer(data, notes)` gives the speed to offer the player, or `None`. `notes` are the chart notes that were played. It's only an offer: nothing changes until the player says yes, and then the next run is made at that speed. It never competes with hands-free practice, which only slows down and returns to the speed the player chose: a run it had to slow down is saved as `waited`, so it doesn't count.
+
+### Recorded runs (`takes` → `listen_back`, `ui`)
+
+```json
+{
+  "schema_version": 1,
+  "takes": [{
+    "take_id": 1, "target": "guitar", "start_s": 12.304, "end_s": 18.92,
+    "speed_pct": 70, "chord_mode": "as_played", "played_at": "2026-12-24T10:00:00-07:00",
+    "finished": true, "waited": false, "hit_pct": 87.5, "duration_s": 13.2, "starred": false,
+    "pieces": [{"at_s": 0.12, "length_s": 13.08, "song_s": 10.904, "speed_pct": 70}]
+  }]
+}
+```
+
+Each song keeps its 5 newest recordings, plus every starred one. Only the player's sound is saved, mono and 16-bit, about 5 MB a minute. A piece says that `at_s` seconds into the recording, the song was at `song_s`, and it went on for `length_s` at that speed. A normal run has one piece. A hands-free run has one for each time the song played, and the waiting in between isn't saved. `song_s` can be a little below 0, before the song begins.
+
+To record a run, pass `record_to=store.new_take_path(song_id)` to `LivePractice` or `LiveHandsFree`, unless `settings.record_practice` is off. After it ends, call `store.save_take(song_id, takes.make_take(run, recorder.pieces, recorder.duration_s))`, where `run` is from `history.make_run`, or `recorder.discard()`. Do this before starting the next run, which writes over the same file.
+
+`listen_back.mix_take(store, song_id, take_id, way_to_listen)` gives the sound to play. The ways are `full_song` (original guitar included), `just_me`, and `band` (original guitar taken out). All three have the same length, so the ui can switch between them at any moment.
+
 ### Practice clip (`stretch` → `audio_io`, `scoring`, `ui`)
 
 ```
@@ -320,7 +347,7 @@ Decided so far:
   - `pieces`: the section cut into pieces of about 2 to 4 seconds, each with `start_s`, `end_s`, `hit_pct`, and `state` (`new`, `clean`, or `missed`). `piece` is the current one, and `next_note_ids` are the notes that start it. Charts have no bars, so pieces are what the song goes back by
   - `stops`, `go_backs`, `score` (the latest try at every note), `first_try_hit_pct`, `finished`, and `error`
 - **Recorded guitar** (`recorded_guitar` → `live_practice`, `live_hands_free`): mono float32 samples at the backing track's rate, starting when the track does. `load_in_step` makes it from any audio file. The status of both kinds of run says `from_recording`, so a screen can show that the guitar isn't live.
-- **Settings file** (`settings`): `{"schema_version": 1, "latency_ms": 0.0}`. The caller says where it lives. `latency_ms` is extra delay on top of what the audio driver reports, from -500 to 500.
+- **Settings file** (`settings`): `{"schema_version": 1, "latency_ms": 0.0, "record_practice": true}`. The caller says where it lives. `latency_ms` is extra delay on top of what the audio driver reports, from -500 to 500. `record_practice` is whether runs are recorded. If the file is damaged, recording is off.
 
 Still open:
 

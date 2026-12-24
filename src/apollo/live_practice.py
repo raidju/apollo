@@ -17,7 +17,9 @@ import numpy as np
 from apollo.audio_io import PlayAndRecord
 from apollo.onsets import PlayedEvent
 from apollo.playalong import listen
+from apollo.practice import PracticeClock
 from apollo.scoring import SessionScore, notes_to_grade, score_session
+from apollo.take_recorder import TakeRecorder
 
 
 class LivePractice:
@@ -25,6 +27,10 @@ class LivePractice:
 
     recording is a guitar to use in place of the mic, already in step with the
     track. See recorded_guitar.py.
+
+    record_to is a file to save the player's own guitar in. Each run writes over
+    the last one, so save it with store.save_take before starting again. clock is
+    the practice clip's clock, or None for a whole song at normal speed.
     """
 
     def __init__(
@@ -33,10 +39,15 @@ class LivePractice:
         backing_path: Path,
         latency_ms: float = 0.0,
         recording: np.ndarray | None = None,
+        record_to: Path | None = None,
+        clock: PracticeClock | None = None,
     ) -> None:
         self._chart_notes = chart["notes"]
         self._backing_path = backing_path
         self._recording = recording
+        # A recorded guitar isn't the player, so it is never saved as a take.
+        self._record_to = record_to if recording is None else None
+        self._clock = clock
         # A recording doesn't go through the mic, so it has no delay to take out.
         self._latency_s = latency_ms / 1000.0 if recording is None else 0.0
         self._lock = threading.Lock()
@@ -46,6 +57,7 @@ class LivePractice:
         """Forget the last run."""
         self._audio: PlayAndRecord | None = None
         self._listener: threading.Thread | None = None
+        self.recorder: TakeRecorder | None = None  # what was saved of this run
         self._finished = False
         self._error: str | None = None
 
@@ -73,6 +85,12 @@ class LivePractice:
             )
             return self._error
 
+        if self._record_to is not None:
+            self.recorder = TakeRecorder(self._record_to, self._audio.sample_rate)
+            song_s = self._clock.to_song_time(0.0) if self._clock else 0.0
+            speed_pct = self._clock.speed_pct if self._clock else 100
+            # What the player plays reaches us this much late, so the song does too.
+            self.recorder.song_starts(self._latency_s, song_s, speed_pct)
         self._listener = threading.Thread(target=self._listen, daemon=True)
         self._listener.start()
         return None
@@ -109,9 +127,12 @@ class LivePractice:
     def _listen(self) -> None:
         """Runs on its own thread: find notes until the audio ends."""
         audio = self._audio
+        frames = audio.frames()
+        if self.recorder is not None:
+            frames = self.recorder.listen_in(frames)
         try:
             for song_time_s, notes in listen(
-                audio.frames(), audio.sample_rate, self._latency_s
+                frames, audio.sample_rate, self._latency_s
             ):
                 with self._lock:
                     self._listened_to_s = song_time_s
@@ -121,6 +142,8 @@ class LivePractice:
             self._error = f"Listening stopped unexpectedly. ({problem})"
         finally:
             audio.stop()
+            if self.recorder is not None:
+                self.recorder.close()
             self._finished = True
 
     def _current_score(self) -> SessionScore:

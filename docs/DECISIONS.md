@@ -11,3 +11,4 @@ One line per decision: date — decision — why.
 - 2026-12-22 — python-stretch (Signalsmith Stretch) slows songs down, rendered ahead instead of live — keeps the pitch, has ready-made Windows and Mac installs, and its MIT license is simpler than the GPL alternatives
 - 2026-12-22 — songs below low E get a chart in a low tuning; moving the notes up an octave is a setting the player can choose — pitches match the song by default, and nobody is forced to retune
 - 2026-12-23 — after hands-free practice slows down for a hard part, one clean pass brings the player's speed back the next time it waits — otherwise one hard part leaves the rest of the song slow
+- 2026-12-23 — each song keeps its 5 newest practice recordings, plus any the player stars — a good run is never lost by forgetting to press Record, and looping can't fill the disk
