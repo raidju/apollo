@@ -261,3 +261,23 @@ def test_the_command_says_how_to_tune_for_a_low_song(
     monkeypatch.chdir(tmp_path)
     assert cli_main(["practice", "low"]) == 0
     assert "Tune your guitar to Drop D: D A D G B E" in capsys.readouterr().out
+
+
+def test_the_command_refuses_what_it_cannot_do(
+    sound_card, backing, tmp_path, monkeypatch, capsys
+) -> None:
+    song = tmp_path / "songs" / "empty"
+    (song / "chart").mkdir(parents=True)
+    (song / "backing").mkdir()
+    (song / "chart" / "guitar.json").write_text(json.dumps(make_chart([])))
+    backing.rename(song / "backing" / "guitar.wav")
+    monkeypatch.chdir(tmp_path)
+
+    # Without --hands-free the song would play at full speed anyway.
+    with pytest.raises(SystemExit):
+        cli_main(["practice", "empty", "--speed", "70"])
+    assert "--hands-free" in capsys.readouterr().err
+
+    assert cli_main(["practice", "empty"]) == 1
+    assert "no notes to practice" in capsys.readouterr().out
+    assert sound_card.opened == []

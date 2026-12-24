@@ -134,6 +134,38 @@ def test_hands_free_starts_on_the_recordings_first_note(tmp_path) -> None:
     assert status["from_recording"]
 
 
+def test_hands_free_ends_when_the_recording_runs_out(tmp_path) -> None:
+    """Nobody is left to play the next note, so it must not wait for one forever."""
+    first_notes = [(at_s, midi) for at_s, midi in chart_times()][:3]
+    guitar = play(tmp_path, first_notes)
+    track = np.zeros((6 * SAMPLE_RATE, 2), dtype=np.float32)
+    practice = LiveHandsFree(
+        make_chart(RIFF),
+        Section(0.0, 6.0),
+        lambda _speed: (track, SAMPLE_RATE),
+        load_recording=lambda _rate: guitar,
+    )
+    assert practice.start() is None
+    wait_until(lambda: practice.status()["finished"])
+    status = practice.stop()
+    assert status["error"] is None
+    assert status["stops"] == 1
+    assert status["first_try_hit_pct"] == 100  # only the notes it got to
+
+
+def test_a_missing_recording_is_not_blamed_on_the_mic() -> None:
+    track = np.zeros((SAMPLE_RATE, 2), dtype=np.float32)
+    practice = LiveHandsFree(
+        make_chart(RIFF),
+        Section(0.0, 6.0),
+        lambda _speed: (track, SAMPLE_RATE),
+        load_recording=lambda rate: load_guitar("nope.wav", rate),
+    )
+    message = practice.start()
+    assert "There is no file" in message
+    assert "mic" not in message
+
+
 def test_the_command(tmp_path, backing, monkeypatch, capsys) -> None:  # noqa: F811
     monkeypatch.chdir(tmp_path)
     song = tmp_path / "songs" / "riff"
