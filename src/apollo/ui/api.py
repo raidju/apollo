@@ -64,11 +64,16 @@ class Api:
         return self.import_path(chosen[0])
 
     def import_path(self, path: str) -> dict[str, Any]:
-        """Import a file by path and start prepping it in the background."""
+        """Import a file by path and prep it in the background, unless that's done or running."""
         from apollo import jobs
         from apollo.ingest import ingest
 
         song_id = ingest(path, self._store)
+        song = self.song_status(song_id)
+        job = self._jobs.get(song_id)
+        if song["status"] == "ready" or (job is not None and job.exitcode is None):
+            return song
+
         self._jobs[song_id] = jobs.start_prep(song_id, "guitar", self._store.root)
         return self.song_status(song_id)
 

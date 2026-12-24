@@ -25,7 +25,7 @@ Open a step to see what it does. These describe the idea, not the code.
 <details>
 <summary><b>P1 · Import a song</b> · module <code>ingest</code></summary>
 
-The user picks an audio or video file they already own. The app checks that it has sound and isn't too long, and gives it an ID based on the file itself, so importing the same file twice doesn't redo the work. If a file can't be used, the user gets a plain message saying why.
+The user picks an audio or video file they already own. The app gives it an ID based on the file itself, so importing the same file twice doesn't redo the work. If the file type isn't supported or the file can't be read as audio, the import stops with a message. It doesn't check for silence or limit the length yet.
 
 **Hands off:** a new song in the library, waiting to be prepped.
 </details>

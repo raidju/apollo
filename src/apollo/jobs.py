@@ -35,6 +35,7 @@ def start_prep(
     subprocess so it can import torch/demucs from the venv site-packages.
     """
     store_root = pathlib.Path(store_root)
+    _clear_old_failure(song_id, target, SongStore(store_root))
 
     # Write a diagnostic line from the parent process so we can confirm
     # which path is taken even if the child crashes silently.
@@ -143,8 +144,8 @@ def _run_prep(song_id: str, target: str, store_root: pathlib.Path) -> None:
     """Run separate → transcribe → chart inside the child process.
 
     Updates song.json before and after each step so the UI can show
-    live progress. On any error, marks the failing stage as 'failed'
-    and exits with a non-zero code.
+    live progress. On any error, marks the failing stage as 'failed',
+    saves the reason as the song's "error", and exits with a non-zero code.
     """
     # Import here so the imports only happen inside the child process.
     from apollo.chart import build_chart
@@ -167,9 +168,27 @@ def _run_prep(song_id: str, target: str, store_root: pathlib.Path) -> None:
             _set_stage(song_id, stage_key, "done", store, sub=sub)
             print(f"[prep] {stage_key}: done", flush=True)
         except Exception as exc:
-            _set_stage(song_id, stage_key, "failed", store, sub=sub)
+            reason = str(exc) or type(exc).__name__
+            _set_stage(song_id, stage_key, "failed", store, sub=sub, error=reason)
             print(f"[prep] {stage_key}: failed — {exc}", flush=True)
-            return
+            sys.exit(1)
+
+
+def _clear_old_failure(song_id: str, target: str, store: SongStore) -> None:
+    """Forget how the last prep ended, so a retry doesn't look failed while it runs.
+
+    A step still marked "running" was cut off, for example when the app closed.
+    Steps that finished stay done, because their files are still there.
+    """
+    data = store.read_song(song_id)
+    stages = data["stages"]
+    if stages["separate"] != "done":
+        stages["separate"] = "pending"
+    for stage in ("transcribe", "chart"):
+        if stages[stage][target] != "done":
+            stages[stage][target] = "pending"
+    data["error"] = None
+    store.write_song(song_id, data)
 
 
 def _set_stage(
@@ -178,14 +197,19 @@ def _set_stage(
     value: str,
     store: SongStore,
     sub: str | None = None,
+    error: str | None = None,
 ) -> None:
-    """Read song.json, update one stage value, write it back atomically."""
+    """Read song.json, update one stage value, write it back atomically.
+
+    error is the reason a stage failed. Any other update clears the last one.
+    """
     data = store.read_song(song_id)
     if sub is None:
         data["stages"][stage] = value
     else:
         # stages like transcribe and chart are dicts keyed by target name.
         data["stages"][stage][sub] = value
+    data["error"] = error
     store.write_song(song_id, data)
 
 

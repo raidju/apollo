@@ -776,10 +776,8 @@ class SongsTab:
             return
 
         if exitcode != 0:
-            self._set_status(  # type: ignore[operator]
-                "Prep failed — check the terminal for the error."
-                " ML steps need: uv sync --extra ml"
-            )
+            reason = self._store.read_song(song_id).get("error") or "unknown error"
+            self._set_status(f"Prep failed: {reason}")  # type: ignore[operator]
         else:
             self._set_status("Prep complete.")  # type: ignore[operator]
             self._refresh()
