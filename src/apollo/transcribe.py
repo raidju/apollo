@@ -16,6 +16,12 @@ from apollo.tuning import STANDARD, detect_tuning
 # Basic Pitch skips notes shorter than 128 ms unless told otherwise, which
 # loses fast picking. A sixteenth note at 180 BPM lasts 83 ms.
 _SHORTEST_NOTE_MS = 50
+# How sure Basic Pitch has to be that a note starts, from 0 to 1. Its own
+# setting is 0.5. On a guitar track a bit more leaves out many notes nobody
+# played and loses few real ones, measured on made-up songs and on recorded
+# guitars. Synths start notes more softly, so they keep Basic Pitch's setting.
+_GUITAR_START_SURENESS = 0.6
+_OTHER_START_SURENESS = 0.5
 
 _OCTAVE = 12
 
@@ -30,13 +36,17 @@ def transcribe(song_id: str, target: str, store: SongStore) -> None:
     guitar turns out to be tuned low, it listens again with the audio an octave
     higher, where it hears those strings better, and those notes are used.
     """
-    stem = store.stem_path(song_id, find_source_stem(song_id, target, store))
+    source = find_source_stem(song_id, target, store)
+    sureness = _GUITAR_START_SURENESS if source == GUITAR else _OTHER_START_SURENESS
+    stem = store.stem_path(song_id, source)
     stereo, sample_rate = sf.read(str(stem), dtype="float32", always_2d=True)
     audio = stereo.mean(axis=1)
 
-    events = join_held_notes(_hear(stem), audio, sample_rate)
+    events = join_held_notes(_hear(stem, sureness), audio, sample_rate)
     if target == GUITAR and _is_tuned_low(events):
-        events = join_held_notes(_hear_octave_higher(audio, sample_rate), audio, sample_rate)
+        events = join_held_notes(
+            _hear_octave_higher(audio, sample_rate, sureness), audio, sample_rate,
+        )
 
     store.write_notes(song_id, target, {
         "schema_version": 1,
@@ -49,12 +59,14 @@ def _is_tuned_low(events: list[dict]) -> bool:
     return detect_tuning(clean_notes(events)) != STANDARD
 
 
-def _hear(path: pathlib.Path) -> list[dict]:
+def _hear(path: pathlib.Path, min_start_sureness: float) -> list[dict]:
     """Return the notes in an audio file, sorted by start."""
-    return _as_events(_run_note_finder(path, _SHORTEST_NOTE_MS))
+    return _as_events(_run_note_finder(path, _SHORTEST_NOTE_MS, min_start_sureness))
 
 
-def _hear_octave_higher(audio: np.ndarray, sample_rate: int) -> list[dict]:
+def _hear_octave_higher(
+    audio: np.ndarray, sample_rate: int, min_start_sureness: float,
+) -> list[dict]:
     """Find the notes with the audio played at double speed, which raises it an octave.
 
     The notes are returned at their real pitch and time.
@@ -63,7 +75,9 @@ def _hear_octave_higher(audio: np.ndarray, sample_rate: int) -> list[dict]:
     with tempfile.TemporaryDirectory() as folder:
         path = pathlib.Path(folder) / "octave_higher.wav"
         sf.write(str(path), double_speed, sample_rate)
-        events = _as_events(_run_note_finder(path, _SHORTEST_NOTE_MS / 2))
+        events = _as_events(
+            _run_note_finder(path, _SHORTEST_NOTE_MS / 2, min_start_sureness)
+        )
     return [
         {
             **event,
@@ -75,13 +89,16 @@ def _hear_octave_higher(audio: np.ndarray, sample_rate: int) -> list[dict]:
     ]
 
 
-def _run_note_finder(path: pathlib.Path, shortest_note_ms: float) -> list[tuple]:
+def _run_note_finder(
+    path: pathlib.Path, shortest_note_ms: float, min_start_sureness: float,
+) -> list[tuple]:
     """Run Basic Pitch. Returns (start_s, end_s, midi, amplitude, bends) for each note."""
     from basic_pitch.inference import predict
     from basic_pitch import ICASSP_2022_MODEL_PATH
 
     _model_output, _midi_data, notes = predict(
-        str(path), ICASSP_2022_MODEL_PATH, minimum_note_length=shortest_note_ms,
+        str(path), ICASSP_2022_MODEL_PATH,
+        onset_threshold=min_start_sureness, minimum_note_length=shortest_note_ms,
     )
     return notes
 

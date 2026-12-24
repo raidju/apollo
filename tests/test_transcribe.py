@@ -1,8 +1,11 @@
 """Songs with a low-tuned guitar are listened to twice, the second time an octave higher.
 
+On the guitar track, a note whose start is only faintly heard is left out.
+
 The note finder itself is replaced here, so these tests run without the ML extras.
 """
-from types import SimpleNamespace
+import sys
+from types import ModuleType, SimpleNamespace
 
 import numpy as np
 import pytest
@@ -33,7 +36,7 @@ def listens(monkeypatch):
 
     listens = SimpleNamespace(notes=[], lengths_s=[])
 
-    def fake_note_finder(path, shortest_note_ms):
+    def fake_note_finder(path, shortest_note_ms, min_start_sureness):
         listens.lengths_s.append(sf.info(str(path)).duration)
         return listens.notes[len(listens.lengths_s) - 1]
 
@@ -83,3 +86,33 @@ def test_no_notes_at_all_is_fine(store, listens):
     listens.notes = [[]]
     transcribe("song", "guitar", store)
     assert _written(store) == []
+
+
+@pytest.fixture
+def basic_pitch(monkeypatch):
+    """Replace the Basic Pitch package with one that is less sure of each higher note."""
+    note_starts = {40: 0.9, 45: 0.65, 52: 0.55}  # how sure it is of each start
+
+    def fake_predict(path, model, onset_threshold=0.5, **_settings):
+        sure = [midi for midi, sureness in note_starts.items() if sureness >= onset_threshold]
+        return None, None, _notes(sure, 1.0)
+
+    package = ModuleType("basic_pitch")
+    package.ICASSP_2022_MODEL_PATH = "model"
+    inference = ModuleType("basic_pitch.inference")
+    inference.predict = fake_predict
+    monkeypatch.setitem(sys.modules, "basic_pitch", package)
+    monkeypatch.setitem(sys.modules, "basic_pitch.inference", inference)
+
+
+def test_a_guitar_note_whose_start_is_barely_heard_is_left_out(store, basic_pitch):
+    transcribe("song", "guitar", store)
+    assert [midi for _start, _end, midi in _written(store)] == [40, 45]
+
+
+def test_faint_starts_are_kept_when_the_lead_is_not_a_guitar(store, basic_pitch):
+    synth, sample_rate = sf.read(str(store.stem_path("song", "guitar")))
+    sf.write(str(store.stem_path("song", "other")), synth, sample_rate)
+    sf.write(str(store.stem_path("song", "guitar")), synth / 1000, sample_rate)
+    transcribe("song", "guitar", store)
+    assert [midi for _start, _end, midi in _written(store)] == [40, 45, 52]
