@@ -2,9 +2,7 @@
 
 **Practice guitar with your own songs.** Give Apollo a recording you already have. It takes the guitar out, writes the guitar part as a tab (which string and fret to play), and plays the rest of the band while you play the part yourself. Then it shows which notes you hit and how early or late you were.
 
-It's a desktop app for Windows and Apple Silicon Macs. It listens through a built-in mic, a USB guitar cable, or an audio interface. After setup, it works with no internet.
 
-We're still building it: scoring runs from the command line today, and its screen comes next.
 
 ![Apollo's new window, with a shelf of songs and a button to add one](docs/images/shelf.jpg)
 
