@@ -1,8 +1,5 @@
 # Apollo
 
-**Practice guitar with your own songs.** Give Apollo a recording you already have. It takes the guitar out, writes the guitar part as a tab (which string and fret to play), and plays the rest of the band while you play the part yourself. Then it shows which notes you hit and how early or late you were.
-
-
 
 ![Apollo's new window, with a shelf of songs and a button to add one](docs/images/shelf.jpg)
 
@@ -34,8 +31,6 @@ Steps 1 to 3 happen once per song and take a few minutes. [docs/ARCHITECTURE.md]
 
 [docs/STATUS.md](docs/STATUS.md) has the details and known issues.
 
-Apollo doesn't work with streaming services, because their rules forbid analyzing their audio.
-
 
 ## What we built ourselves
 
@@ -45,7 +40,7 @@ Apollo doesn't work with streaming services, because their rules forbid analyzin
 | Note starts | Tells one held note from two quick ones | [onsets.py](src/apollo/onsets.py) |
 | Tab writer | Cleans up the notes and picks a playable string and fret | [chart.py](src/apollo/chart.py) |
 | Scoring | Matches what you played to the tab and grades each note | [scoring.py](src/apollo/scoring.py) |
-| Steady tuner | Turns jumpy readings into a needle you can follow | [tuner.py](src/apollo/tuner.py) |
+| Steady tuner | Turns readings into a needle you can follow | [tuner.py](src/apollo/tuner.py) |
 | Screens | The new window, in HTML, CSS, and JavaScript | [ui/web/](src/apollo/ui/web) |
 
 ### Libraries we use
@@ -85,27 +80,3 @@ The third line installs everything. The fourth downloads the model that splits s
 The [user guide](docs/GUIDE.md) covers each step, the double-click versions, and what to do if something goes wrong.
 
 
-## Finding your way around
-
-| Folder or file | What's in it |
-| --- | --- |
-| [src/apollo/](src/apollo) | The app, one file per job |
-| [tests/](tests) | Automatic tests. GitHub runs them on Windows and Mac for every change |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the parts fit together |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | What the team decided, and why |
-| [docs/STATUS.md](docs/STATUS.md) | What works, what's next, and known issues |
-| [docs/GUIDE.md](docs/GUIDE.md) | Setup, daily use, and troubleshooting |
-
-
-## Working on Apollo
-
-1. Pick an issue from the project board, open one, or tell the team what you're working on.
-2. Make a branch off `main`, one per change. Don't commit directly to `main`.
-3. Run the checks before pushing:
-
-```bash
-uv run pytest
-uv run ruff check
-```
-
-Tests that need the song-splitting packages are skipped if you haven't installed them.
