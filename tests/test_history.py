@@ -173,3 +173,77 @@ def test_history_survives_closing_the_app(tmp_path) -> None:
     SongStore(tmp_path).add_run("song", a_run(hits=4))
     runs = SongStore(tmp_path).read_history("song")["runs"]
     assert [run["hit_pct"] for run in runs] == [75.0, 100.0]
+
+
+# ── offering a faster speed ──────────────────────────────────────────────
+
+SINGLE_NOTES = SONG_CHART["notes"][:4]
+CHORDS = [
+    {"id": i, "start_s": float(i // 2), "end_s": i // 2 + 0.5, "midi": 60 + i}
+    for i in range(4)
+]
+
+
+def clean(speed_pct: int = 75, **changes) -> dict:
+    return {**a_run(speed_pct=speed_pct), **changes}
+
+
+def test_three_clean_runs_in_a_row_offer_the_next_speed() -> None:
+    data = saved(clean(), clean())
+    assert history.faster_speed_offer(data, SINGLE_NOTES) is None
+    data = history.add_run(data, clean())
+    assert history.faster_speed_offer(data, SINGLE_NOTES) == 80
+
+
+def test_an_offer_the_player_ignores_comes_back_three_clean_runs_later() -> None:
+    offers = [
+        history.faster_speed_offer(saved(*[clean()] * count), SINGLE_NOTES)
+        for count in range(1, 8)
+    ]
+    assert offers == [None, None, 80, None, None, 80, None]
+
+
+@pytest.mark.parametrize(
+    "not_clean",
+    [
+        clean(hit_pct=84.0),
+        clean(finished=False),
+        clean(waited=True),  # this is also how hands-free saves a run it slowed down
+        clean(speed_pct=80),
+        clean(speed_pct=70),
+    ],
+)
+def test_the_count_starts_over_after_a_run_that_does_not_count(not_clean) -> None:
+    data = saved(clean(), clean(), not_clean, clean())
+    assert history.faster_speed_offer(data, SINGLE_NOTES) is None
+    data = saved(clean(), clean(), not_clean, clean(), clean(), clean())
+    assert history.faster_speed_offer(data, SINGLE_NOTES) == 80
+
+
+@pytest.mark.parametrize(
+    "change", [{"start_s": 4.0}, {"chord_mode": "roots"}, {"target": "bass"}]
+)
+def test_other_sections_and_chord_settings_are_counted_on_their_own(change) -> None:
+    data = saved(clean(), clean(), clean(**change), clean())
+    assert history.faster_speed_offer(data, SINGLE_NOTES) == 80
+    data = saved(clean(), clean(), clean(**change))
+    assert history.faster_speed_offer(data, SINGLE_NOTES) is None
+
+
+def test_no_offer_at_full_speed_or_before_the_first_run() -> None:
+    full_speed = saved(*[clean(speed_pct=100)] * 3)
+    assert history.faster_speed_offer(full_speed, SINGLE_NOTES) is None
+    assert history.faster_speed_offer(EMPTY, SINGLE_NOTES) is None
+
+
+def test_chords_need_a_lower_score_because_they_are_harder_to_hear() -> None:
+    data = saved(*[clean(hit_pct=72.0)] * 3)
+    assert history.faster_speed_offer(data, SINGLE_NOTES) is None
+    assert history.faster_speed_offer(data, CHORDS) == 80
+
+
+def test_the_score_needed_depends_on_how_many_notes_are_in_chords() -> None:
+    assert history.clean_run_pct(SINGLE_NOTES) == 85.0
+    assert history.clean_run_pct(CHORDS) == 70.0
+    half_chords = CHORDS[:2] + SINGLE_NOTES[2:]
+    assert history.clean_run_pct(half_chords) == pytest.approx(77.5)

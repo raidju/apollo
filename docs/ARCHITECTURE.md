@@ -250,6 +250,8 @@ Notes that belong to one chord share a `chord` number and the same `start_s`.
 
 One run is one time through a section, so a loop played five times is five runs. Save it with `store.add_run(song_id, history.make_run(...))` after checking `history.is_worth_saving(score)`. All times are song time at every speed. `chord_mode` comes from the chart, or `as_played` if the chart doesn't have one. A run that stopped early has `finished` false: it counts for accuracy by day, but never as a best score. The same goes for `waited`, a run where practice stopped or went back for the player. A section with runs but no best score has been practiced, just not played straight through yet. A best score can come from a slowed run, so show its speed next to it.
 
+After saving a run, `history.faster_speed_offer(data, notes)` gives the speed to offer the player, or `None`. `notes` are the chart notes that were played. It's only an offer: nothing changes until the player says yes, and then the next run is made at that speed. It never competes with hands-free practice, which only slows down and returns to the speed the player chose: a run it had to slow down is saved as `waited`, so it doesn't count.
+
 ### Practice clip (`stretch` → `audio_io`, `scoring`, `ui`)
 
 ```
