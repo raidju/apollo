@@ -131,3 +131,19 @@ def test_a_bump_before_the_pluck_does_not_linger() -> None:
     assert display is None
     display = show_steady_note(tuner, 40.0, count=1)
     assert display.note_name == "E2"
+
+
+def test_a_long_fade_stays_on_screen_while_the_pitch_holds() -> None:
+    tuner = Tuner()
+    before = show_steady_note(tuner, 45.0)
+    # The note gets less clear as it dies away, but it is still the same note.
+    for _ in range(30):   # 1.5 s
+        assert tuner.update(reading(45.2, confidence=0.6)) == before
+
+
+def test_a_brief_note_does_not_get_the_long_fade() -> None:
+    tuner = Tuner()
+    show_steady_note(tuner, 52.0, count=3)
+    for _ in range(10):
+        display = tuner.update(reading(52.0, confidence=0.6))
+    assert display is None
