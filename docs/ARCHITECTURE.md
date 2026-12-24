@@ -138,6 +138,7 @@ Fill in an owner and a reviewer before any real code is written. The reviewer is
 | scoring | L5 | | |
 | tuner | T3 | | |
 | playalong | Connects L2 to L5: frames → pitch → note starts → score. Same code for a recording file and the live mic | | |
+| chords | Finds the strums in a chart and makes their chords easier: root notes or power chords. Plain Python | | |
 | practice | Choosing a section, song time to clip time, saved lessons. Plain Python, no audio | | |
 | history | Remembers how every practice run went, and works out best scores, the last run, and accuracy by day. Plain Python | | |
 | stretch | Slows the backing track with the pitch kept, and cuts practice clips from it | | |
@@ -169,7 +170,7 @@ songs/<song_id>/
   backing/<target>.wav   every stem except the one the chart was made from
   notes/<target>.json    raw notes from P4
   chart/<target>.json    cleaned chart from P5
-  lessons.json           saved lessons and how each pass went
+  lessons.json           saved lessons
   history.json           how every practice run went
   slowed/<target>_<speed>.wav   backing track at the last slow speed used
   clip/<target>.wav      the section being practiced right now
@@ -250,7 +251,7 @@ One run is one time through a section, so a loop played five times is five runs.
 PracticeClip: audio_path, chart, clock
 ```
 
-One section of a song at one speed: a 2 second lead-in, the section, then a half second tail. `chart` has the same shape as above, but holds only the section's notes, and their times count from the start of the clip instead of the song. That way playback and scoring treat a clip like any other song, and the timing windows mean the same thing at every speed. Note ids don't change. `clock.to_song_time()` turns clip time back into song time for the scrolling tab. To loop, play the same clip again.
+One section of a song at one speed: a 2 second lead-in, the section, then a half second tail. `chart` has the same shape as above, but holds only the section's notes, and their times count from the start of the clip instead of the song. That way playback and scoring treat a clip like any other song, and the timing windows mean the same thing at every speed. Note ids don't change. `chart` also says which chord setting it was made with, in `chord_mode`. `clock.to_song_time()` turns clip time back into song time for the scrolling tab. To loop, play the same clip again.
 
 ### Lessons (`practice` → `ui`)
 
@@ -259,13 +260,12 @@ One section of a song at one speed: a 2 second lead-in, the section, then a half
   "schema_version": 1,
   "lessons": [{
     "lesson_id": 1, "name": "Intro riff", "target": "guitar",
-    "start_s": 12.304, "end_s": 18.92, "speed_pct": 70, "created_at": "2026-12-22T16:00:00",
-    "passes": [{"played_at": "2026-12-22T16:05:00", "speed_pct": 70, "hit_pct": 62.0}]
+    "start_s": 12.304, "end_s": 18.92, "speed_pct": 70, "chord_mode": "power", "created_at": "2026-12-22T16:00:00"
   }]
 }
 ```
 
-Section times are song time. Speeds are 50, 60, 70, 75, 80, 90, or 100 percent.
+Section times are song time. Speeds are 50, 60, 70, 75, 80, 90, or 100 percent. `chord_mode` is `as_played`, `roots`, or `power`.
 
 ### Played note (`onsets` and `strums` → `scoring`)
 
