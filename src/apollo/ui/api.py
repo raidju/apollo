@@ -12,9 +12,10 @@ Methods marked PLANNED return a "planned" note until their screen is built.
 from __future__ import annotations
 
 import pathlib
+import threading
 from typing import Any
 
-from apollo import library
+from apollo import jobs, library
 from apollo.live_tuner import LiveTuner
 from apollo.store import SongStore
 
@@ -31,7 +32,9 @@ class Api:
         self._store = SongStore(songs_root)
         self._tuner = LiveTuner()
         self._window: Any = None   # set by app.py; used to open the file picker
-        self._jobs: dict[str, Any] = {}
+        self._jobs: dict[str, Any] = {}   # song id -> its prep process
+        self._waiting: list[str] = []     # songs to prep next, in order
+        self._jobs_lock = threading.RLock()   # the page's calls run on several threads
 
     # ── Shelf ────────────────────────────────────────────────────────
 
@@ -40,17 +43,21 @@ class Api:
         root = self._store.root
         if not root.exists():
             return []
+        self._update_jobs()
         songs = []
         for folder in root.iterdir():
-            song_file = folder / "song.json"
-            if song_file.exists():
-                songs.append((song_file.stat().st_mtime, self._store.read_song(folder.name)))
+            try:
+                changed_at = (folder / "song.json").stat().st_mtime
+                songs.append((changed_at, self._store.read_song(folder.name)))
+            except (OSError, ValueError):
+                continue   # not a song, or a damaged one: still show the others
         songs.sort(key=lambda pair: pair[0], reverse=True)
-        return [library.summarize(song) for _mtime, song in songs]
+        return [self._sleeve(song) for _changed_at, song in songs]
 
     def song_status(self, song_id: str) -> dict[str, Any]:
         """One song's sleeve, for polling while it preps."""
-        return library.summarize(self._store.read_song(song_id))
+        self._update_jobs()
+        return self._sleeve(self._store.read_song(song_id))
 
     def import_song(self) -> dict[str, Any] | None:
         """Open the file picker, then import and start prepping the chosen file."""
@@ -65,24 +72,46 @@ class Api:
 
     def import_path(self, path: str) -> dict[str, Any]:
         """Import a file by path and prep it in the background, unless that's done or running."""
-        from apollo import jobs
         from apollo.ingest import ingest
 
         song_id = ingest(path, self._store)
         song = self.song_status(song_id)
-        job = self._jobs.get(song_id)
-        if song["status"] == "ready" or (job is not None and job.exitcode is None):
+        if song["status"] == "ready":
             return song
-
-        self._jobs[song_id] = jobs.start_prep(song_id, "guitar", self._store.root)
-        return self.song_status(song_id)
+        return self.retry_prep(song_id)
 
     def retry_prep(self, song_id: str) -> dict[str, Any]:
-        """Run prep again after a failed step."""
-        from apollo import jobs
-
-        self._jobs[song_id] = jobs.start_prep(song_id, "guitar", self._store.root)
+        """Prep a song, after the ones before it. Does nothing if it is already in line."""
+        with self._jobs_lock:
+            if song_id not in self._jobs and song_id not in self._waiting:
+                self._waiting.append(song_id)
         return self.song_status(song_id)
+
+    def _update_jobs(self) -> None:
+        """Clear finished preps, and start the next one.
+
+        Only one runs at a time, because each needs about 2 GB of memory.
+        """
+        with self._jobs_lock:
+            for song_id, job in list(self._jobs.items()):
+                if job.exitcode is not None:
+                    del self._jobs[song_id]
+                    jobs.mark_if_cut_off(song_id, "guitar", self._store)
+            if self._waiting and not self._jobs:
+                song_id = self._waiting.pop(0)
+                self._jobs[song_id] = jobs.start_prep(song_id, "guitar", self._store.root)
+
+    def _sleeve(self, song: dict[str, Any]) -> dict[str, Any]:
+        """A song's summary, and if this window is prepping it or about to.
+
+        A song can be half prepped and not in_hand: the app was closed too early,
+        or the other window is working on it.
+        """
+        sleeve = library.summarize(song)
+        waiting = sleeve["id"] in self._waiting
+        if waiting:
+            sleeve |= {"status": "prepping", "status_text": "Waiting for another song"}
+        return {**sleeve, "in_hand": waiting or sleeve["id"] in self._jobs}
 
     # ── Tuner panel ──────────────────────────────────────────────────
 

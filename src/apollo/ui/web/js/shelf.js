@@ -7,20 +7,33 @@
 const Shelf = (() => {
   const grid = document.getElementById("sleeves");
   const POLL_MS = 1000;
-  let songs = [];
+  let songs = null;   // null until the first list arrives
   let pollTimer = null;
 
   async function refresh() {
-    songs = await Bridge.call("list_songs");
-    draw();
+    clearTimeout(pollTimer);
+    let latest = songs;
+    let failed = false;
+    try {
+      latest = await Bridge.call("list_songs");
+    } catch {
+      failed = true;   // keep what is on screen, and ask again
+    }
+    // Drawing again only when something changed keeps clicks and keyboard focus.
+    if (songs === null || JSON.stringify(latest) !== JSON.stringify(songs)) {
+      songs = latest || [];
+      draw();
+    }
     const anyPrepping = songs.some((s) => s.status === "prepping");
     Background.setActivity({ prepping: anyPrepping });
     clearTimeout(pollTimer);
-    if (anyPrepping) pollTimer = setTimeout(refresh, POLL_MS);
+    if (anyPrepping || failed) pollTimer = setTimeout(refresh, POLL_MS);
   }
 
   function draw() {
+    const focused = [...grid.children].indexOf(document.activeElement);
     grid.replaceChildren(addSleeve(), ...songs.map(songSleeve));
+    if (focused >= 0 && grid.children[focused]) grid.children[focused].focus();
   }
 
   function addSleeve() {
@@ -75,12 +88,39 @@ const Shelf = (() => {
         inner.append(flowchart(song.steps));
         const note = document.createElement("p");
         note.className = "opened-note";
-        note.textContent = song.status === "ready"
-          ? "The tab, sections and lessons arrive here in the Jan 4 to 10 build."
-          : "You can leave this screen. Prep keeps going in the background.";
+        note.textContent = openedNote(song);
         inner.append(note);
+        if (song.status === "failed" || isLeftOver(song)) inner.append(retryButton(song));
       },
     });
+  }
+
+  // Half prepped, but not by this window: most likely the app was closed too early.
+  const isLeftOver = (song) => song.status === "prepping" && song.in_hand === false;
+
+  function openedNote(song) {
+    if (song.status === "ready") return "The tab, sections and lessons arrive here in the Jan 4 to 10 build.";
+    if (song.status === "failed") return song.error || "Song prep failed. See prep.log in the song's folder.";
+    if (isLeftOver(song)) return "Prep was started earlier. If Apollo was closed before it finished, start it again.";
+    return "You can leave this screen. Prep keeps going in the background.";
+  }
+
+  function retryButton(song) {
+    const b = document.createElement("button");
+    b.className = "btn btn-primary";
+    b.textContent = "Try again";
+    b.addEventListener("click", async () => {
+      b.disabled = true;
+      try {
+        await Bridge.call("retry_prep", song.id);
+        App.toast(`Prepping “${song.title}” again.`);
+      } catch (err) {
+        App.toast("Could not start prep: " + err.message, true);
+      }
+      Places.back();
+      refresh();
+    });
+    return b;
   }
 
   // Warm up the launch zoom while the start cover is still up (see places.js)
