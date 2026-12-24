@@ -41,3 +41,11 @@ def test_silly_values_are_limited(tmp_path) -> None:
     assert load_settings(path).latency_ms == 500.0
     save_settings(Settings(latency_ms=-99999), path)
     assert load_settings(path).latency_ms == -500.0
+
+
+def test_the_offer_to_slow_down_is_remembered(tmp_path) -> None:
+    path = tmp_path / "settings.json"
+    path.write_text('{"schema_version": 1, "latency_ms": 5}')  # saved by an older Apollo
+    assert not load_settings(path).slow_down_offered
+    save_settings(Settings(slow_down_offered=True), path)
+    assert load_settings(path).slow_down_offered

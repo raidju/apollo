@@ -13,6 +13,7 @@ from test_session import (  # noqa: F401
     SECTION,
     SONG,
     finished,
+    play_only,
     sound_card,
     store,
 )
@@ -226,3 +227,32 @@ def test_the_page_can_reach_every_method() -> None:
     assert len(names) > 25
     for name in names:
         assert inspect.isfunction(getattr(Api, name)), name
+
+
+def test_looping_a_stretch_and_going_back(api, sound_card) -> None:  # noqa: F811
+    assert api.practice_loop(1.2, 2.4) is None  # nothing is open
+    practice_once(api, **part_times(api))
+    whole = part_times(api)
+
+    status = api.practice_loop(1.2, 2.4)
+    drag = api.snap_section(SONG, 1.2, 2.4)
+    assert (status["start_s"], status["end_s"]) == (drag["start_s"], drag["end_s"])
+    assert status["came_from"] == whole
+    status = api.practice_loop()
+    assert (status["start_s"], status["end_s"]) == (whole["start_s"], whole["end_s"])
+    assert status["came_from"] is None
+
+
+def test_the_offer_to_slow_down_is_made_once_ever(
+    api, sound_card, monkeypatch  # noqa: F811
+) -> None:
+    play_only(sound_card, monkeypatch, [0, 1])
+    api.practice_open(SONG, part_times(api))
+    wait_until(lambda: api.practice_status()["slower_speed_pct"] == 90)
+    assert api.get_settings()["slow_down_offered"]
+
+    api.practice_open(SONG, part_times(api))
+    wait_until(lambda: len(api.practice_status()["runs"]) >= 3)
+    assert api.practice_do("finish")["slower_speed_pct"] is None
+    api.save_settings({"slow_down_offered": False})  # to see it again
+    assert not api.get_settings()["slow_down_offered"]

@@ -72,6 +72,7 @@ class Api:
         self._practice: PracticeSession | None = None
         self._player: TakePlayer | None = None
         self._sound_lock = threading.RLock()   # one start or stop of any of those at a time
+        self._settings_lock = threading.Lock()   # one change to the settings at a time
         self._window: Any = None   # set by app.py; used to open the file picker
         self._jobs: dict[str, Any] = {}   # song id -> its prep process
         self._waiting: list[str] = []     # songs to prep next, in order
@@ -336,9 +337,40 @@ class Api:
                 options.get("hands_free", settings.hands_free),
                 options.get("loop", True),
                 settings,
+                self._remember_slow_down_offer,
             )
             self._practice.start()
             return self._practice.status()
+
+    @_explain_problems
+    def practice_loop(
+        self, from_s: float | None = None, to_s: float | None = None
+    ) -> dict[str, Any] | None:
+        """Loop a stretch of the open song, at the same speed. Gives back the status.
+
+        The times can be a rough drag over the tab, or the status's trouble_spot.
+        Without times, it goes back to the section practice was opened with.
+        """
+        with self._sound_lock:
+            if self._practice is None:
+                return None
+            self._stop_sound()
+            if from_s is None or to_s is None:
+                self._practice = self._practice.going_back()
+            else:
+                self._practice = self._practice.looping(from_s, to_s)
+            self._practice.start()
+            return self._practice.status()
+
+    def _remember_slow_down_offer(self) -> None:
+        """Called by the session when it offers to slow down, so it never asks again."""
+        with self._settings_lock:
+            settings = load_settings(self._settings_path)
+            settings.slow_down_offered = True
+            try:
+                save_settings(settings, self._settings_path)
+            except OSError:
+                pass   # practice goes on, and it asks once more another day
 
     def _section_from(self, song_id: str, options: dict[str, Any]) -> Section:
         if "start_s" in options and "end_s" in options:
@@ -450,18 +482,18 @@ class Api:
 
     @_explain_problems
     def save_settings(self, changes: dict[str, Any]) -> dict[str, Any]:
-        """Change latency_ms, record_practice or hands_free. Gives back the settings.
+        """Change latency_ms, record_practice, hands_free or slow_down_offered.
 
-        They count from the next time practice is opened.
+        Gives back the settings. They count from the next time practice is opened.
         """
-        settings = load_settings(self._settings_path)
-        if "latency_ms" in changes:
-            settings.latency_ms = clamp_latency(float(changes["latency_ms"]))
-        if "record_practice" in changes:
-            settings.record_practice = bool(changes["record_practice"])
-        if "hands_free" in changes:
-            settings.hands_free = bool(changes["hands_free"])
-        save_settings(settings, self._settings_path)
+        with self._settings_lock:
+            settings = load_settings(self._settings_path)
+            if "latency_ms" in changes:
+                settings.latency_ms = clamp_latency(float(changes["latency_ms"]))
+            for name in ("record_practice", "hands_free", "slow_down_offered"):
+                if name in changes:
+                    setattr(settings, name, bool(changes[name]))
+            save_settings(settings, self._settings_path)
         return self.get_settings()
 
     # ── Settings (PLANNED, Jan 11 to 14) ─────────────────────────────

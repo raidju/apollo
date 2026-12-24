@@ -25,12 +25,17 @@ def place_name(parts: list[dict], start_s: float, end_s: float) -> str:
     part = part_at(parts, start_s, end_s)
     if part is not None:
         return part["name"]
-    if parts:
-        song_start_s = min(part["start_s"] for part in parts)
-        song_end_s = max(part["end_s"] for part in parts)
-        if start_s <= song_start_s and end_s >= song_end_s:
-            return WHOLE_SONG
+    if _is_whole_song(parts, start_s, end_s):
+        return WHOLE_SONG
     return f"{_clock_time(start_s)} to {_clock_time(end_s)}"
+
+
+def _is_whole_song(parts: list[dict], start_s: float, end_s: float) -> bool:
+    if not parts:
+        return False
+    song_start_s = min(part["start_s"] for part in parts)
+    song_end_s = max(part["end_s"] for part in parts)
+    return start_s <= song_start_s and end_s >= song_end_s
 
 
 def _clock_time(seconds: float) -> str:
@@ -97,11 +102,29 @@ def _place(name: str, start_s: float, end_s: float, run: dict | None) -> dict:
     }
 
 
+def _scored_runs(parts: list[dict], data: dict) -> dict:
+    """The runs that count for the song's score: of a part, or of the whole song.
+
+    A few seconds the player picked to loop are left out. They are usually the
+    hardest ones, so practicing them would pull the score down. To make a loop
+    count, save it as a part.
+    """
+    if not parts:
+        return data
+    runs = [
+        run
+        for run in data["runs"]
+        if part_at(parts, run["start_s"], run["end_s"]) is not None
+        or _is_whole_song(parts, run["start_s"], run["end_s"])
+    ]
+    return {**data, "runs": runs}
+
+
 def song_progress(parts: list[dict], data: dict) -> dict:
     """What a song's poster shows, next to its title."""
     newest = history.last_run(data)
     return {
-        "score_pct": history.song_score(data),
+        "score_pct": history.song_score(_scored_runs(parts, data)),
         "last_played_at": newest["played_at"] if newest else None,
         "next_up": next_up(parts, data),
     }
