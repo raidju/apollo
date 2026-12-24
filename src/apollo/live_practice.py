@@ -12,6 +12,8 @@ import threading
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from apollo.audio_io import PlayAndRecord
 from apollo.onsets import PlayedEvent
 from apollo.playalong import listen
@@ -19,14 +21,24 @@ from apollo.scoring import SessionScore, notes_to_grade, score_session
 
 
 class LivePractice:
-    """Call start() again for another run of the same track, such as a loop."""
+    """Call start() again for another run of the same track, such as a loop.
+
+    recording is a guitar to use in place of the mic, already in step with the
+    track. See recorded_guitar.py.
+    """
 
     def __init__(
-        self, chart: dict[str, Any], backing_path: Path, latency_ms: float = 0.0
+        self,
+        chart: dict[str, Any],
+        backing_path: Path,
+        latency_ms: float = 0.0,
+        recording: np.ndarray | None = None,
     ) -> None:
         self._chart_notes = chart["notes"]
         self._backing_path = backing_path
-        self._latency_s = latency_ms / 1000.0
+        self._recording = recording
+        # A recording doesn't go through the mic, so it has no delay to take out.
+        self._latency_s = latency_ms / 1000.0 if recording is None else 0.0
         self._lock = threading.Lock()
         self._reset()
 
@@ -50,7 +62,7 @@ class LivePractice:
         self.stop()
         self._reset()
         try:
-            self._audio = PlayAndRecord(self._backing_path)
+            self._audio = PlayAndRecord(self._backing_path, self._recording)
             self._audio.start()
         except Exception as problem:  # noqa: BLE001 - shown to the player instead
             self._audio = None
@@ -72,6 +84,7 @@ class LivePractice:
             "duration_s": self._audio.duration_s if self._audio else 0.0,
             "finished": self._finished,
             "error": self._error,
+            "from_recording": self._recording is not None,
             "score": self._current_score().to_dict(),
         }
 

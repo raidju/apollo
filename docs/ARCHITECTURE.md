@@ -144,6 +144,7 @@ Fill in an owner and a reviewer before any real code is written. The reviewer is
 | history | Remembers how every practice run went, and works out best scores, the last run, and accuracy by day. Plain Python | | |
 | stretch | Slows the backing track with the pitch kept, and cuts practice clips from it | | |
 | live_practice | Runs L2 to L5 for one live run and gives the ui the song time and score | | |
+| recorded_guitar | Loads a recorded guitar to use in place of the mic, and lines it up with the song | | |
 | hands_free | Decides when hands-free practice plays, waits, goes back, or slows down. Plain Python, no audio | | |
 | live_hands_free | Runs a hands-free session: plays the backing track when `hands_free` says so, and listens the whole time | | |
 | settings | L1 and saved device settings | | |
@@ -315,6 +316,7 @@ Decided so far:
   - `song_time_s`, `speed_pct`, and `getting_ready` (a new speed is still being made)
   - `pieces`: the section cut into pieces of about 2 to 4 seconds, each with `start_s`, `end_s`, `hit_pct`, and `state` (`new`, `clean`, or `missed`). `piece` is the current one, and `next_note_ids` are the notes that start it. Charts have no bars, so pieces are what the song goes back by
   - `stops`, `go_backs`, `score` (the latest try at every note), `first_try_hit_pct`, `finished`, and `error`
+- **Recorded guitar** (`recorded_guitar` → `live_practice`, `live_hands_free`): mono float32 samples at the backing track's rate, starting when the track does. `load_in_step` makes it from any audio file. The status of both kinds of run says `from_recording`, so a screen can show that the guitar isn't live.
 - **Settings file** (`settings`): `{"schema_version": 1, "latency_ms": 0.0}`. The caller says where it lives. `latency_ms` is extra delay on top of what the audio driver reports, from -500 to 500.
 
 Still open:

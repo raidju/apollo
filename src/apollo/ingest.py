@@ -42,7 +42,7 @@ def ingest(source_path: str | pathlib.Path, store: SongStore) -> str:
     if suffix in _WAV_FORMATS:
         shutil.copy2(source_path, mix_path)
     else:
-        _convert_to_wav(source_path, mix_path)
+        convert_to_wav(source_path, mix_path)
 
     try:
         duration_s = soundfile.info(str(mix_path)).duration
@@ -69,8 +69,10 @@ def ingest(source_path: str | pathlib.Path, store: SongStore) -> str:
     return song_id
 
 
-def _convert_to_wav(source_path: pathlib.Path, dest_path: pathlib.Path) -> None:
-    """Decode source_path to 44.1 kHz stereo 16-bit WAV at dest_path."""
+def convert_to_wav(
+    source_path: pathlib.Path, dest_path: pathlib.Path, sample_rate: int = 44100
+) -> None:
+    """Decode source_path to a stereo 16-bit WAV at dest_path."""
     import imageio_ffmpeg  # bundled ffmpeg binary — no system install needed
 
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
@@ -79,7 +81,7 @@ def _convert_to_wav(source_path: pathlib.Path, dest_path: pathlib.Path) -> None:
             ffmpeg, "-y",
             "-i", str(source_path),
             "-vn",             # strip video track (for MP4)
-            "-ar", "44100",
+            "-ar", str(sample_rate),
             "-ac", "2",
             "-sample_fmt", "s16",
             str(dest_path),

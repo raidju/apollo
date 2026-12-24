@@ -31,7 +31,11 @@ LoadTrack = Callable[[int], tuple[np.ndarray, int]]
 
 
 class LiveHandsFree:
-    """One hands-free practice session. Make a new one for each section or loop."""
+    """One hands-free practice session. Make a new one for each section or loop.
+
+    load_recording gives a guitar to use in place of the mic, at a sample rate. It
+    plays from start() on, and the song comes in on its first note.
+    """
 
     def __init__(
         self,
@@ -41,9 +45,12 @@ class LiveHandsFree:
         speed_pct: int = 100,
         latency_ms: float = 0.0,
         settings: HandsFreeSettings | None = None,
+        load_recording: Callable[[int], np.ndarray] | None = None,
     ) -> None:
         self._practice = HandsFree(chart, section, speed_pct, settings)
-        self._latency_s = latency_ms / 1000.0
+        self._load_recording = load_recording
+        # A recording doesn't go through the mic, so it has no delay to take out.
+        self._latency_s = latency_ms / 1000.0 if load_recording is None else 0.0
         self._load_track = load_track
         self._tracks: dict[int, np.ndarray] = {}  # speed -> audio
         self._audio: PlayOnCue | None = None
@@ -67,7 +74,10 @@ class LiveHandsFree:
         try:
             track, sample_rate = self._load_track(self._practice.speed_pct)
             self._tracks[self._practice.speed_pct] = track
-            self._audio = PlayOnCue(sample_rate, track.shape[1])
+            recording = None
+            if self._load_recording is not None:
+                recording = self._load_recording(sample_rate)
+            self._audio = PlayOnCue(sample_rate, track.shape[1], recording)
             self._audio.start()
         except Exception as problem:  # noqa: BLE001 - shown to the player instead
             self._audio = None
@@ -138,6 +148,7 @@ class LiveHandsFree:
                 "go_backs": practice.go_backs,
                 "finished": self._ended or practice.state == FINISHED,
                 "error": self._error,
+                "from_recording": self._load_recording is not None,
                 # The latest try at every note, and how the first tries went.
                 "score": practice.score().to_dict(),
                 "first_try_hit_pct": practice.first_try_score().hit_pct,

@@ -8,6 +8,7 @@ Command line entry point.
   python -m apollo practice SONG_ID                  play along live and get a score
       [--latency-ms N] [--songs FOLDER]
       [--hands-free] [--speed N]                     wait for the player, go back, slow down
+      [--recording GUITAR.wav]                       use a recorded guitar, not the mic
   python -m apollo latency N                         save this computer's audio delay
 """
 
@@ -18,6 +19,7 @@ import json
 import sys
 import time
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 from apollo.history import is_worth_saving, make_run
@@ -59,20 +61,36 @@ def _practice_command(args: argparse.Namespace) -> int:
         latency_ms = load_settings(SETTINGS_FILE).latency_ms
 
     if args.hands_free:
-        return _practice_hands_free(store, args.song_id, latency_ms, args.speed)
+        return _practice_hands_free(
+            store, args.song_id, latency_ms, args.speed, args.recording
+        )
 
     chart = store.read_chart(args.song_id, "guitar")
+    recording = None
+    if args.recording:
+        from apollo.recorded_guitar import load_in_step
+
+        print("Lining up the recording with the song...")
+        try:
+            recording = load_in_step(
+                args.recording, chart, store.backing_path(args.song_id, "guitar")
+            )
+        except (OSError, RuntimeError, ValueError) as problem:
+            print(f"Could not use this recording. {problem}")
+            print("With --hands-free, it doesn't need lining up.")
+            return 1
     practice = LivePractice(
         chart,
         store.backing_path(args.song_id, "guitar"),
         latency_ms,
+        recording,
     )
     error = practice.start()
     if error:
         print(error)
         return 1
 
-    print("Playing. Press Ctrl+C to stop early.")
+    print(f"Playing{_from(args.recording)}. Press Ctrl+C to stop early.")
     try:
         while not practice.status()["finished"]:
             time.sleep(0.1)
@@ -83,9 +101,16 @@ def _practice_command(args: argparse.Namespace) -> int:
     if practice.error:
         print(practice.error)
     _print_score(practice.score)
+    if args.recording:
+        return 0  # not a practice run, so it stays out of the history
     _print_timing_tip(practice.score, latency_ms)
     _save_run(store, args.song_id, chart, practice.score, status["duration_s"])
     return 0
+
+
+def _from(recording: Path | None) -> str:
+    """Say so whenever the guitar isn't live."""
+    return " a recorded guitar, not a live one" if recording else ""
 
 
 # What to tell the player when hands-free practice waits.
@@ -97,11 +122,14 @@ WAITING_MESSAGES = {
 }
 
 
-def _practice_hands_free(store, song_id: str, latency_ms: float, speed_pct: int) -> int:
+def _practice_hands_free(
+    store, song_id: str, latency_ms: float, speed_pct: int, recording: Path | None
+) -> int:
     """Practice a whole song without touching the computer, and print the score."""
     import soundfile
 
     from apollo.live_hands_free import LiveHandsFree
+    from apollo.recorded_guitar import load_guitar
     from apollo.stretch import read_backing
 
     chart = store.read_chart(song_id, "guitar")
@@ -116,13 +144,17 @@ def _practice_hands_free(store, song_id: str, latency_ms: float, speed_pct: int)
         lambda speed: read_backing(store, song_id, "guitar", speed),
         speed_pct,
         latency_ms,
+        load_recording=partial(load_guitar, recording) if recording else None,
     )
     error = practice.start()
     if error:
         print(error)
         return 1
 
-    print("Use headphones. Press Ctrl+C to stop.")
+    if recording:
+        print(f"Playing{_from(recording)}. Press Ctrl+C to stop.")
+    else:
+        print("Use headphones. Press Ctrl+C to stop.")
     shown = None
     try:
         while not (status := practice.status())["finished"]:
@@ -140,6 +172,8 @@ def _practice_hands_free(store, song_id: str, latency_ms: float, speed_pct: int)
     _print_score(practice.score)
     print(f"First try: {status['first_try_hit_pct']:.1f}% hit")
     print(f"Waited after a stop: {status['stops']}, went back: {status['go_backs']}")
+    if recording:
+        return 0  # not a practice run, so it stays out of the history
 
     # Saved with the first try at every note, so going back can't raise the score.
     clock = PracticeClock(whole_song.start_s, status["speed_pct"])
@@ -230,6 +264,11 @@ def main(argv: list[str] | None = None) -> int:
     practice.add_argument("--songs", default="songs", help="where songs are kept")
     practice.add_argument(
         "--latency-ms", type=float, help="use this instead of the saved latency"
+    )
+    practice.add_argument(
+        "--recording",
+        type=Path,
+        help="use this recorded guitar in place of the mic",
     )
     practice.add_argument(
         "--hands-free",
