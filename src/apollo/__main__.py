@@ -26,6 +26,7 @@ from apollo.history import is_worth_saving, make_run
 from apollo.practice import SPEEDS_PCT, PracticeClock, Section, practice_chart
 from apollo.scoring import usual_timing_error_ms
 from apollo.settings import clamp_latency, load_settings, save_settings
+from apollo.tuning import retune_message
 
 SETTINGS_FILE = Path("settings.json")  # next to the songs folder
 
@@ -55,6 +56,10 @@ def _practice_command(args: argparse.Namespace) -> int:
     if not store.chart_path(args.song_id, "guitar").exists():
         print(f"No finished guitar chart for song {args.song_id} in {args.songs}")
         return 1
+
+    retune = retune_message(store.read_chart(args.song_id, "guitar")["tuning"])
+    if retune:
+        print(retune)
 
     latency_ms = args.latency_ms
     if latency_ms is None:

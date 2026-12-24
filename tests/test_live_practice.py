@@ -246,3 +246,18 @@ def test_practice_and_latency_commands(
     assert all(run["finished"] for run in runs)
 
     assert cli_main(["practice", "nope"]) == 1
+
+
+def test_the_command_says_how_to_tune_for_a_low_song(
+    sound_card, backing, tmp_path, monkeypatch, capsys
+) -> None:
+    song = tmp_path / "songs" / "low"
+    (song / "chart").mkdir(parents=True)
+    (song / "backing").mkdir()
+    chart = make_chart(RIFF) | {"tuning": [38, 45, 50, 55, 59, 64]}
+    (song / "chart" / "guitar.json").write_text(json.dumps(chart))
+    backing.rename(song / "backing" / "guitar.wav")
+
+    monkeypatch.chdir(tmp_path)
+    assert cli_main(["practice", "low"]) == 0
+    assert "Tune your guitar to Drop D: D A D G B E" in capsys.readouterr().out
