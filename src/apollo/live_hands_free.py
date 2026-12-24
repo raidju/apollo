@@ -92,8 +92,10 @@ class LiveHandsFree:
         Loads the song first, so a speed that isn't saved yet takes a few seconds.
         """
         try:
-            track, sample_rate = self._load_track(self._practice.speed_pct)
-            self._tracks[self._practice.speed_pct] = track
+            # The player can pick another speed while this one is loading.
+            speed_pct = self._practice.speed_pct
+            track, sample_rate = self._load_track(speed_pct)
+            self._tracks[speed_pct] = track
             recording = None
             if self._load_recording is not None:
                 recording = self._load_recording(sample_rate)

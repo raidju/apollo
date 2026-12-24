@@ -29,6 +29,7 @@ from apollo.practice import (
     PracticeClock,
     Section,
     check_speed,
+    fit_section,
     practice_chart,
 )
 from apollo.settings import Settings, clamp_latency
@@ -276,8 +277,10 @@ class PracticeSession:
 
         status = live.status()
         section = self._section
-        clock = PracticeClock(section.start_s, status["speed_pct"])
-        chart = practice_chart(self._chart, section, clock)
+        # The notes that were played. The run itself is saved with the part's own times.
+        played = fit_section(self._chart["notes"], section)
+        clock = PracticeClock(played.start_s, status["speed_pct"])
+        chart = practice_chart(self._chart, played, clock)
         run = history.make_run(
             chart,
             score,

@@ -380,3 +380,47 @@ def test_starring_while_a_run_is_saved_loses_neither(store) -> None:
     takes = store.read_takes(SONG)["takes"]
     assert takes[0] == {"take_id": 1, "starred": True}
     assert takes[-1]["take_id"] == 21
+
+
+def test_a_full_run_still_counts_after_the_song_is_prepped_again(
+    open_session, store
+) -> None:
+    """The first note moves to just before the part's saved start."""
+    chart = store.read_chart(SONG, "guitar")
+    for note in chart["notes"]:
+        note["start_s"] -= 0.012
+        note["end_s"] -= 0.012
+    store.write_chart(SONG, "guitar", chart)
+
+    session = open_session(loop=False)
+    wait_until(lambda: finished(session))
+    (run,) = saved_runs(store)
+    assert run["notes_graded"] == len(RIFF)
+    assert run["finished"]
+    assert (run["start_s"], run["end_s"]) == (SECTION.start_s, SECTION.end_s)
+
+
+def test_a_speed_picked_while_the_song_loads_is_the_speed_that_plays(
+    open_session, monkeypatch
+) -> None:
+    loading, carry_on = threading.Event(), threading.Event()
+    load = SpeedTracks.load
+
+    def load_slowly(tracks, speed_pct):
+        if speed_pct == 100:
+            loading.set()
+            carry_on.wait(10)
+        return load(tracks, speed_pct)
+
+    monkeypatch.setattr(SpeedTracks, "load", load_slowly)
+    session = open_session(loop=False)
+    assert loading.wait(10)
+    session.do("set_speed", 50)
+    carry_on.set()
+
+    wait_until(lambda: finished(session))
+    status = session.status()
+    assert status["error"] is None
+    assert [run["speed_pct"] for run in status["runs"]] == [50]
+    # The pretend player follows the sound, so this fails if it plays at full speed.
+    assert status["runs"][0]["hit_pct"] == 100

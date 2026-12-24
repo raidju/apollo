@@ -38,6 +38,10 @@ def _score_command(args: argparse.Namespace) -> int:
     """Score a recording against a chart and print the result."""
     from apollo.playalong import score_recording
 
+    for path in (args.chart, args.recording):
+        if not Path(path).is_file():
+            print(f"There is no file at {path}")
+            return 1
     score = score_recording(
         Path(args.chart), Path(args.recording), args.latency_ms / 1000.0
     )

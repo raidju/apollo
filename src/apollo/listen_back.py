@@ -197,6 +197,9 @@ def main(argv: list[str] | None = None) -> int:
     change.add_argument("--delete", action="store_true")
     args = parser.parse_args(argv)
 
+    if args.save and not args.save.absolute().parent.is_dir():
+        print(f"There is no folder {args.save.parent} to save in")
+        return 1
     store = SongStore(args.songs)
     if args.take is None:
         _print_takes(store.read_takes(args.song_id)["takes"])

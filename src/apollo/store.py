@@ -166,7 +166,9 @@ class SongStore:
         with self.lock:
             data = takes.add_take(self.read_takes(song_id), take)
             take_id = data["takes"][-1]["take_id"]
-            os.replace(self.new_take_path(song_id), self.take_path(song_id, take_id))
+            recorded = self.new_take_path(song_id)
+            numbered = self.take_path(song_id, take_id)
+            _when_not_busy(lambda: os.replace(recorded, numbered))
             self._write_takes(song_id, data)
             return take_id
 

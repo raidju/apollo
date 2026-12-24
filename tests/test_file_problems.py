@@ -6,6 +6,8 @@ import numpy as np
 import pytest
 import soundfile
 
+from apollo import listen_back
+from apollo.__main__ import main as cli_main
 from apollo.ingest import ingest
 from apollo.store import SongStore
 
@@ -66,3 +68,35 @@ def test_reading_and_saving_at_the_same_time(tmp_path) -> None:
         reader.join()
     assert problems == []
     assert store.read_song("a")["step"] == 299
+
+
+def test_a_recording_is_kept_when_its_file_is_busy_for_a_moment(
+    tmp_path, monkeypatch
+) -> None:
+    """A virus scanner often opens a new file as soon as it is written."""
+    store = SongStore(tmp_path)
+    recorded = store.new_take_path("a")
+    recorded.parent.mkdir(parents=True)
+    recorded.write_bytes(b"guitar")
+    really_replace = os.replace
+    refusals = iter([True, True])
+
+    def busy_at_first(source, target) -> None:
+        if next(refusals, False):
+            raise PermissionError("open in another program")
+        really_replace(source, target)
+
+    monkeypatch.setattr(os, "replace", busy_at_first)
+    take_id = store.save_take("a", {"starred": False})
+    assert store.take_path("a", take_id).read_bytes() == b"guitar"
+
+
+def test_commands_name_a_file_or_folder_that_is_not_there(tmp_path, capsys) -> None:
+    chart = tmp_path / "chart.json"
+    chart.write_text("{}")
+    missing = tmp_path / "missing"
+    assert cli_main(["score", str(chart), str(missing)]) == 1
+    assert str(missing) in capsys.readouterr().out
+    options = ["--take", "1", "--save", str(missing / "out.wav")]
+    assert listen_back.main(["a", "--songs", str(tmp_path), *options]) == 1
+    assert str(missing) in capsys.readouterr().out
