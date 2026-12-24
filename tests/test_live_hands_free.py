@@ -170,6 +170,22 @@ def test_a_speed_that_cannot_be_made_is_reported(
     assert "disk full" in practice.stop()["error"]
 
 
+def test_closing_the_app_does_not_wait_for_practice(
+    sound_card, track, tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setattr(
+        sound_card, "player", play(tmp_path, riff_from(1.0)), raising=False
+    )
+    practice = LiveHandsFree(
+        make_chart(RIFF), SECTION, lambda _speed: (track, SAMPLE_RATE)
+    )
+    assert practice.start() is None
+    # Only daemon threads let Python exit while they are still running.
+    app_threads = [practice._listener, practice._track_maker]
+    practice.stop()  # before the check, so a failure can't leave the test run hanging
+    assert all(thread.daemon for thread in app_threads)
+
+
 def test_no_microphone_gives_a_message_not_a_crash(
     sound_card, track, monkeypatch
 ) -> None:
@@ -181,6 +197,7 @@ def test_no_microphone_gives_a_message_not_a_crash(
         make_chart(RIFF), SECTION, lambda _speed: (track, SAMPLE_RATE)
     )
     assert "no default input device" in practice.start()
+    assert practice.status()["finished"]
     assert practice.stop()["finished"]
 
 

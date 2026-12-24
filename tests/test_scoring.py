@@ -175,6 +175,20 @@ def test_summary_numbers() -> None:
     assert score.mean_abs_timing_ms == pytest.approx(35.0)
 
 
+def test_a_fast_run_of_single_notes_is_not_one_strum() -> None:
+    # Each note follows the last one closely, but together they take too long.
+    chart = [chart_note(i, 1.0 + i * 0.035, 60 + i) for i in range(5)]
+    score = score_session(chart, [played(1.0, 60)])
+    assert [r.grade for r in score.results] == ["perfect"] * 4 + ["miss"]
+
+
+def test_notes_marked_as_one_chord_are_graded_together() -> None:
+    # The chart says it's one chord, even though the second note starts later.
+    chart = [chart_note(0, 1.0, 40, chord=0), chart_note(1, 1.2, 47, chord=0)]
+    score = score_session(chart, [played(1.0, 40)])
+    assert [r.grade for r in score.results] == ["perfect", "perfect"]
+
+
 def test_saved_shape_matches_fixture() -> None:
     fixture = json.loads((FIXTURES / "session_score.json").read_text())
     saved = score_session([chart_note(0, 1.0, 64)], [played(1.0, 64)]).to_dict()
