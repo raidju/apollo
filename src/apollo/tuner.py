@@ -19,6 +19,7 @@ STANDARD_TUNING = [40, 45, 50, 55, 59, 64]  # E2 A2 D3 G3 B3 E4
 _NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 
 MIN_CONFIDENCE = 0.8        # readings less certain than this are ignored
+FADING_CONFIDENCE = 0.5     # enough to keep showing a note that was already clear
 AVERAGE_READINGS = 6        # cents shown are the average of this many (0.3 s)
 HOLD_READINGS = 10          # keep a faded note on screen for up to this long (0.5 s)
 PLUCK_LOUDNESS_JUMP = 1.5   # this many times louder than just before means a new pluck
@@ -73,6 +74,9 @@ class Tuner:
         """Take one reading and return what to show, or None to show nothing."""
         new_pluck = self._is_new_pluck(reading.rms)
         if reading.freq_hz is None or reading.confidence < MIN_CONFIDENCE:
+            if self._is_still_fading(reading):
+                self._unclear_count = 0
+                return self._display
             return self._hold_last_display()
         self._unclear_count = 0
 
@@ -98,6 +102,15 @@ class Tuner:
         quietest = min(self._recent_loudness, default=loudness)
         self._recent_loudness.append(loudness)
         return loudness > quietest * PLUCK_LOUDNESS_JUMP
+
+    def _is_still_fading(self, reading: PitchReading) -> bool:
+        """True when a well-established note is dying away but still on pitch."""
+        return (
+            reading.freq_hz is not None
+            and reading.confidence >= FADING_CONFIDENCE
+            and self._heard_count >= HOLD_READINGS
+            and abs(reading.midi - self._note) <= NOTE_CHANGE_DISTANCE
+        )
 
     def _hold_last_display(self) -> Optional[TunerDisplay]:
         """Nothing clear is playing: keep the last display briefly, then clear it.
