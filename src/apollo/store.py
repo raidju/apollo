@@ -10,12 +10,18 @@ import json
 import os
 import pathlib
 import tempfile
+import time
+from collections.abc import Callable
 from typing import Any
 
 from apollo import history
 from apollo.parts import make_parts
 
 SCHEMA_VERSION = 1
+
+# How long to keep trying when another program has a file open.
+_BUSY_WAIT_S = 0.01
+_BUSY_TRIES = 200
 
 
 class SchemaError(ValueError):
@@ -131,8 +137,8 @@ class SongStore:
     # ── internals ─────────────────────────────────────────────────────
 
     def _read_json(self, path: pathlib.Path) -> dict[str, Any]:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
+        text = _when_not_busy(lambda: path.read_text(encoding="utf-8"))
+        data = json.loads(text)
         self._check_schema(data)
         return data
 
@@ -147,7 +153,7 @@ class SongStore:
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 f.write(text)
-            os.replace(tmp, path)
+            _when_not_busy(lambda: os.replace(tmp, path))
         except Exception:
             try:
                 os.unlink(tmp)
@@ -161,3 +167,17 @@ class SongStore:
                 f"Expected schema_version {SCHEMA_VERSION}, "
                 f"got {data.get('schema_version')!r}"
             )
+
+
+def _when_not_busy[T](action: Callable[[], T]) -> T:
+    """Do something with a file, trying again for up to 2 seconds if it is in use.
+
+    Windows doesn't let one program replace a file while another has it open. The
+    window reads song.json all through prep, so the two can meet.
+    """
+    for _ in range(_BUSY_TRIES - 1):
+        try:
+            return action()
+        except PermissionError:
+            time.sleep(_BUSY_WAIT_S)
+    return action()

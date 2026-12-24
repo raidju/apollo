@@ -48,6 +48,8 @@ def ingest(source_path: str | pathlib.Path, store: SongStore) -> str:
         duration_s = soundfile.info(str(mix_path)).duration
     except soundfile.LibsndfileError as error:
         raise ValueError(f"{source_path.name} can't be read as audio") from error
+    if duration_s == 0:
+        raise ValueError(f"{source_path.name} has no sound in it")
 
     # Write the initial song.json with ingest marked done and the rest pending.
     song_data = {
@@ -90,7 +92,9 @@ def convert_to_wav(
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),  # no console flash on Windows
     )
     if result.returncode != 0:
-        raise RuntimeError(result.stderr.decode(errors="replace"))
+        # ffmpeg's own message is a page long, so it is only kept for the error trace.
+        details = RuntimeError(result.stderr.decode(errors="replace"))
+        raise ValueError(f"{source_path.name} can't be read as audio") from details
 
 
 def _sha256_prefix(path: pathlib.Path) -> str:
