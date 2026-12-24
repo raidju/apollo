@@ -121,6 +121,12 @@ def delete_part(data: dict, part_id: int) -> dict:
     raise KeyError(f"No part with id {part_id}")
 
 
+def part_at(parts: list[dict], start_s: float, end_s: float) -> dict | None:
+    """The part with these times, or None."""
+    section = Section(start_s, end_s)
+    return next((part for part in parts if _has_times(part, section)), None)
+
+
 def _has_times(part: dict, section: Section) -> bool:
     return (
         abs(part["start_s"] - section.start_s) <= SAME_TIME_S

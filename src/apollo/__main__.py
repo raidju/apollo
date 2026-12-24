@@ -24,13 +24,14 @@ from functools import partial
 from pathlib import Path
 
 from apollo.history import is_worth_saving, make_run
+from apollo.paths import settings_file
 from apollo.practice import SPEEDS_PCT, PracticeClock, Section, practice_chart
 from apollo.scoring import usual_timing_error_ms
 from apollo.settings import clamp_latency, load_settings, save_settings
 from apollo.takes import make_take
 from apollo.tuning import retune_message
 
-SETTINGS_FILE = Path("settings.json")  # next to the songs folder
+SETTINGS_FILE = settings_file()
 
 
 def _score_command(args: argparse.Namespace) -> int:

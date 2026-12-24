@@ -10,6 +10,7 @@ import json
 import os
 import pathlib
 import tempfile
+import threading
 import time
 from collections.abc import Callable
 from typing import Any
@@ -37,6 +38,9 @@ class SongStore:
 
     def __init__(self, root: pathlib.Path | str) -> None:
         self.root = pathlib.Path(root)
+        # Hold this to change a file that depends on what is already in it. A run
+        # can be saved at the same moment the player stars a recording.
+        self.lock = threading.RLock()
 
     # ── directory helpers ──────────────────────────────────────────────
 
@@ -120,14 +124,15 @@ class SongStore:
 
     def load_parts(self, song_id: str, target: str) -> dict[str, Any]:
         """The song's parts. The first time, they are made from the chart and saved."""
-        path = self.parts_path(song_id, target)
-        if path.exists():
-            return self._read_json(path)
-        notes = self.read_chart(song_id, target)["notes"]
-        data = {"schema_version": SCHEMA_VERSION, "parts": make_parts(notes)}
-        if data["parts"]:
-            self.write_parts(song_id, target, data)
-        return data
+        with self.lock:
+            path = self.parts_path(song_id, target)
+            if path.exists():
+                return self._read_json(path)
+            notes = self.read_chart(song_id, target)["notes"]
+            data = {"schema_version": SCHEMA_VERSION, "parts": make_parts(notes)}
+            if data["parts"]:
+                self.write_parts(song_id, target, data)
+            return data
 
     def write_parts(self, song_id: str, target: str, data: dict[str, Any]) -> None:
         self._atomic_write(self.parts_path(song_id, target), data)
@@ -141,8 +146,9 @@ class SongStore:
 
     def add_run(self, song_id: str, run: dict[str, Any]) -> None:
         """Save one practice run (from history.make_run) at the end of the list."""
-        data = history.add_run(self.read_history(song_id), run)
-        self._atomic_write(self.history_path(song_id), data)
+        with self.lock:
+            data = history.add_run(self.read_history(song_id), run)
+            self._atomic_write(self.history_path(song_id), data)
 
     def read_takes(self, song_id: str) -> dict[str, Any]:
         """The song's saved recordings. A song without any gives an empty list."""
@@ -157,18 +163,22 @@ class SongStore:
         take is from takes.make_take. The oldest recordings are deleted if there
         are now too many.
         """
-        data = takes.add_take(self.read_takes(song_id), take)
-        take_id = data["takes"][-1]["take_id"]
-        os.replace(self.new_take_path(song_id), self.take_path(song_id, take_id))
-        self._write_takes(song_id, data)
-        return take_id
+        with self.lock:
+            data = takes.add_take(self.read_takes(song_id), take)
+            take_id = data["takes"][-1]["take_id"]
+            os.replace(self.new_take_path(song_id), self.take_path(song_id, take_id))
+            self._write_takes(song_id, data)
+            return take_id
 
     def star_take(self, song_id: str, take_id: int, starred: bool = True) -> None:
-        data = takes.star_take(self.read_takes(song_id), take_id, starred)
-        self._write_takes(song_id, data)
+        with self.lock:
+            data = takes.star_take(self.read_takes(song_id), take_id, starred)
+            self._write_takes(song_id, data)
 
     def delete_take(self, song_id: str, take_id: int) -> None:
-        self._write_takes(song_id, takes.delete_take(self.read_takes(song_id), take_id))
+        with self.lock:
+            data = takes.delete_take(self.read_takes(song_id), take_id)
+            self._write_takes(song_id, data)
 
     # ── internals ─────────────────────────────────────────────────────
 

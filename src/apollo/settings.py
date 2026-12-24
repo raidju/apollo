@@ -6,6 +6,9 @@ hand. If notes played on the beat keep scoring as late, raise it. If they keep
 scoring as early, lower it.
 
 record_practice says whether practice runs are recorded for listening back.
+
+hands_free says whether practice waits for the player by itself. It starts off,
+until it has been tried with a real guitar.
 """
 
 from __future__ import annotations
@@ -28,6 +31,7 @@ class Settings:
 
     latency_ms: float = 0.0
     record_practice: bool = True
+    hands_free: bool = False
 
 
 def load_settings(path: Path) -> Settings:
@@ -45,8 +49,9 @@ def load_settings(path: Path) -> Settings:
             return unreadable
         return Settings(
             latency_ms=clamp_latency(float(data["latency_ms"])),
-            # Files saved before this setting existed don't have it.
+            # Files saved before these settings existed don't have them.
             record_practice=data.get("record_practice", True) is True,
+            hands_free=data.get("hands_free", False) is True,
         )
     except (OSError, ValueError, KeyError, TypeError):
         return unreadable
@@ -55,6 +60,7 @@ def load_settings(path: Path) -> Settings:
 def save_settings(settings: Settings, path: Path) -> None:
     """Write the settings to a temp file, then rename, so a crash can't damage them."""
     data = {"schema_version": SCHEMA_VERSION, **asdict(settings)}
+    path.parent.mkdir(parents=True, exist_ok=True)
     temp_path = path.with_name(path.name + ".tmp")
     temp_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
     os.replace(temp_path, path)

@@ -32,7 +32,7 @@ def test_list_songs_returns_sleeves(tmp_path) -> None:
 
 
 def test_planned_methods_say_when(tmp_path) -> None:
-    assert Api(tmp_path).get_chart("aaa") == {"planned": "Jan 4 to 10"}
+    assert Api(tmp_path).run_calibration() == {"planned": "Jan 11 to 14"}
 
 
 def test_tuner_reading_from_a_frame() -> None:

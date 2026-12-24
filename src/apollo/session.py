@@ -1,0 +1,357 @@
+"""
+One practice session: plays a part of a song over and over, and saves every run.
+
+A screen calls start(), then status() a few times a second, and do() for the
+player's keys. It never waits for sound to be made, except in finish().
+Everything it gets back is plain data, so any GUI can use it.
+
+live_hands_free.py plays and listens, one object for each time through the part.
+This module starts the next loop, saves the score and the recording of the last
+one, and works out if a faster speed should be offered.
+
+Without hands-free, the same code runs with its automatic parts turned off: the
+song starts by itself and only stops when the player says so.
+"""
+
+from __future__ import annotations
+
+import threading
+from datetime import datetime
+from typing import Any
+
+import numpy as np
+
+from apollo import chords, history
+from apollo.hands_free import PLAYING, HandsFreeSettings
+from apollo.live_hands_free import LiveHandsFree
+from apollo.practice import (
+    SPEEDS_PCT,
+    PracticeClock,
+    Section,
+    check_speed,
+    practice_chart,
+)
+from apollo.settings import Settings, clamp_latency
+from apollo.store import SongStore
+from apollo.stretch import read_backing
+from apollo.takes import make_take
+
+TARGET = "guitar"
+
+# The session's own states, next to the ones in hands_free.py.
+LOADING = "loading"  # getting the sound ready, or about to start the next loop
+FINISHED = "finished"
+
+ACTIONS = (
+    "play",
+    "pause",
+    "restart",
+    "go_back",
+    "slower",
+    "faster",
+    "set_speed",
+    "finish",
+)
+
+# Hands-free practice with every automatic part turned off.
+BY_HAND_ONLY = HandsFreeSettings(
+    start_on_first_note=False,
+    wait_when_stopped=False,
+    go_back_on_misses=False,
+    slow_down=False,
+)
+
+# How often to check on the song.
+_CHECK_EVERY_S = 0.05
+
+
+class PracticeSession:
+    """Make a new one each time the player opens practice.
+
+    Raises ValueError right away if the section, speed or chord setting is wrong.
+    With loop off, it finishes after one time through.
+    """
+
+    def __init__(
+        self,
+        store: SongStore,
+        song_id: str,
+        section: Section,
+        speed_pct: int = 100,
+        chord_mode: str = "as_played",
+        hands_free: bool = False,
+        loop: bool = True,
+        settings: Settings | None = None,
+    ) -> None:
+        self._store = store
+        self._song_id = song_id
+        self._section = section
+        self._speed_pct = speed_pct  # what the player picked
+        self._hands_free = hands_free
+        self._loop = loop
+        self._settings = settings or Settings()
+        self._chart = chords.simplify_chart(
+            store.read_chart(song_id, TARGET), chord_mode
+        )
+        self._tracks = SpeedTracks(store, song_id)
+
+        self._ready = False  # the sound is loaded and the mic is on
+        self._closing = threading.Event()
+        self._finished = False
+        self._error: str | None = None
+        self._save_problem: str | None = None
+        self._interrupted = False  # the player paused, went back or changed speed
+        self._runs: list[dict] = []
+        self._faster_speed_pct: int | None = None
+        self._thread: threading.Thread | None = None
+        # Guards everything above that more than one thread changes.
+        self._lock = threading.RLock()
+        self._live = self._new_live()
+
+    # ── for the screen ───────────────────────────────────────────────────
+
+    def start(self) -> None:
+        """Start getting the sound ready. Practice begins by itself when it is."""
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def do(self, action: str, speed_pct: int | None = None) -> None:
+        """Do what the player asked for. set_speed also needs the speed.
+
+        While the sound is loading, only the speed and finish do anything.
+        """
+        if action not in ACTIONS:
+            raise ValueError(f"The action must be one of {ACTIONS}, got {action!r}")
+        if action == "finish":
+            self.finish()
+        elif action in ("slower", "faster", "set_speed"):
+            self._change_speed(action, speed_pct)
+        else:
+            self._press(action)
+
+    def finish(self) -> None:
+        """End practice and save what was played. Safe to call twice.
+
+        Takes a few seconds if a slower version of the song is being made.
+        """
+        self._closing.set()
+        if self._thread is not None:
+            self._thread.join()
+        self._finished = True
+
+    def status(self) -> dict[str, Any]:
+        """How practice is going. Call it as often as the screen redraws."""
+        with self._lock:
+            live = self._live.status()
+            state = live["state"]
+            if self._finished:
+                state = FINISHED
+            elif not self._ready or live["finished"]:
+                state = LOADING
+            return {
+                "song_id": self._song_id,
+                "start_s": self._section.start_s,
+                "end_s": self._section.end_s,
+                "hands_free": self._hands_free,
+                "loop": self._loop,
+                "chord_mode": self._chart["chord_mode"],
+                "state": state,
+                "reason": live["reason"] if state == live["state"] else None,
+                "getting_ready": live["getting_ready"],
+                "song_time_s": live["song_time_s"],
+                "speed_pct": live["speed_pct"],
+                "piece": live["piece"],
+                "pieces": live["pieces"],
+                "next_note_ids": live["next_note_ids"],
+                "stops": live["stops"],
+                "go_backs": live["go_backs"],
+                "hit_pct": live["score"]["hit_pct"],
+                "grades": {r["note_id"]: r["grade"] for r in live["score"]["results"]},
+                "runs": list(self._runs),
+                "faster_speed_pct": self._faster_speed_pct,
+                "suggested_latency_ms": self._suggested_latency_ms(),
+                "error": self._error,
+                "save_problem": self._save_problem,
+            }
+
+    # ── what the player does by hand ─────────────────────────────────────
+
+    def _press(self, action: str) -> None:
+        with self._lock:
+            if not self._ready or self._closing.is_set():
+                return
+            if action == "restart":
+                # This try is thrown away, so it isn't saved or graded.
+                self._interrupted = False
+                self._live.restart()
+            elif action == "play":
+                self._live.play()
+            else:
+                self._note_interruption()
+                if action == "pause":
+                    self._live.pause()
+                else:
+                    self._live.go_back()
+
+    def _change_speed(self, action: str, speed_pct: int | None) -> None:
+        with self._lock:
+            now_pct = self._live.status()["speed_pct"]
+            if action == "slower":
+                speed_pct = max((s for s in SPEEDS_PCT if s < now_pct), default=now_pct)
+            elif action == "faster":
+                speed_pct = min((s for s in SPEEDS_PCT if s > now_pct), default=now_pct)
+            check_speed(speed_pct)
+            self._speed_pct = speed_pct
+            self._faster_speed_pct = None
+            if speed_pct != now_pct:
+                self._note_interruption()
+                self._live.set_speed(speed_pct)
+
+    def _note_interruption(self) -> None:
+        """Remember that this run isn't being played straight through."""
+        if self._live.status()["state"] == PLAYING:
+            self._interrupted = True
+
+    # ── running the loops ────────────────────────────────────────────────
+
+    def _run(self) -> None:
+        """Runs on its own thread: one loop after another, until the player is done."""
+        try:
+            while not self._closing.is_set():
+                self._error = self._live.start()
+                if self._error is None:
+                    with self._lock:
+                        self._ready = True
+                    self._wait_for_the_end()
+                    self._error = self._live.stop()["error"]
+                    self._save_run()
+                if self._error is not None or not self._loop:
+                    break
+                with self._lock:
+                    self._ready = False
+                    self._interrupted = False
+                    if not self._closing.is_set():
+                        self._live = self._new_live()
+        except Exception as problem:  # noqa: BLE001 - shown to the player instead
+            self._error = f"Practice stopped unexpectedly. ({problem})"
+            self._live.stop()
+        finally:
+            self._finished = True
+
+    def _new_live(self) -> LiveHandsFree:
+        record = self._settings.record_practice
+        return LiveHandsFree(
+            self._chart,
+            self._section,
+            self._tracks.load,
+            self._speed_pct,
+            self._settings.latency_ms,
+            HandsFreeSettings() if self._hands_free else BY_HAND_ONLY,
+            record_to=self._store.new_take_path(self._song_id) if record else None,
+        )
+
+    def _wait_for_the_end(self) -> None:
+        """Wait until this loop is over. Without hands-free, keep the song going."""
+        while not self._closing.wait(_CHECK_EVERY_S):
+            with self._lock:
+                if self._live.is_over:
+                    return
+                if self._live.is_waiting and not self._hands_free:
+                    self._live.play()
+
+    # ── saving ───────────────────────────────────────────────────────────
+
+    def _save_run(self) -> None:
+        """Save the score and the recording of the loop that just ended.
+
+        A problem here never stops practice. The screen shows save_problem.
+        """
+        live = self._live
+        # The first try at every note, so going back can't raise the score.
+        score = live.first_try_score
+        if not history.is_worth_saving(score):
+            if live.recorder is not None:
+                live.recorder.discard()
+            return
+
+        status = live.status()
+        section = self._section
+        clock = PracticeClock(section.start_s, status["speed_pct"])
+        chart = practice_chart(self._chart, section, clock)
+        run = history.make_run(
+            chart,
+            score,
+            section.start_s,
+            section.end_s,
+            datetime.now().astimezone().isoformat(timespec="seconds"),
+            clock,
+            TARGET,
+            waited=self._interrupted or status["stops"] > 0 or status["go_backs"] > 0,
+        )
+        problem = None
+        offer = None
+        try:
+            self._store.add_run(self._song_id, run)
+            offer = history.faster_speed_offer(
+                self._store.read_history(self._song_id), chart["notes"]
+            )
+        except (OSError, ValueError) as error:
+            problem = f"This run could not be saved. ({error})"
+        take_id = None
+        if live.recorder is not None:
+            take_id, take_problem = self._save_take(run)
+            problem = problem or take_problem
+        with self._lock:
+            self._runs.append({**run, "take_id": take_id})
+            self._faster_speed_pct = offer
+            self._save_problem = problem
+
+    def _save_take(self, run: dict) -> tuple[int | None, str | None]:
+        """Keep the recording of a run. Returns its number, and what went wrong."""
+        recorder = self._live.recorder
+        if recorder.error:
+            recorder.discard()
+            return None, recorder.error
+        take = make_take(run, recorder.pieces, recorder.duration_s)
+        try:
+            return self._store.save_take(self._song_id, take), None
+        except (OSError, ValueError) as problem:
+            return None, f"The recording could not be saved. ({problem})"
+
+    def _suggested_latency_ms(self) -> float | None:
+        """The latency setting that would put the last run's timing in the middle."""
+        if not self._runs or self._runs[-1]["usual_timing_error_ms"] is None:
+            return None
+        usually_off_ms = self._runs[-1]["usual_timing_error_ms"]
+        return round(clamp_latency(self._settings.latency_ms + usually_off_ms))
+
+
+class SpeedTracks:
+    """Loads the backing track at any speed, and remembers the last few.
+
+    Only one slowed track is kept on disk, so without this each loop would make
+    its slowed tracks again, which takes a few seconds.
+    """
+
+    # The current speed, the player's own speed, and the next one down.
+    KEEP = 3
+
+    # Shared by every session: the last one may still be making a track when the
+    # next one opens, and both write to the same files.
+    _one_at_a_time = threading.Lock()
+
+    def __init__(self, store: SongStore, song_id: str) -> None:
+        self._store = store
+        self._song_id = song_id
+        self._loaded: dict[int, tuple[np.ndarray, int]] = {}  # last used is last
+
+    def load(self, speed_pct: int) -> tuple[np.ndarray, int]:
+        """The backing track at this speed, as (audio, sample rate)."""
+        with self._one_at_a_time:
+            track = self._loaded.pop(speed_pct, None)
+            if track is None:
+                track = read_backing(self._store, self._song_id, TARGET, speed_pct)
+            self._loaded[speed_pct] = track
+            while len(self._loaded) > self.KEEP:
+                del self._loaded[next(iter(self._loaded))]
+            return track

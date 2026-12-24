@@ -34,6 +34,7 @@ def run(window: Any, report_path: str) -> None:
         report["page"]["seconds_to_ready"] = round(time.monotonic() - started, 1)
         report["ffmpeg"] = _check_ffmpeg()
         report["audio"] = _check_audio()
+        report["practice"] = _check_practice()
         report["ok"] = (
             report["page"]["data"] == "python"
             and report["page"]["sleeves"] > 0
@@ -89,3 +90,14 @@ def _check_audio() -> dict[str, Any]:
         "libsndfile": soundfile.__libsndfile_version__,
         "devices": len(sounddevice.query_devices()),
     }
+
+
+def _check_practice() -> dict[str, Any]:
+    """Everything the practice screens need loads, and slowing a song down works."""
+    import numpy as np
+
+    from apollo import session, take_player  # noqa: F401
+    from apollo.stretch import slow_down
+
+    one_second = np.zeros((44100, 2), dtype=np.float32)
+    return {"seconds_at_half_speed": len(slow_down(one_second, 44100, 50)) / 44100}
