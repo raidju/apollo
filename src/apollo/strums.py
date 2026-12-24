@@ -64,6 +64,10 @@ MAX_NOTES = 6  # a guitar has six strings
 MIN_SCORE = 1.5
 MIN_SHARE_OF_BEST = 0.35
 
+# A note may be in the pluck if it scores this well next to the best note, before
+# any overtones are turned down.
+MAYBE_SHARE_OF_BEST = 0.65
+
 # Listen from just after the pick noise, for about 140 ms (times at 44.1 kHz).
 SKIP_SAMPLES = 200
 LISTEN_SAMPLES = 6144
@@ -119,7 +123,8 @@ class StrumListener:
         ):
             return []
         notes = self._note_finder.find(sound)
-        return [PlayedEvent(attack_time_s, midi, share) for midi, share in notes]
+        maybe = self._note_finder.maybe(sound) if notes else ()
+        return [PlayedEvent(attack_time_s, midi, share, maybe) for midi, share in notes]
 
     def _remember(self, frame: np.ndarray) -> int:
         """Add the new part of the frame to the recent audio. Returns its first sample."""
@@ -216,6 +221,20 @@ class _NoteFinder:
             notes.append((int(self._midis[best]), float(scores[best] / best_score)))
             self._turn_down(spectrum, best)
         return notes
+
+    def maybe(self, sound: np.ndarray) -> tuple[int, ...]:
+        """Every note that could be in the sound, even if find() leaves it out.
+
+        find() sometimes picks a note an octave or more too low, because the notes
+        of a chord can look like its overtones. Turning those down then hides the
+        real notes. Here nothing is turned down, so the real notes are listed too,
+        along with some that weren't played.
+        """
+        scores = self._score_every_note(self._even_spectrum(sound))
+        middle, below, above = scores[1:-1], scores[:-2], scores[2:]
+        is_peak = (middle >= below) & (middle >= above)
+        is_strong = middle >= MAYBE_SHARE_OF_BEST * scores.max()
+        return tuple(int(midi) for midi in self._midis[1:-1][is_peak & is_strong])
 
     def _even_spectrum(self, sound: np.ndarray) -> np.ndarray:
         """How far each frequency stands out from the ones around it.

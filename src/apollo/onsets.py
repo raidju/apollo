@@ -57,6 +57,10 @@ class PlayedEvent:
     song_time_s: float
     midi: int
     confidence: float
+    # Other notes that may be in the same pluck, but aren't certain enough to
+    # score. Hands-free practice uses them to give the player the benefit of the
+    # doubt. Only strums.py fills this in.
+    maybe: tuple[int, ...] = ()
 
 
 @dataclass

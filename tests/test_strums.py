@@ -52,6 +52,13 @@ def test_notes_of_a_strum_are_heard_at_the_right_time(chord: list[int]) -> None:
     assert all(abs(event.song_time_s - 0.5) < 0.05 for event in events)
 
 
+@pytest.mark.parametrize("chord", [E_MAJOR, A_MINOR, POWER_CHORD, [64]])
+def test_maybe_lists_the_chord_and_not_one_a_fret_away(chord: list[int]) -> None:
+    maybe = set(hear(at([(0.5, strum(chord))], 1.5))[0].maybe)
+    assert len(maybe & set(chord)) >= len(chord) / 2
+    assert len(maybe & {midi + 1 for midi in chord}) < len(chord) / 2
+
+
 def test_a_new_strum_is_heard_while_the_last_one_rings() -> None:
     events = hear(at([(0.5, strum(E_MAJOR, 1.5)), (1.0, strum(A_MINOR, 1.0))], 2.5))
     times = sorted({event.song_time_s for event in events})

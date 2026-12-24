@@ -82,5 +82,5 @@ def test_quiet_or_unclear_readings_are_not_notes() -> None:
 def test_event_shape_matches_fixture() -> None:
     event = find_onsets(timed([note(64)] * 10))[0]
     assert isinstance(event, PlayedEvent)
-    assert set(vars(event)) == {"song_time_s", "midi", "confidence"}
+    assert set(vars(event)) == {"song_time_s", "midi", "confidence", "maybe"}
     assert isinstance(event.midi, int)
