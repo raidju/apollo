@@ -9,6 +9,7 @@ from __future__ import annotations
 import sys
 import threading
 from collections import deque
+from time import monotonic
 from typing import Any
 
 import numpy as np
@@ -19,6 +20,7 @@ from apollo.tuner import Tuner
 SAMPLE_RATE = 44100
 FRAME_SIZE = 4096        # samples handed to pitch.detect() for each reading
 BLOCK_SIZE = 2048        # samples per microphone callback
+MIC_GONE_AFTER_S = 1.0   # sound normally comes in about 20 times a second
 
 
 class LiveTuner:
@@ -29,6 +31,8 @@ class LiveTuner:
         self._buffer: deque[float] = deque(maxlen=FRAME_SIZE)
         self._lock = threading.Lock()
         self._stream: Any = None
+        self._last_audio_at = 0.0
+        self._switch_lock = threading.Lock()   # one start or stop at a time
 
     @property
     def running(self) -> bool:
@@ -36,6 +40,10 @@ class LiveTuner:
 
     def start(self) -> str | None:
         """Open the microphone. Return None if it worked, or a message saying why not."""
+        with self._switch_lock:
+            return self._open_mic()
+
+    def _open_mic(self) -> str | None:
         if self.running:
             return None
         try:
@@ -60,22 +68,28 @@ class LiveTuner:
 
     def stop(self) -> None:
         """Close the microphone and forget old readings."""
-        if self._stream is not None:
-            try:
-                self._stream.stop()
-                self._stream.close()
-            except Exception:  # noqa: BLE001, S110
-                pass
-            self._stream = None
+        with self._switch_lock:
+            if self._stream is not None:
+                try:
+                    self._stream.stop()
+                    self._stream.close()
+                except Exception:  # noqa: BLE001, S110
+                    pass
+                self._stream = None
         with self._lock:
             self._buffer.clear()
             self._tuner.reset()
 
     def reading(self) -> dict[str, Any] | None:
-        """Return the latest reading, or None when nothing clear is being played."""
+        """Return the latest reading, or None when nothing clear is being played.
+
+        If the mic stopped sending sound, the reading only has an "error" to show.
+        """
         with self._lock:
             if len(self._buffer) < FRAME_SIZE:
                 return None
+            if monotonic() - self._last_audio_at > MIC_GONE_AFTER_S:
+                return {"error": "The mic stopped. Check that it is plugged in, then open the tuner again."}
             frame = np.array(self._buffer, dtype=np.float32)
         return self.reading_from_frame(frame)
 
@@ -97,3 +111,4 @@ class LiveTuner:
         # Runs on the audio thread: only copy samples, never do slow work here.
         with self._lock:
             self._buffer.extend(indata[:, 0])
+            self._last_audio_at = monotonic()
