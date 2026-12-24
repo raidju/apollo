@@ -325,6 +325,38 @@ def test_strums_get_more_patience_than_single_notes() -> None:
     assert player.practice.go_backs == 1
 
 
+@pytest.mark.parametrize(
+    ("maybe", "goes_back"),
+    [((60, 64), False), ((60, 61, 65), True), ((), True)],
+)
+def test_strums_that_may_have_been_right_dont_go_back(maybe, goes_back) -> None:
+    chart = make_chart([start_s for start_s in EVEN for _string in range(3)])
+    chart["notes"] = [{**n, "midi": 60 + n["id"] % 3 * 4} for n in chart["notes"]]
+    player = Player(chart)
+    player.play_first_note()
+    # Every strum is misheard as one low note.
+    for start_s in EVEN[1:]:
+        if player.practice.state != PLAYING:
+            break
+        misheard = PlayedEvent(player.now_s + 0.4, 45, 1.0, maybe)
+        player.now_s += 0.5
+        player.practice.update(player.now_s, [misheard])
+    assert (player.practice.go_backs > 0) == goes_back
+    assert player.practice.score().hit_pct < 20  # they still count as missed
+
+
+def test_ending_while_it_waits_keeps_the_score() -> None:
+    player = Player(make_chart(EVEN))
+    player.play_first_note()
+    player.go_on(2.1)
+    player.go_on(99, silent=True)
+    practice = player.practice
+    assert (practice.state, practice.reason) == (WAITING, "stopped")
+    assert practice.score().hit_pct == 100
+    assert len(practice.score().results) == 3
+    assert practice.pieces_so_far()[0]["state"] == "new"  # to be played again
+
+
 def test_keys() -> None:
     player = Player(make_chart(EVEN))
     practice = player.practice

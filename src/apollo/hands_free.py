@@ -4,7 +4,8 @@ Hands-free practice: decides when the song should play, wait, go back, or slow d
 The player has both hands on the guitar, so practice runs itself:
   - The song starts on the player's first note.
   - If the player stops, it goes back to the start of that piece and waits.
-  - After several misses in a row, it goes back one piece and waits.
+  - After several misses in a row, it goes back one piece and waits. Strums that
+    were probably played right, but not heard right, don't count.
   - If the same piece goes wrong again, it also slows down. Once that piece has been
     played cleanly, the speed comes back the next time the song waits.
 Each of these can be turned off or adjusted in HandsFreeSettings.
@@ -66,6 +67,11 @@ LONGEST_PIECE_S = 4.0
 # A piece counts as clean when at least this share of it was hit. Not 100,
 # because some notes that are played right aren't heard.
 CLEAN_PCT = 80.0
+
+# A strum that was graded as a miss still sounded right when a pluck this close to
+# it may have had this share of its notes. See _sounded_right().
+SOUNDED_RIGHT_S = 0.08
+SOUNDED_RIGHT_SHARE = 0.5
 
 _EARLY_S = TIMING_WINDOW_MS / 1000.0
 _RECENT_S = 0.5
@@ -177,6 +183,8 @@ class HandsFree:
         # Grades from earlier runs, for the part of the song before this run.
         self._kept: dict[int, NoteResult] = {}
         self._kept_extras = 0
+        # The last grades of notes that are to be played again.
+        self._before_going_back: dict[int, NoteResult] = {}
         self._first_tries: dict[int, NoteResult] = {}
         # The piece it slowed down for, until that has been played cleanly.
         self._slowed_for: int | None = None
@@ -304,7 +312,23 @@ class HandsFree:
             for note in self._heard
         ):
             return None
+        if any(self._sounded_right(strum) for strum in latest):
+            return None
         return latest[0][0]
+
+    def _sounded_right(self, strum: list[dict]) -> bool:
+        """True if a strum graded as a miss was probably played right.
+
+        Ringing strings can make a right chord sound like some other note. Going
+        back would then interrupt someone playing well, so before that, this checks
+        if the notes on the chart could have been in the sound. Grades don't change.
+        """
+        wanted = {note["midi"] for note in strum}
+        return any(
+            abs(played.song_time_s - strum[0]["start_s"]) < SOUNDED_RIGHT_S
+            and len(wanted & set(played.maybe)) >= SOUNDED_RIGHT_SHARE * len(wanted)
+            for played in self._heard
+        )
 
     def _go_back_for_misses(self, piece: int, now_s: float) -> None:
         """Go back to the piece before the trouble, slower if it keeps happening."""
@@ -404,7 +428,8 @@ class HandsFree:
 
     def _keep_grades_before(self, piece: int) -> None:
         """Save this run's grades up to a piece. The rest will be played again."""
-        results = self._kept | {r.note_id: r for r in self._run_score.results}
+        results = self._grades_since_going_back()
+        self._before_going_back |= results
         again = Section(self.pieces[piece].start_s, self.section.end_s)
         for strum in _strums_in(self._chart["notes"], again):
             for note in strum:
@@ -430,10 +455,17 @@ class HandsFree:
         return summarize(in_order, self._kept_extras + self._run_score.extra_notes)
 
     def score(self) -> SessionScore:
-        """The latest try at every note so far."""
-        latest = self._kept | {r.note_id: r for r in self._run_score.results}
+        """The latest try at every note so far.
+
+        Notes that are waiting to be played again keep their last grade until then.
+        """
+        latest = self._before_going_back | self._grades_since_going_back()
         in_order = [latest[note_id] for note_id in sorted(latest)]
         return summarize(in_order, self._kept_extras + self._run_score.extra_notes)
+
+    def _grades_since_going_back(self) -> dict[int, NoteResult]:
+        """The latest grades, without the notes that are to be played again."""
+        return self._kept | {r.note_id: r for r in self._run_score.results}
 
     # ── what to show ─────────────────────────────────────────────────────
 
@@ -467,7 +499,7 @@ class HandsFree:
 
         A piece stays "new" until all of it has been played.
         """
-        grades = {result.note_id: result for result in self.score().results}
+        grades = self._grades_since_going_back()
         rows = []
         for piece in self.pieces:
             strums = _strums_in(self._chart["notes"], piece)

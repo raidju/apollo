@@ -288,10 +288,13 @@ Section times are song time. Speeds are 50, 60, 70, 75, 80, 90, or 100 percent. 
 ### Played note (`onsets` and `strums` → `scoring`)
 
 ```
-PlayedEvent: song_time_s (when the note started), midi (int), confidence (0 to 1)
+PlayedEvent: song_time_s (when the note started), midi (int), confidence (0 to 1),
+             maybe (other notes that could be in the same pluck, often empty)
 ```
 
 A strum arrives as several of these with the same time, one per note heard. `onsets` and `strums` can both report the same pluck; scoring counts it once.
+
+Scoring ignores `maybe`. Only `strums` fills it in, and only `hands_free` uses it, so a strum that was probably right doesn't send the player back.
 
 A MIDI keyboard could produce these directly later, and scoring wouldn't need to change.
 
