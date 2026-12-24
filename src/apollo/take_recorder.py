@@ -49,12 +49,16 @@ class TakeRecorder:
         self._remembered: deque[tuple[float, np.ndarray]] = deque()
         self._file: soundfile.SoundFile | None = None
         self._lock = threading.RLock()
+        self._open_file()
+
+    def _open_file(self) -> None:
+        """Start an empty file, writing over the last one."""
         try:
-            path.parent.mkdir(parents=True, exist_ok=True)
+            self.path.parent.mkdir(parents=True, exist_ok=True)
             self._file = soundfile.SoundFile(
-                str(path),
+                str(self.path),
                 "w",
-                sample_rate,
+                self._sample_rate,
                 channels=1,
                 format="WAV",
                 subtype="PCM_16",
@@ -96,6 +100,17 @@ class TakeRecorder:
             if self._keeping:
                 self._end_piece(self.duration_s)
             self._keeping = False
+
+    def start_over(self) -> None:
+        """Throw away what was recorded so far, and keep listening."""
+        with self._lock:
+            if self._file is None:  # already closed, or it can't be saved
+                return
+            self.close()
+            self.pieces = []
+            self._samples_saved = 0
+            if self.error is None:
+                self._open_file()
 
     def close(self) -> None:
         """Finish the file. Safe to call twice."""

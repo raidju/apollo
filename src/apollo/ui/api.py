@@ -3,21 +3,39 @@ api.py: the only Python the screens can call.
 
 From the web page:   await pywebview.api.list_songs()
 Every method here just passes data to and from Apollo's modules (store,
-ingest, jobs, library, live_tuner). No decisions are made here, so the
-logic stays testable and portable. Names starting with _ are hidden from
-the page.
+session, overview, take_player, live_tuner and others). No decisions are made
+here, so the logic stays testable and portable. Names starting with _ are
+hidden from the page. docs/ARCHITECTURE.md lists what each method gives back.
+
+When something goes wrong that the player can fix, a method returns only
+{"error": "what to tell them"}.
+
+Only one thing uses the mic and the speakers at a time: opening practice closes
+the tuner and any recording that is playing.
 
 Methods marked PLANNED return a "planned" note until their screen is built.
 """
 from __future__ import annotations
 
+import functools
+import json
 import pathlib
 import threading
+from collections.abc import Callable
+from dataclasses import asdict
+from datetime import datetime
 from typing import Any
 
-from apollo import jobs, library
+import soundfile
+
+from apollo import chords, history, jobs, library, overview, parts, practice
 from apollo.live_tuner import LiveTuner
-from apollo.store import SongStore
+from apollo.practice import Section
+from apollo.session import FINISHED, TARGET, PracticeSession
+from apollo.settings import clamp_latency, load_settings, save_settings
+from apollo.store import SchemaError, SongStore
+from apollo.take_player import TakePlayer
+from apollo.tuning import retune_message
 
 SUPPORTED_FILES = ("Audio and video (*.wav;*.mp3;*.mp4;*.m4a;*.flac;*.ogg;*.aac)",)
 
@@ -27,10 +45,33 @@ def _planned(when: str) -> dict[str, str]:
     return {"planned": when}
 
 
+def _explain_problems(method: Callable) -> Callable:
+    """Turn a problem the player can fix into {"error": ...} for the page."""
+
+    @functools.wraps(method)
+    def with_explanation(*args: Any, **kwargs: Any) -> Any:
+        try:
+            return method(*args, **kwargs)
+        except FileNotFoundError:
+            return {"error": "This song isn't ready to practice yet."}
+        except (json.JSONDecodeError, SchemaError):
+            return {"error": "One of this song's files is damaged."}
+        except KeyError as problem:
+            return {"error": str(problem.args[0])}
+        except (OSError, ValueError) as problem:
+            return {"error": str(problem)}
+
+    return with_explanation
+
+
 class Api:
     def __init__(self, songs_root: pathlib.Path | str = "songs") -> None:
         self._store = SongStore(songs_root)
+        self._settings_path = self._store.root.parent / "settings.json"
         self._tuner = LiveTuner()
+        self._practice: PracticeSession | None = None
+        self._player: TakePlayer | None = None
+        self._sound_lock = threading.RLock()   # one start or stop of any of those at a time
         self._window: Any = None   # set by app.py; used to open the file picker
         self._jobs: dict[str, Any] = {}   # song id -> its prep process
         self._waiting: list[str] = []     # songs to prep next, in order
@@ -113,11 +154,282 @@ class Api:
             sleeve |= {"status": "prepping", "status_text": "Waiting for another song"}
         return {**sleeve, "in_hand": waiting or sleeve["id"] in self._jobs}
 
+    # ── Songs screen ─────────────────────────────────────────────────
+
+    def home(self) -> dict[str, Any]:
+        """Every song with its progress, and what Continue opens."""
+        songs = []
+        left_off: list[dict[str, Any]] = []
+        recordings: list[dict[str, Any]] = []
+        all_runs: list[dict[str, Any]] = []
+        for sleeve in self.list_songs():
+            files = self._practice_files(sleeve)
+            progress = overview.song_progress(files["parts"], files["history"])
+            songs.append({**sleeve, **progress})
+            all_runs += files["history"]["runs"]
+            here = {"song_id": sleeve["id"], "title": sleeve["title"]}
+            place = overview.continue_at(files["parts"], files["history"])
+            if place is not None and sleeve["status"] == "ready":
+                left_off.append(
+                    {**here, **place, "played_at": progress["last_played_at"]}
+                )
+            recordings += [
+                {**here, **take} for take in self._named_takes(files)
+            ]
+        return {
+            "songs": songs,
+            "continue": overview.latest(left_off),
+            "last_recording": overview.latest(recordings),
+            "accuracy_by_day": history.accuracy_by_day(all_runs),
+        }
+
+    def _practice_files(self, sleeve: dict[str, Any]) -> dict[str, Any]:
+        """A song's parts, history and recordings.
+
+        A damaged file counts as empty, so one bad song never hides the others.
+        """
+        song_id = sleeve["id"]
+        no_problem = (OSError, ValueError)
+        files: dict[str, Any] = {"parts": [], "history": {"runs": []}, "takes": []}
+        if sleeve["status"] == "ready":
+            try:
+                files["parts"] = self._store.load_parts(song_id, TARGET)["parts"]
+            except no_problem:
+                pass
+        try:
+            files["history"] = self._store.read_history(song_id)
+        except no_problem:
+            pass
+        try:
+            files["takes"] = self._store.read_takes(song_id)["takes"]
+        except no_problem:
+            pass
+        return files
+
+    def _named_takes(self, files: dict[str, Any]) -> list[dict[str, Any]]:
+        """The recordings, newest first, with the name of the part that was played."""
+        return [
+            {
+                **take,
+                "name": overview.place_name(
+                    files["parts"], take["start_s"], take["end_s"]
+                ),
+            }
+            for take in reversed(files["takes"])
+        ]
+
+    # ── Song screen ──────────────────────────────────────────────────
+
+    @_explain_problems
+    def song(self, song_id: str) -> dict[str, Any]:
+        """One song: its parts with best scores, lessons, recordings and accuracy."""
+        sleeve = self.song_status(song_id)
+        files = self._practice_files(sleeve)
+        song_parts, data = files["parts"], files["history"]
+        return {
+            **sleeve,
+            **overview.song_progress(song_parts, data),
+            "parts": overview.part_rows(song_parts, data),
+            "accuracy_by_day": history.accuracy_by_day(data["runs"]),
+            "takes": self._named_takes(files),
+            "lessons": self._store.read_lessons(song_id)["lessons"],
+        }
+
+    @_explain_problems
+    def get_chart(self, song_id: str, chord_mode: str = "as_played") -> dict[str, Any]:
+        """The notes of the tab, and how to tune for it (empty for standard tuning)."""
+        chart = chords.simplify_chart(self._store.read_chart(song_id, TARGET), chord_mode)
+        return {"chart": chart, "retune": retune_message(chart["tuning"])}
+
+    @_explain_problems
+    def snap_section(self, song_id: str, from_s: float, to_s: float) -> dict[str, float]:
+        """Turn a rough drag over the tab into a section that never cuts a note."""
+        notes = self._store.read_chart(song_id, TARGET)["notes"]
+        return asdict(practice.snap_section(notes, from_s, to_s))
+
+    @_explain_problems
+    def save_part(
+        self, song_id: str, name: str, start_s: float, end_s: float
+    ) -> dict[str, Any]:
+        """Rename the part with these times, or add one. Gives back the song.
+
+        For a new part, get the times from snap_section.
+        """
+        section = self._checked_section(song_id, start_s, end_s)
+        with self._store.lock:
+            data = self._store.load_parts(song_id, TARGET)
+            data = parts.save_part(data, name, section)
+            self._store.write_parts(song_id, TARGET, data)
+        return self.song(song_id)
+
+    @_explain_problems
+    def delete_part(self, song_id: str, part_id: int) -> dict[str, Any]:
+        """Delete a part the player made. Gives back the song."""
+        with self._store.lock:
+            data = parts.delete_part(self._store.load_parts(song_id, TARGET), part_id)
+            self._store.write_parts(song_id, TARGET, data)
+        return self.song(song_id)
+
+    @_explain_problems
+    def save_lesson(
+        self,
+        song_id: str,
+        name: str,
+        start_s: float,
+        end_s: float,
+        speed_pct: int = 100,
+        chord_mode: str = "as_played",
+    ) -> dict[str, Any]:
+        """Save a section with its speed and chords. Gives back the song."""
+        section = self._checked_section(song_id, start_s, end_s)
+        created_at = datetime.now().astimezone().isoformat(timespec="seconds")
+        with self._store.lock:
+            data = practice.add_lesson(
+                self._store.read_lessons(song_id),
+                name,
+                TARGET,
+                section,
+                speed_pct,
+                created_at,
+                chord_mode,
+            )
+            self._store.write_lessons(song_id, data)
+        return self.song(song_id)
+
+    @_explain_problems
+    def delete_lesson(self, song_id: str, lesson_id: int) -> dict[str, Any]:
+        """Delete a lesson. Gives back the song."""
+        with self._store.lock:
+            data = practice.delete_lesson(self._store.read_lessons(song_id), lesson_id)
+            self._store.write_lessons(song_id, data)
+        return self.song(song_id)
+
+    def _checked_section(self, song_id: str, start_s: float, end_s: float) -> Section:
+        """A section with at least one note in it."""
+        notes = self._store.read_chart(song_id, TARGET)["notes"]
+        if not any(start_s <= note["start_s"] < end_s for note in notes):
+            raise ValueError("There are no notes in this part of the song.")
+        return Section(start_s, end_s)
+
+    # ── Practice screen ──────────────────────────────────────────────
+
+    @_explain_problems
+    def practice_open(
+        self, song_id: str, options: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        """Start practicing. Gives back the first practice_status().
+
+        Every option can be left out: start_s and end_s (the whole song),
+        speed_pct (100), chord_mode ("as_played"), hands_free (from the settings)
+        and loop (on).
+        """
+        options = options or {}
+        settings = load_settings(self._settings_path)
+        with self._sound_lock:
+            self._stop_sound()
+            self._practice = PracticeSession(
+                self._store,
+                song_id,
+                self._section_from(song_id, options),
+                options.get("speed_pct", 100),
+                options.get("chord_mode", "as_played"),
+                options.get("hands_free", settings.hands_free),
+                options.get("loop", True),
+                settings,
+            )
+            self._practice.start()
+            return self._practice.status()
+
+    def _section_from(self, song_id: str, options: dict[str, Any]) -> Section:
+        if "start_s" in options and "end_s" in options:
+            return self._checked_section(song_id, options["start_s"], options["end_s"])
+        backing = self._store.backing_path(song_id, TARGET)
+        if not backing.exists():
+            raise FileNotFoundError(backing)
+        return Section(0.0, soundfile.info(str(backing)).duration)
+
+    def practice_status(self) -> dict[str, Any] | None:
+        """How practice is going, or None if it was never opened.
+
+        After it finishes, this keeps giving the last status, for the results.
+        """
+        return self._practice.status() if self._practice else None
+
+    @_explain_problems
+    def practice_do(
+        self, action: str, speed_pct: int | None = None
+    ) -> dict[str, Any] | None:
+        """play, pause, restart, go_back, slower, faster, set_speed or finish."""
+        if self._practice is not None:
+            self._practice.do(action, speed_pct)
+        return self.practice_status()
+
+    def _is_practicing(self) -> bool:
+        return self._practice is not None and self._practice.status()["state"] != FINISHED
+
+    # ── Recordings ───────────────────────────────────────────────────
+
+    @_explain_problems
+    def star_take(self, song_id: str, take_id: int, starred: bool) -> dict[str, Any]:
+        """Keep a recording for good, or stop keeping it. Gives back the song."""
+        self._store.star_take(song_id, take_id, starred)
+        return self.song(song_id)
+
+    @_explain_problems
+    def delete_take(self, song_id: str, take_id: int) -> dict[str, Any]:
+        """Delete a recording. Gives back the song."""
+        with self._sound_lock:
+            status = self.listen_status()
+            if status and (status["song_id"], status["take_id"]) == (song_id, take_id):
+                self._close_player()
+            self._store.delete_take(song_id, take_id)
+        return self.song(song_id)
+
+    @_explain_problems
+    def listen_open(
+        self, song_id: str, take_id: int, way_to_listen: str = "band"
+    ) -> dict[str, Any]:
+        """Play a recording: full_song, just_me or band. Gives back listen_status()."""
+        with self._sound_lock:
+            if self._is_practicing():
+                return {"error": "Finish practicing before you listen back."}
+            player = TakePlayer(self._store, song_id, take_id, way_to_listen)
+            self._stop_sound()
+            self._player = player
+            self._player.start()
+            return self._player.status()
+
+    def listen_status(self) -> dict[str, Any] | None:
+        """Where the recording is, or None when none is open."""
+        player = self._player
+        return player.status() if player else None
+
+    @_explain_problems
+    def listen_do(
+        self, action: str, value: float | str | None = None
+    ) -> dict[str, Any] | None:
+        """play, pause, seek (to a second) or listen_to (another way)."""
+        if self._player is not None:
+            self._player.do(action, value)
+        return self.listen_status()
+
+    def listen_close(self) -> None:
+        with self._sound_lock:
+            self._close_player()
+
+    def _close_player(self) -> None:
+        if self._player is not None:
+            self._player.close()
+            self._player = None
+
     # ── Tuner panel ──────────────────────────────────────────────────
 
     def tuner_start(self) -> dict[str, str | None]:
         """Open the microphone. error is None when it worked."""
-        return {"error": self._tuner.start()}
+        with self._sound_lock:
+            if self._is_practicing():
+                return {"error": "Finish practicing before you open the tuner."}
+            return {"error": self._tuner.start()}
 
     def tuner_stop(self) -> None:
         self._tuner.stop()
@@ -126,35 +438,50 @@ class Api:
         """The latest note and cents, or None when nothing clear is playing."""
         return self._tuner.reading()
 
-    # ── Workbench (PLANNED, Jan 4 to 10) ─────────────────────────────
+    # ── Settings ─────────────────────────────────────────────────────
 
-    def get_chart(self, song_id: str) -> dict[str, str]:
-        return _planned("Jan 4 to 10")
+    def get_settings(self) -> dict[str, Any]:
+        """This computer's settings, and the choices the player can pick from."""
+        return {
+            **asdict(load_settings(self._settings_path)),
+            "speeds_pct": list(practice.SPEEDS_PCT),
+            "chord_modes": list(chords.CHORD_MODES),
+        }
 
-    def list_lessons(self, song_id: str) -> dict[str, str]:
-        return _planned("Jan 4 to 10")
+    @_explain_problems
+    def save_settings(self, changes: dict[str, Any]) -> dict[str, Any]:
+        """Change latency_ms, record_practice or hands_free. Gives back the settings.
 
-    def save_lesson(self, song_id: str, start_bar: int, end_bar: int, speed: float, target: float) -> dict[str, str]:
-        return _planned("Jan 11 to 17")
+        They count from the next time practice is opened.
+        """
+        settings = load_settings(self._settings_path)
+        if "latency_ms" in changes:
+            settings.latency_ms = clamp_latency(float(changes["latency_ms"]))
+        if "record_practice" in changes:
+            settings.record_practice = bool(changes["record_practice"])
+        if "hands_free" in changes:
+            settings.hands_free = bool(changes["hands_free"])
+        save_settings(settings, self._settings_path)
+        return self.get_settings()
 
-    # ── Stage and Practice report (PLANNED, Jan 11 to 17) ────────────
-
-    def start_practice(self, song_id: str, start_bar: int, end_bar: int, speed: float) -> dict[str, str]:
-        return _planned("Jan 11 to 17")
-
-    def stop_practice(self) -> dict[str, str]:
-        return _planned("Jan 11 to 17")
-
-    # ── Settings (PLANNED, Jan 18 to 20) ─────────────────────────────
+    # ── Settings (PLANNED, Jan 11 to 14) ─────────────────────────────
 
     def list_audio_devices(self) -> dict[str, str]:
-        return _planned("Jan 18 to 20")
+        return _planned("Jan 11 to 14")
 
     def run_calibration(self) -> dict[str, str]:
-        return _planned("Jan 18 to 20")
+        return _planned("Jan 11 to 14")
 
     # ── Window ───────────────────────────────────────────────────────
 
     def _shutdown(self) -> None:
-        """Called by app.py when the window closes: release the microphone."""
+        """Called by app.py when the window closes: save, and release the microphone."""
+        with self._sound_lock:
+            self._stop_sound()
+
+    def _stop_sound(self) -> None:
+        """Close whatever uses the mic or the speakers. Practice is saved first."""
         self._tuner.stop()
+        self._close_player()
+        if self._practice is not None:
+            self._practice.finish()

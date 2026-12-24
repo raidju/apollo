@@ -1,0 +1,99 @@
+"""What the Songs and Song screens show."""
+
+import pytest
+
+from apollo import overview
+
+
+def part(part_id: int, start_s: float, end_s: float, name: str | None = None) -> dict:
+    return {
+        "part_id": part_id,
+        "name": name or f"Part {part_id}",
+        "start_s": start_s,
+        "end_s": end_s,
+        "made_by_player": False,
+    }
+
+
+PARTS = [part(1, 0.5, 20.0), part(2, 21.0, 45.0), part(3, 46.0, 70.0)]
+
+
+def run(start_s: float, end_s: float, hit_pct: float, **changes) -> dict:
+    return {
+        "start_s": start_s,
+        "end_s": end_s,
+        "hit_pct": hit_pct,
+        "speed_pct": 100,
+        "chord_mode": "as_played",
+        "played_at": "2026-12-24T10:00:00-07:00",
+        "finished": True,
+        "waited": False,
+        **changes,
+    }
+
+
+def history(*runs: dict) -> dict:
+    return {"runs": list(runs)}
+
+
+@pytest.mark.parametrize(
+    ("start_s", "end_s", "name"),
+    [
+        (21.0, 45.0, "Part 2"),
+        (0.0, 72.5, "Whole song"),
+        (61.2, 65.9, "1:01 to 1:05"),
+    ],
+)
+def test_a_stretch_of_the_song_gets_a_name(start_s, end_s, name) -> None:
+    assert overview.place_name(PARTS, start_s, end_s) == name
+
+
+def test_part_rows_show_the_best_run_with_its_speed_and_chords() -> None:
+    data = history(
+        run(21.0, 45.0, 60.0),
+        run(21.0, 45.0, 90.0, speed_pct=70, chord_mode="power"),
+        run(21.0, 45.0, 99.0, finished=False),
+    )
+    first, second, _third = overview.part_rows(PARTS, data)
+    assert (first["times_played"], first["best_hit_pct"]) == (0, None)
+    assert second["times_played"] == 3
+    assert second["best_hit_pct"] == 90.0
+    assert (second["best_speed_pct"], second["best_chord_mode"]) == (70, "power")
+
+
+def test_next_up_is_the_first_part_not_going_well() -> None:
+    new_song = overview.next_up(PARTS, history())
+    assert (new_song["name"], new_song["speed_pct"]) == ("Part 1", 100)
+
+    data = history(run(0.5, 20.0, 85.0), run(21.0, 45.0, 60.0, speed_pct=70))
+    place = overview.next_up(PARTS, data)
+    assert (place["name"], place["speed_pct"]) == ("Part 2", 70)
+
+
+def test_next_up_is_the_weakest_part_once_all_are_going_well() -> None:
+    data = history(
+        run(0.5, 20.0, 95.0), run(21.0, 45.0, 90.0), run(46.0, 70.0, 82.0)
+    )
+    assert overview.next_up(PARTS, data)["name"] == "Part 3"
+    assert overview.next_up([], data) is None
+
+
+def test_continue_goes_back_to_the_last_run() -> None:
+    assert overview.continue_at(PARTS, history()) is None
+    data = history(
+        run(0.5, 20.0, 95.0), run(21.0, 45.0, 60.0, speed_pct=75, chord_mode="roots")
+    )
+    assert overview.continue_at(PARTS, data) == {
+        "name": "Part 2",
+        "start_s": 21.0,
+        "end_s": 45.0,
+        "speed_pct": 75,
+        "chord_mode": "roots",
+    }
+
+
+def test_latest_understands_different_time_zones() -> None:
+    evening = {"played_at": "2026-12-24T20:00:00-07:00"}  # 03:00 in London
+    earlier = {"played_at": "2026-12-25T01:00:00+00:00"}
+    assert overview.latest([evening, earlier]) is evening
+    assert overview.latest([]) is None

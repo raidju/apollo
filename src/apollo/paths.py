@@ -43,3 +43,8 @@ def songs_root() -> pathlib.Path:
     if not is_packaged():
         return pathlib.Path("songs")
     return (project_root() or user_data_dir()) / "songs"
+
+
+def settings_file() -> pathlib.Path:
+    """This computer's saved settings, next to the songs folder."""
+    return songs_root().parent / "settings.json"

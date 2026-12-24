@@ -150,6 +150,9 @@ Fill in an owner and a reviewer before any real code is written. The reviewer is
 | takes | The list of recorded practice runs: which are kept, starred, or deleted. Plain Python | | |
 | take_recorder | Saves the player's own sound during a run, and which moment of the song goes with it | | |
 | listen_back | Mixes a recorded run with the song, for three ways to listen | | |
+| session | One practice session for the ui: starts each loop, saves its score and recording, and offers a faster speed | | |
+| take_player | Plays a recorded run for the Listen back screen | | |
+| overview | Works out what the Songs and Song screens show from the saved files: part names, best scores, what's next, where to continue. Plain Python | | |
 | settings | L1 and saved device settings | | |
 | ui | Every screen | | |
 
@@ -334,6 +337,40 @@ SessionScore: hit_pct, perfect_pct, mean_abs_timing_ms, extra_notes, results
 
 Grades are `perfect`, `good`, `early`, `late`, `wrong_pitch`, or `miss`. Starting timing windows are 50 ms for perfect, 100 ms for good, and 150 ms to count at all. They get tuned by playtesting.
 
+### What the page can call (`ui/api.py`)
+
+Each one is `await pywebview.api.NAME(...)` in the page. Times are song time. If something goes wrong that the player can fix, the answer is only `{"error": "what to tell them"}`.
+
+| Call | Gives back |
+| --- | --- |
+| `home()` | `songs` (each Shelf summary plus `score_pct`, `last_played_at`, and `next_up`), `continue`, `last_recording`, and `accuracy_by_day` for all songs |
+| `song(song_id)` | The same summary, plus `parts` with best scores, `lessons`, `takes` (newest first), and `accuracy_by_day` for this song |
+| `get_chart(song_id, chord_mode)` | `chart`, and `retune`: how to tune the guitar, empty for standard tuning |
+| `snap_section(song_id, from_s, to_s)` | `start_s` and `end_s` of a rough drag, moved so no note is cut |
+| `save_part(song_id, name, start_s, end_s)`, `delete_part(song_id, part_id)` | The updated song. Saving a part that has these times already renames it |
+| `save_lesson(song_id, name, start_s, end_s, speed_pct, chord_mode)`, `delete_lesson(song_id, lesson_id)` | The updated song |
+| `practice_open(song_id, options)` | The first `practice_status()`. Options, all of which can be left out: `start_s` and `end_s`, `speed_pct`, `chord_mode`, `hands_free`, `loop` |
+| `practice_status()` | How practice is going, below |
+| `practice_do(action, speed_pct)` | The new status. Actions: `play`, `pause`, `restart`, `go_back`, `slower`, `faster`, `set_speed`, `finish` |
+| `star_take(song_id, take_id, starred)`, `delete_take(song_id, take_id)` | The updated song |
+| `listen_open(song_id, take_id, way_to_listen)`, `listen_status()` | `state` (`loading`, `playing`, `paused`, `finished`, or `stopped`), `time_s`, `duration_s`, `way_to_listen`, `error` |
+| `listen_do(action, value)`, `listen_close()` | Actions: `play`, `pause`, `seek` (to a second), `listen_to` (another way, from the same moment) |
+| `get_settings()`, `save_settings(changes)` | The settings, plus the speeds and chord settings to pick from |
+
+`continue` and `next_up` can be passed to `practice_open` as the options, as they are. `next_up` is the first part with a best score under 80%. Show `best_speed_pct` and `best_chord_mode` next to a best score, because it can come from an easier run.
+
+The practice status:
+
+- `state`: `loading`, `waiting`, `playing`, `paused`, or `finished`. `reason` says why it waits, as in a hands-free session below. `loading` also shows for a moment between two loops
+- `song_time_s`, `speed_pct`, `getting_ready`, `pieces`, `piece`, `next_note_ids`, `stops`, and `go_backs`, as in a hands-free session
+- `grades` (note id to grade) and `hit_pct` for this time through
+- `runs`: every finished time through, as saved in the history, plus the `take_id` of its recording
+- `faster_speed_pct`: the speed to offer after the last run, or `null`. To say yes, call `set_speed` and then `restart`, so the new speed starts with a fresh try
+- `suggested_latency_ms`: the latency setting that would put the last run's timing in the middle. Only suggest it if the player felt on time
+- `error` (practice has ended) and `save_problem` (practice goes on, but a run was not saved)
+
+Restart throws the current try away. Finishing early saves what was played. A run that was paused, went back, or changed speed is saved as `waited`, so it never counts as a best score.
+
 ### Owner decides
 
 Decided so far:
@@ -347,7 +384,7 @@ Decided so far:
   - `pieces`: the section cut into pieces of about 2 to 4 seconds, each with `start_s`, `end_s`, `hit_pct`, and `state` (`new`, `clean`, or `missed`). `piece` is the current one, and `next_note_ids` are the notes that start it. Charts have no bars, so pieces are what the song goes back by
   - `stops`, `go_backs`, `score` (the latest try at every note), `first_try_hit_pct`, `finished`, and `error`
 - **Recorded guitar** (`recorded_guitar` → `live_practice`, `live_hands_free`): mono float32 samples at the backing track's rate, starting when the track does. `load_in_step` makes it from any audio file. The status of both kinds of run says `from_recording`, so a screen can show that the guitar isn't live.
-- **Settings file** (`settings`): `{"schema_version": 1, "latency_ms": 0.0, "record_practice": true}`. The caller says where it lives. `latency_ms` is extra delay on top of what the audio driver reports, from -500 to 500. `record_practice` is whether runs are recorded. If the file is damaged, recording is off.
+- **Settings file** (`settings`): `{"schema_version": 1, "latency_ms": 0.0, "record_practice": true, "hands_free": false}`. The caller says where it lives. `latency_ms` is extra delay on top of what the audio driver reports, from -500 to 500. `record_practice` is whether runs are recorded. `hands_free` is whether practice waits for the player by itself. If the file is damaged, recording is off.
 
 Still open:
 

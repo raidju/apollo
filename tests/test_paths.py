@@ -35,3 +35,9 @@ def test_packaged_and_moved_out_of_the_project(tmp_path, monkeypatch) -> None:
     pretend_packaged(monkeypatch, tmp_path / "Desktop" / "ApolloPreview.exe")
     assert paths.songs_root() == paths.user_data_dir() / "songs"
     assert jobs._find_ml_python() is None
+
+
+def test_settings_are_kept_next_to_the_songs(monkeypatch, tmp_path) -> None:
+    assert paths.settings_file() == pathlib.Path("settings.json")
+    monkeypatch.setattr(paths, "songs_root", lambda: tmp_path / "songs")
+    assert paths.settings_file() == tmp_path / "settings.json"

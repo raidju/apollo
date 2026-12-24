@@ -138,7 +138,13 @@ class LiveHandsFree:
 
     def restart(self) -> None:
         """Back to the beginning, with a new score. Waits for the first note."""
-        self._do(self._practice.restart)
+
+        def start_over(now_s: float) -> None:
+            self._practice.restart(now_s)
+            if self.recorder is not None:
+                self.recorder.start_over()
+
+        self._do(start_over)
 
     def go_back(self) -> None:
         """Back one piece. Waits for the first note of it."""
@@ -182,6 +188,18 @@ class LiveHandsFree:
                 "score": practice.score().to_dict(),
                 "first_try_hit_pct": practice.first_try_score().hit_pct,
             }
+
+    @property
+    def is_over(self) -> bool:
+        """True once practice has ended. Much quicker than asking for the status."""
+        with self._lock:
+            return self._ended or self._practice.state == FINISHED
+
+    @property
+    def is_waiting(self) -> bool:
+        """True while the song is ready and waits for the player's first note."""
+        with self._lock:
+            return self._practice.state == WAITING and self._track_ready()
 
     @property
     def score(self) -> SessionScore:

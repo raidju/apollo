@@ -28,6 +28,7 @@
 - **Practice history** — every run of `python -m apollo practice` is saved in the song's `history.json` with its date, section, speed, and score. `src/apollo/history.py` works out each section's best score, the song's score, the last run, and accuracy by day. No screen shows them yet. Tested in `tests/test_history.py`.
 - **Recording practice** — every run of `python -m apollo practice` saves the player's own sound, and each song keeps its 5 newest recordings plus any starred ones. `uv run python -m apollo.listen_back SONG_ID` lists them, and `--take 1 --hear full_song --save OUT.wav` mixes one to listen to: `full_song`, `just_me`, or `band` (original guitar taken out). `uv run python -m apollo record off` turns recording off. Not on a screen yet, and not tried with a real guitar. `just_me` needs headphones or a cable, or the mic also hears the song. Tested in `tests/test_takes.py`.
 - **Offer of a faster speed** — after three clean runs in a row of the same section at the same speed, `history.faster_speed_offer` gives the next speed up, for a "Ready for 80%?" message. A clean run needs 85% of the notes hit, or down to 70% the more of them are in chords, because Apollo misses some chords that were played right. On 120 GuitarSet recordings played correctly, 97% of solos and 78% of strummed ones reached that in one run. With a fifth of the notes left out, 10% and 28% did. Not on a screen yet. Tested in `tests/test_history.py`.
+- **Everything the new screens need from Python** — `src/apollo/ui/api.py` connects song parts, best scores, Continue, looped and hands-free practice, all seven speeds, simpler chords, the faster speed offer, recordings, lessons, and settings to the new window. `src/apollo/session.py` runs a practice session and saves each loop. The screens that call them are not built yet. Tested against a pretend sound card, not with a real guitar, in `tests/test_session.py`, `tests/test_take_player.py`, `tests/test_overview.py`, and `tests/test_ui_practice.py`.
 - **Latency setting** — `uv run python -m apollo latency 40` saves this computer's extra audio delay in `settings.json`. Tested in `tests/test_settings.py`.
 - **Songs without a guitar** — when the guitar track is nearly silent, the chart is made from the track that holds the lead, such as a synth (`src/apollo/lead_track.py`).
 - **Low tunings** — a song that keeps going below low E gets a chart in the matching tuning, from Eb standard down to Drop A (`src/apollo/tuning.py`). Setting `low_note_mode` to `shift` keeps standard tuning and moves the low notes up an octave instead.
@@ -38,8 +39,8 @@
 
 ## What's next
 
-- **Slow-down and looping screens** — the logic is done; the controls to pick a speed, drag a section, and open a lesson are not built.
-- **Play-along screen** — live scoring works from the command line but has no screen yet. "Score my playing" in the old Chart tab stays disabled.
+- **Slow-down and looping screens** — the logic is done and connected to the window; the controls to pick a speed, drag a section, and open a lesson are not built.
+- **Play-along screen** — live scoring works from the command line and is connected to the window, but has no screen yet. "Score my playing" in the old Chart tab stays disabled.
 - **Real-guitar check** — scoring has been checked on recordings of real guitars, but live play-along has not been tried with a guitar, a mic, and headphones.
 - **Hands-free practice with a real guitar** — tried on recordings only. It needs headphones or a cable: through speakers, the mic hears the song and may not notice the player stopping.
 - **Automatic calibration** — the latency setting is typed in by hand for now.
