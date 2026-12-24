@@ -45,6 +45,13 @@ def show_steady_note(tuner: Tuner, midi: float, count: int = 20):
     return display
 
 
+def test_the_strings_are_tuned_to_the_right_notes() -> None:
+    # Written out here on purpose, so a typo in the app's own list is caught.
+    assert STANDARD_TUNING == [40, 45, 50, 55, 59, 64]
+    names = [show_steady_note(Tuner(), midi).note_name for midi in STANDARD_TUNING]
+    assert names == ["E2", "A2", "D3", "G3", "B3", "E4"]
+
+
 def test_every_open_string_is_steady_once_settled() -> None:
     for string, midi in enumerate(STANDARD_TUNING):
         silence = np.zeros(SAMPLE_RATE // 4, dtype=np.float32)

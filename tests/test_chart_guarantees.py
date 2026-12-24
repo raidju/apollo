@@ -7,6 +7,7 @@ import pathlib
 from collections import defaultdict
 
 from apollo.chart import (
+    _assign_string_fret,
     _drop_out_of_range,
     _drop_short_or_quiet,
     _drop_octave_doubles,
@@ -135,6 +136,23 @@ def test_octave_played_together_is_kept():
     low = _ev(midi=45, amplitude=0.6)
     high = _ev(midi=57, start=0.01, amplitude=0.5)      # too loud to be an overtone
     assert _drop_octave_doubles([low, high]) == [low, high]
+
+
+def test_quiet_octave_in_a_power_chord_is_kept():
+    root, fifth = _ev(midi=40, amplitude=0.9), _ev(midi=47, amplitude=0.8)
+    octave = _ev(midi=52, amplitude=0.35)
+    assert _drop_octave_doubles([root, fifth, octave]) == [root, fifth, octave]
+    assert _drop_octave_doubles([root, octave]) == [root]
+
+
+def test_the_hand_moves_at_most_four_frets_when_it_can():
+    # E4 can be played on fret 0, 5, 9, 14, 19 or 24.
+    tuning = [40, 45, 50, 55, 59, 64]
+    fret_after = {
+        prev_fret: _assign_string_fret(64, prev_fret, {}, 0.0, tuning)[1]
+        for prev_fret in (0, 9, 10, 14)
+    }
+    assert fret_after == {0: 0, 9: 5, 10: 9, 14: 14}
 
 
 def test_quieter_note_under_a_louder_octave_is_dropped():

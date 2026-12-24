@@ -39,3 +39,5 @@ def test_silly_values_are_limited(tmp_path) -> None:
     path = tmp_path / "settings.json"
     save_settings(Settings(latency_ms=99999), path)
     assert load_settings(path).latency_ms == 500.0
+    save_settings(Settings(latency_ms=-99999), path)
+    assert load_settings(path).latency_ms == -500.0

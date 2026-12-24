@@ -201,6 +201,14 @@ def test_the_same_run_can_start_again_for_a_loop(sound_card, backing) -> None:
     assert all(stream.closed for stream in sound_card.opened)
 
 
+def test_closing_the_app_does_not_wait_for_practice(sound_card, backing) -> None:
+    practice = LivePractice(make_chart(RIFF), backing)
+    assert practice.start() is None
+    practice.stop()
+    # Only daemon threads let Python exit while they are still running.
+    assert practice._listener.daemon
+
+
 def test_unplugging_mid_song_is_reported(sound_card, backing, monkeypatch) -> None:
     monkeypatch.setattr(sound_card, "unplug_after_s", 2.0)
     status = run_to_end(LivePractice(make_chart(RIFF), backing))
