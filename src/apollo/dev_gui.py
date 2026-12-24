@@ -47,21 +47,21 @@ COLORS: dict[str, str] = {
 
 FONT_FAMILY = "Segoe UI"
 PIXELS_PER_SECOND = 120  # chart x-axis scale
-LEFT_MARGIN = 60         # chart: pixels for string labels on left
-STRING_SPACING = 30      # chart: vertical pixels between strings
-CHART_TOP_MARGIN = 50    # chart: y coordinate of the topmost string line
-NOTE_BAR_HEIGHT = 5      # chart: half-height of note rectangles
+LEFT_MARGIN = 60  # chart: pixels for string labels on left
+STRING_SPACING = 30  # chart: vertical pixels between strings
+CHART_TOP_MARGIN = 50  # chart: y coordinate of the topmost string line
+NOTE_BAR_HEIGHT = 5  # chart: half-height of note rectangles
 
 SAMPLE_RATE = 44100
-FRAME_SIZE = 4096    # samples fed to pitch.detect() each poll
-BLOCK_SIZE = 2048    # sounddevice callback blocksize
-POLL_MS = 50         # tuner timer interval ms
-PREP_POLL_MS = 500   # songs-tab prep polling interval ms
-PREP_ANIM_MS = 40    # songs-tab progress bar animation frame interval ms
+FRAME_SIZE = 4096  # samples fed to pitch.detect() each poll
+BLOCK_SIZE = 2048  # sounddevice callback blocksize
+POLL_MS = 50  # tuner timer interval ms
+PREP_POLL_MS = 500  # songs-tab prep polling interval ms
+PREP_ANIM_MS = 40  # songs-tab progress bar animation frame interval ms
 PREP_SHIMMER_STEP = 0.025  # fraction of a segment the moving stripe travels per frame
-PREP_BAR_HEIGHT = 28       # progress bar height in pixels
-PREP_SEGMENT_GAP = 4       # pixels between progress bar segments
-PLAY_POLL_MS = 30    # chart playback timer interval ms
+PREP_BAR_HEIGHT = 28  # progress bar height in pixels
+PREP_SEGMENT_GAP = 4  # pixels between progress bar segments
+PLAY_POLL_MS = 30  # chart playback timer interval ms
 
 STRING_NAMES = ["low E", "A", "D", "G", "B", "high e"]
 
@@ -93,12 +93,14 @@ _STAGE_SYMBOLS = {
 # The three prep steps run by jobs, in order:
 # (stage key in song.json, short segment label, caption wording, hint for the user)
 PREP_STEPS = [
-    ("separate", "Split instruments", "Splitting instruments",
-     "Longest step, usually a few minutes."),
-    ("transcribe", "Find notes", "Finding the notes",
-     "Much quicker than splitting."),
-    ("chart", "Build chart", "Building the chart",
-     "Last step, takes a few seconds."),
+    (
+        "separate",
+        "Split instruments",
+        "Splitting instruments",
+        "Longest step, usually a few minutes.",
+    ),
+    ("transcribe", "Find notes", "Finding the notes", "Much quicker than splitting."),
+    ("chart", "Build chart", "Building the chart", "Last step, takes a few seconds."),
 ]
 
 _PREP_SEGMENT_COLORS = {
@@ -157,9 +159,7 @@ def play_line_seconds(elapsed_s: float, duration_s: float) -> float | None:
 def active_note_ids(chart: dict, t: float) -> set[int]:
     """Return ids of notes whose interval contains time t."""
     return {
-        note["id"]
-        for note in chart["notes"]
-        if note["start_s"] <= t < note["end_s"]
+        note["id"] for note in chart["notes"] if note["start_s"] <= t < note["end_s"]
     }
 
 
@@ -180,6 +180,7 @@ def list_songs(store: SongStore) -> list[dict]:
 
 def stage_row(song: dict, target: str) -> tuple[str, ...]:
     """Return the display values for one Treeview row."""
+
     def sym(val: str) -> str:
         """The symbol for one prep step, or a dot for one it does not know."""
         return _STAGE_SYMBOLS.get(val, "·")
@@ -285,31 +286,39 @@ class TunerTab:
         self._btn.grid(row=0, column=0, pady=(24, 8))
 
         self._err_label = tk.Label(
-            parent, text="",
+            parent,
+            text="",
             font=(FONT_FAMILY, 10),
-            bg=COLORS["bg"], fg=COLORS["red"],
+            bg=COLORS["bg"],
+            fg=COLORS["red"],
             wraplength=500,
         )
         self._err_label.grid(row=1, column=0, padx=20)
 
         self._note_label = tk.Label(
-            parent, text="—",
+            parent,
+            text="—",
             font=(FONT_FAMILY, 72, "bold"),
-            bg=COLORS["bg"], fg=COLORS["fg"],
+            bg=COLORS["bg"],
+            fg=COLORS["fg"],
         )
         self._note_label.grid(row=2, column=0, pady=(10, 0))
 
         self._cents_label = tk.Label(
-            parent, text="",
+            parent,
+            text="",
             font=(FONT_FAMILY, 18),
-            bg=COLORS["bg"], fg=COLORS["fg_dim"],
+            bg=COLORS["bg"],
+            fg=COLORS["fg_dim"],
         )
         self._cents_label.grid(row=3, column=0)
 
         self._string_label = tk.Label(
-            parent, text="",
+            parent,
+            text="",
             font=(FONT_FAMILY, 14),
-            bg=COLORS["bg"], fg=COLORS["fg_dim"],
+            bg=COLORS["bg"],
+            fg=COLORS["fg_dim"],
         )
         self._string_label.grid(row=4, column=0, pady=(0, 12))
 
@@ -328,10 +337,14 @@ class TunerTab:
         self._chips: list[tk.Label] = []
         for i, label in enumerate(["E", "A", "D", "G", "B", "e"]):
             chip = tk.Label(
-                chip_frame, text=label, width=4,
+                chip_frame,
+                text=label,
+                width=4,
                 font=(FONT_FAMILY, 11, "bold"),
-                bg=COLORS["surface"], fg=COLORS["fg_dim"],
-                padx=6, pady=4,
+                bg=COLORS["surface"],
+                fg=COLORS["fg_dim"],
+                padx=6,
+                pady=4,
             )
             chip.grid(row=0, column=i, padx=3)
             self._chips.append(chip)
@@ -450,8 +463,12 @@ class TunerTab:
 
         # Track bar
         c.create_rectangle(
-            pad, mid_y - 2, w - pad, mid_y + 2,
-            fill=COLORS["surface2"], outline="",
+            pad,
+            mid_y - 2,
+            w - pad,
+            mid_y + 2,
+            fill=COLORS["surface2"],
+            outline="",
         )
 
         # Tick marks at -50, -25, 0, +25, +50
@@ -460,17 +477,27 @@ class TunerTab:
             tick_h = 10 if mark == 0 else 5
             tick_w = 2 if mark == 0 else 1
             c.create_line(
-                mx, mid_y - tick_h, mx, mid_y + tick_h,
-                fill=COLORS["fg_dim"], width=tick_w,
+                mx,
+                mid_y - tick_h,
+                mx,
+                mid_y + tick_h,
+                fill=COLORS["fg_dim"],
+                width=tick_w,
             )
 
         # Needle triangle
-        nx = pad + (cents_to_needle_x(cents, track_w) if cents is not None else track_w // 2)
+        nx = pad + (
+            cents_to_needle_x(cents, track_w) if cents is not None else track_w // 2
+        )
         c.create_polygon(
-            nx, pad,
-            nx - 7, h - pad,
-            nx + 7, h - pad,
-            fill=color, outline="",
+            nx,
+            pad,
+            nx - 7,
+            h - pad,
+            nx + 7,
+            h - pad,
+            fill=color,
+            outline="",
         )
 
     def close(self) -> None:
@@ -502,31 +529,39 @@ class PrepProgress:
         self._frame.columnconfigure(0, weight=1)
 
         self._title_label = tk.Label(
-            self._frame, text="",
+            self._frame,
+            text="",
             font=(FONT_FAMILY, 10, "bold"),
-            bg=COLORS["bg"], fg=COLORS["fg"],
+            bg=COLORS["bg"],
+            fg=COLORS["fg"],
             anchor="w",
         )
         self._title_label.grid(row=0, column=0, sticky="ew")
 
         self._canvas = tk.Canvas(
-            self._frame, height=PREP_BAR_HEIGHT,
-            bg=COLORS["bg"], highlightthickness=0,
+            self._frame,
+            height=PREP_BAR_HEIGHT,
+            bg=COLORS["bg"],
+            highlightthickness=0,
         )
         self._canvas.grid(row=1, column=0, sticky="ew", pady=4)
         self._canvas.bind("<Configure>", lambda _event: self._draw())
 
         self._caption_label = tk.Label(
-            self._frame, text="",
+            self._frame,
+            text="",
             font=(FONT_FAMILY, 10),
-            bg=COLORS["bg"], fg=COLORS["fg_dim"],
+            bg=COLORS["bg"],
+            fg=COLORS["fg_dim"],
             anchor="w",
         )
         self._caption_label.grid(row=2, column=0, sticky="ew")
 
     def place(self, row: int) -> None:
         """Grid the progress area into its parent, then hide it until prep starts."""
-        self._frame.grid(row=row, column=0, columnspan=2, sticky="ew", padx=10, pady=(0, 6))
+        self._frame.grid(
+            row=row, column=0, columnspan=2, sticky="ew", padx=10, pady=(0, 6)
+        )
         self._frame.grid_remove()
 
     def start(self, song_title: str) -> None:
@@ -570,8 +605,12 @@ class PrepProgress:
     def _draw_segment(self, left: float, right: float, state: str, label: str) -> None:
         """Draw one step: coloured block, moving stripe if running, then its label."""
         self._canvas.create_rectangle(
-            left, 0, right, PREP_BAR_HEIGHT,
-            fill=_PREP_SEGMENT_COLORS.get(state, COLORS["surface2"]), outline="",
+            left,
+            0,
+            right,
+            PREP_BAR_HEIGHT,
+            fill=_PREP_SEGMENT_COLORS.get(state, COLORS["surface2"]),
+            outline="",
         )
         if state == "running":
             self._draw_shimmer(left, right)
@@ -579,9 +618,11 @@ class PrepProgress:
         symbol = _STAGE_SYMBOLS.get(state, "·")
         text_color = COLORS["fg_dim"] if state == "pending" else COLORS["bg"]
         self._canvas.create_text(
-            (left + right) / 2, PREP_BAR_HEIGHT / 2,
+            (left + right) / 2,
+            PREP_BAR_HEIGHT / 2,
             text=f"{symbol}  {label}",
-            fill=text_color, font=(FONT_FAMILY, 9, "bold"),
+            fill=text_color,
+            font=(FONT_FAMILY, 9, "bold"),
         )
 
     def _draw_shimmer(self, left: float, right: float) -> None:
@@ -595,8 +636,12 @@ class PrepProgress:
         clipped_right = min(right, stripe_right)
         if clipped_right > clipped_left:
             self._canvas.create_rectangle(
-                clipped_left, 0, clipped_right, PREP_BAR_HEIGHT,
-                fill=_PREP_SHIMMER_COLOR, outline="",
+                clipped_left,
+                0,
+                clipped_right,
+                PREP_BAR_HEIGHT,
+                fill=_PREP_SHIMMER_COLOR,
+                outline="",
             )
 
 
@@ -649,14 +694,18 @@ class SongsTab:
         ).grid(row=0, column=1, padx=4)
 
         self._prep_btn = ttk.Button(
-            btn_frame, text="Prep selected",
-            command=self._start_prep, state="disabled",
+            btn_frame,
+            text="Prep selected",
+            command=self._start_prep,
+            state="disabled",
         )
         self._prep_btn.grid(row=0, column=2, padx=8)
 
         self._chart_btn = ttk.Button(
-            btn_frame, text="Open in Chart tab",
-            command=self._open_in_chart, state="disabled",
+            btn_frame,
+            text="Open in Chart tab",
+            command=self._open_in_chart,
+            state="disabled",
         )
         self._chart_btn.grid(row=0, column=3, padx=8)
 
@@ -708,7 +757,8 @@ class SongsTab:
         for song in self._songs:
             row = stage_row(song, "guitar")
             self._tree.insert(
-                "", "end",
+                "",
+                "end",
                 iid=song["song_id"],
                 values=row,
                 tags=(self._row_tag(song),),
@@ -727,11 +777,11 @@ class SongsTab:
         song = self._find_song(song_id)
         if song is None:
             return
-        prep_ok = self._proc is None or getattr(self._proc, "exitcode", None) is not None
-        self._prep_btn.config(state="normal" if prep_ok else "disabled")
-        chart_done = (
-            song.get("stages", {}).get("chart", {}).get("guitar") == "done"
+        prep_ok = (
+            self._proc is None or getattr(self._proc, "exitcode", None) is not None
         )
+        self._prep_btn.config(state="normal" if prep_ok else "disabled")
+        chart_done = song.get("stages", {}).get("chart", {}).get("guitar") == "done"
         self._chart_btn.config(state="normal" if chart_done else "disabled")
 
     def _find_song(self, song_id: str) -> dict | None:
@@ -790,7 +840,8 @@ class SongsTab:
             stages = song.get("stages", {})
             running_stage = next(
                 (
-                    k for k in ("separate", "transcribe", "chart")
+                    k
+                    for k in ("separate", "transcribe", "chart")
                     if stages.get(k) == "running"
                     or (
                         isinstance(stages.get(k), dict)
@@ -886,13 +937,16 @@ class ChartTab:
         parent.rowconfigure(1, weight=1)
 
         self._info_label = tk.Label(
-            parent, text="No chart loaded.",
+            parent,
+            text="No chart loaded.",
             font=(FONT_FAMILY, 11),
-            bg=COLORS["bg"], fg=COLORS["fg_dim"],
+            bg=COLORS["bg"],
+            fg=COLORS["fg_dim"],
             anchor="w",
         )
-        self._info_label.grid(row=0, column=0, columnspan=2, sticky="ew",
-                               padx=10, pady=(8, 2))
+        self._info_label.grid(
+            row=0, column=0, columnspan=2, sticky="ew", padx=10, pady=(8, 2)
+        )
 
         canvas_h = CHART_TOP_MARGIN + 5 * STRING_SPACING + 40
         self._canvas = tk.Canvas(
@@ -903,22 +957,22 @@ class ChartTab:
         )
         self._canvas.grid(row=1, column=0, sticky="nsew", padx=(10, 0), pady=4)
 
-        hscroll = ttk.Scrollbar(
-            parent, orient="horizontal", command=self._canvas.xview
-        )
+        hscroll = ttk.Scrollbar(parent, orient="horizontal", command=self._canvas.xview)
         hscroll.grid(row=2, column=0, columnspan=2, sticky="ew", padx=10)
         self._canvas.configure(xscrollcommand=hscroll.set)
 
         btn_frame = ttk.Frame(parent)
         btn_frame.grid(row=3, column=0, columnspan=2, sticky="ew", padx=10, pady=8)
 
-        ttk.Button(
-            btn_frame, text="Load sample chart", command=self._load_sample
-        ).grid(row=0, column=0, padx=(0, 8))
+        ttk.Button(btn_frame, text="Load sample chart", command=self._load_sample).grid(
+            row=0, column=0, padx=(0, 8)
+        )
 
         self._play_btn = ttk.Button(
-            btn_frame, text="Play backing",
-            command=self._toggle_play, state="disabled",
+            btn_frame,
+            text="Play backing",
+            command=self._toggle_play,
+            state="disabled",
         )
         self._play_btn.grid(row=0, column=1, padx=8)
 
@@ -929,9 +983,11 @@ class ChartTab:
         ).grid(row=0, column=2, padx=8)
 
         self._short_label = tk.Label(
-            parent, text="",
+            parent,
+            text="",
             font=(FONT_FAMILY, 10),
-            bg=COLORS["bg"], fg=COLORS["fg_dim"],
+            bg=COLORS["bg"],
+            fg=COLORS["fg_dim"],
         )
         self._short_label.grid(row=4, column=0, columnspan=2, sticky="w", padx=10)
 
@@ -972,6 +1028,7 @@ class ChartTab:
 
         try:
             import soundfile as sf  # lazy: check length for short-chart warning
+
             info = sf.info(str(backing_path))
             if max_end > 0 and max_end < info.duration * 0.3:
                 self._short_label.config(
@@ -1000,13 +1057,20 @@ class ChartTab:
         for i, label in enumerate(string_labels(self._chart["tuning"])):
             y = string_to_y(i)
             c.create_line(
-                LEFT_MARGIN - 5, y, self._canvas_w, y,
-                fill=COLORS["fg_dim"], width=1,
+                LEFT_MARGIN - 5,
+                y,
+                self._canvas_w,
+                y,
+                fill=COLORS["fg_dim"],
+                width=1,
             )
             c.create_text(
-                LEFT_MARGIN - 8, y,
-                text=label, anchor="e",
-                fill=STRING_COLORS[i], font=(FONT_FAMILY, 9),
+                LEFT_MARGIN - 8,
+                y,
+                text=label,
+                anchor="e",
+                fill=STRING_COLORS[i],
+                font=(FONT_FAMILY, 9),
             )
 
         # Time marks every second
@@ -1015,12 +1079,21 @@ class ChartTab:
             x = time_to_x(float(s))
             top_y = CHART_TOP_MARGIN - 15
             c.create_line(
-                x, top_y, x, CHART_TOP_MARGIN + 5 * STRING_SPACING + 10,
-                fill=COLORS["surface2"], width=1, dash=(2, 4),
+                x,
+                top_y,
+                x,
+                CHART_TOP_MARGIN + 5 * STRING_SPACING + 10,
+                fill=COLORS["surface2"],
+                width=1,
+                dash=(2, 4),
             )
             c.create_text(
-                x, top_y - 2, text=str(s), anchor="s",
-                fill=COLORS["fg_dim"], font=(FONT_FAMILY, 8),
+                x,
+                top_y - 2,
+                text=str(s),
+                anchor="s",
+                fill=COLORS["fg_dim"],
+                font=(FONT_FAMILY, 8),
             )
 
         # Notes
@@ -1031,14 +1104,21 @@ class ChartTab:
             color = STRING_COLORS[note["string"]]
             tag = f"note_{note['id']}"
             c.create_rectangle(
-                x1, y - NOTE_BAR_HEIGHT,
-                x2, y + NOTE_BAR_HEIGHT,
-                fill=color, outline="", tags=(tag,),
+                x1,
+                y - NOTE_BAR_HEIGHT,
+                x2,
+                y + NOTE_BAR_HEIGHT,
+                fill=color,
+                outline="",
+                tags=(tag,),
             )
             c.create_text(
-                x1 + 3, y,
-                text=str(note["fret"]), anchor="w",
-                fill=COLORS["bg"], font=(FONT_FAMILY, 8, "bold"),
+                x1 + 3,
+                y,
+                text=str(note["fret"]),
+                anchor="w",
+                fill=COLORS["bg"],
+                font=(FONT_FAMILY, 8, "bold"),
                 tags=(f"{tag}_txt",),
             )
 
@@ -1046,7 +1126,10 @@ class ChartTab:
         """Show the small sample chart that the tests use."""
         fixture = (
             pathlib.Path(__file__).resolve().parent.parent.parent
-            / "tests" / "fixtures" / "chart" / "guitar.json"
+            / "tests"
+            / "fixtures"
+            / "chart"
+            / "guitar.json"
         )
         if not fixture.exists():
             self._set_status(f"Sample chart not found: {fixture}")  # type: ignore[operator]
@@ -1092,6 +1175,7 @@ class ChartTab:
         """Stop the sound, then clear the play line."""
         try:
             import sounddevice as sd  # lazy
+
             sd.stop()
         except Exception:  # noqa: BLE001, S110
             pass
@@ -1135,20 +1219,23 @@ class ChartTab:
             self._canvas.coords(self._play_line_id, x, 0, x, canvas_h)
         else:
             self._play_line_id = self._canvas.create_line(
-                x, 0, x, canvas_h,
-                fill=COLORS["red"], width=2, tags=("play_line",),
+                x,
+                0,
+                x,
+                canvas_h,
+                fill=COLORS["red"],
+                width=2,
+                tags=("play_line",),
             )
         self._canvas.tag_raise("play_line")
 
         # Highlight notes the play line is crossing
         new_active = active_note_ids(self._chart, pos) if self._chart else set()
-        for note in (self._chart.get("notes", []) if self._chart else []):
+        for note in self._chart.get("notes", []) if self._chart else []:
             nid = note["id"]
             tag = f"note_{nid}"
             if nid in new_active and nid not in self._active_ids:
-                self._canvas.itemconfig(
-                    tag, fill=STRING_COLORS_BRIGHT[note["string"]]
-                )
+                self._canvas.itemconfig(tag, fill=STRING_COLORS_BRIGHT[note["string"]])
             elif nid not in new_active and nid in self._active_ids:
                 self._canvas.itemconfig(tag, fill=STRING_COLORS[note["string"]])
         self._active_ids = new_active
@@ -1268,17 +1355,23 @@ class App:
         header.columnconfigure(1, weight=1)
 
         tk.Label(
-            header, text="Apollo (preview)",
+            header,
+            text="Apollo (preview)",
             font=(FONT_FAMILY, 13, "bold"),
-            bg=COLORS["accent"], fg="#ffffff",
-            padx=14, pady=10,
+            bg=COLORS["accent"],
+            fg="#ffffff",
+            padx=14,
+            pady=10,
         ).grid(row=0, column=0, sticky="w")
 
         self._header_desc = tk.Label(
-            header, text="",
+            header,
+            text="",
             font=(FONT_FAMILY, 10),
-            bg=COLORS["accent"], fg="#cce4ff",
-            padx=14, pady=10,
+            bg=COLORS["accent"],
+            fg="#cce4ff",
+            padx=14,
+            pady=10,
         )
         self._header_desc.grid(row=0, column=1, sticky="e")
 
@@ -1316,8 +1409,12 @@ class App:
         self._chart_tab = ChartTab(chart_frame, root, set_status)
         self._tuner_tab = TunerTab(tuner_frame, root, set_status)
         self._songs_tab = SongsTab(
-            songs_frame, root, store,
-            self._chart_tab, self._notebook, chart_frame,
+            songs_frame,
+            root,
+            store,
+            self._chart_tab,
+            self._notebook,
+            chart_frame,
             set_status,
         )
 

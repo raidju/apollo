@@ -68,8 +68,7 @@ def start_prep(
         meipass = getattr(sys, "_MEIPASS", None)
         if meipass:
             env["PATH"] = os.pathsep.join(
-                p for p in env.get("PATH", "").split(os.pathsep)
-                if p != meipass
+                p for p in env.get("PATH", "").split(os.pathsep) if p != meipass
             )
         log_file = open(log_path, "a", encoding="utf-8", buffering=1)
         proc = subprocess.Popen(
@@ -123,7 +122,7 @@ def _find_ml_python() -> str | None:
         return None
     for rel in [
         pathlib.Path(".venv") / "Scripts" / "python.exe",  # Windows
-        pathlib.Path(".venv") / "bin" / "python",           # macOS/Linux
+        pathlib.Path(".venv") / "bin" / "python",  # macOS/Linux
     ]:
         if (root / rel).exists():
             return str(root / rel)
@@ -157,9 +156,9 @@ def _run_prep(song_id: str, target: str, store_root: pathlib.Path) -> None:
     store = SongStore(store_root)
 
     steps = [
-        ("separate",   lambda: separate(song_id, target, store),   None),
-        ("transcribe", lambda: transcribe(song_id, target, store),  target),
-        ("chart",      lambda: build_chart(song_id, target, store), target),
+        ("separate", lambda: separate(song_id, target, store), None),
+        ("transcribe", lambda: transcribe(song_id, target, store), target),
+        ("chart", lambda: build_chart(song_id, target, store), target),
     ]
 
     for stage_key, fn, sub in steps:

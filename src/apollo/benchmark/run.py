@@ -7,6 +7,7 @@ Every clip goes through the app's own prep code twice:
 Separated tracks are kept in benchmark_output/ and used again next time, because
 separation is the slow part. Use --fresh after changing separation or a clip.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -34,7 +35,9 @@ TARGET = "guitar"  # the app's chart, whichever track it decides to read it from
 MELODY_STEMS = ("guitar", "other", "piano", "bass", "vocals")
 
 
-def run_clip(recipe: ClipRecipe, store: SongStore, window_s: float, fresh: bool) -> dict:
+def run_clip(
+    recipe: ClipRecipe, store: SongStore, window_s: float, fresh: bool
+) -> dict:
     """Prep one clip both ways and return every measurement for it."""
     clip = make_clip(recipe)
     real_notes = clip.real_notes
@@ -46,7 +49,8 @@ def run_clip(recipe: ClipRecipe, store: SongStore, window_s: float, fresh: bool)
     song_id = f"{recipe.name}_full_song"
     if fresh or not store.stem_path(song_id, TARGET).exists():
         _write_audio(store.mix_path(song_id), clip.mix)
-        random.seed(0)  # separation starts at a random offset, which changes the notes found
+        # separation starts at a random offset, which changes the notes found
+        random.seed(0)
         separate(song_id, TARGET, store)
 
     def score(notes: list[dict]) -> NoteAccuracy:
@@ -65,7 +69,10 @@ def run_clip(recipe: ClipRecipe, store: SongStore, window_s: float, fresh: bool)
         "name": recipe.name,
         "style": recipe.style,
         "like": recipe.like,
-        "lead_alone": {"raw": _as_dict(score(lead_raw)), "chart": _as_dict(score(lead_chart))},
+        "lead_alone": {
+            "raw": _as_dict(score(lead_raw)),
+            "chart": _as_dict(score(lead_chart)),
+        },
         "full_song": by_stem,
         "picked_stem": find_source_stem(song_id, TARGET, store),
         "lead_share_by_stem": _lead_share_by_stem(clip, song_id, store),
@@ -73,7 +80,11 @@ def run_clip(recipe: ClipRecipe, store: SongStore, window_s: float, fresh: bool)
 
 
 def run_all(
-    recipes: list[ClipRecipe], output: pathlib.Path, window_s: float, fresh: bool, workers: int,
+    recipes: list[ClipRecipe],
+    output: pathlib.Path,
+    window_s: float,
+    fresh: bool,
+    workers: int,
 ) -> list[dict]:
     """Run several clips at once, each in its own process, and keep them in order."""
     # One thread per process, or the processes slow each other down.
@@ -82,17 +93,24 @@ def run_all(
     start_fresh_processes = multiprocessing.get_context("spawn")
     with ProcessPoolExecutor(workers, mp_context=start_fresh_processes) as pool:
         jobs = [
-            pool.submit(run_clip, recipe, SongStore(output), window_s, fresh) for recipe in recipes
+            pool.submit(run_clip, recipe, SongStore(output), window_s, fresh)
+            for recipe in recipes
         ]
         return [job.result() for job in jobs]
 
 
-def _find_notes(song_id: str, stem: str, store: SongStore) -> tuple[list[dict], list[dict]]:
+def _find_notes(
+    song_id: str, stem: str, store: SongStore
+) -> tuple[list[dict], list[dict]]:
     """Run the app's note finding and chart building. Returns (raw notes, chart notes)."""
-    store.write_song(song_id, {"schema_version": 1, "song_id": song_id, "low_note_mode": "drop"})
+    store.write_song(
+        song_id, {"schema_version": 1, "song_id": song_id, "low_note_mode": "drop"}
+    )
     transcribe(song_id, stem, store)
     build_chart(song_id, stem, store)
-    return store.read_notes(song_id, stem)["events"], store.read_chart(song_id, stem)["notes"]
+    return store.read_notes(song_id, stem)["events"], store.read_chart(song_id, stem)[
+        "notes"
+    ]
 
 
 def _lead_share_by_stem(clip: Clip, song_id: str, store: SongStore) -> dict[str, float]:
@@ -136,8 +154,12 @@ def _as_dict(accuracy: NoteAccuracy) -> dict:
 
 def print_results(results: list[dict]) -> None:
     """Print a table with one line per style."""
-    print("\nScore runs from 0 to 100. 'heard' is how many real notes the note finder got right;")
-    print("'charted' is how many are right in the finished guitar chart. 'picked' is the track")
+    print(
+        "\nScore runs from 0 to 100. 'heard' is how many real notes the note finder got right;"
+    )
+    print(
+        "'charted' is how many are right in the finished guitar chart. 'picked' is the track"
+    )
     print("the app read that chart from.\n")
     print(
         f"{'':<30}{'':>6} |{'lead alone':^22} |{"full song, app's guitar chart":^50} |"
@@ -172,14 +194,30 @@ def _result_line(row: dict) -> str:
 
 def main() -> None:
     """The command line for the benchmark."""
-    parser = argparse.ArgumentParser(description="Measure note finding in different styles of music.")
-    parser.add_argument("--output", type=pathlib.Path, default=pathlib.Path("benchmark_output"))
-    parser.add_argument("--only", nargs="+", metavar="CLIP", help="run just these clips")
-    parser.add_argument("--fresh", action="store_true", help="separate every clip again")
-    parser.add_argument("--window-ms", type=float, default=1000 * DEFAULT_WINDOW_S,
-                        help="how far off in time a note may be and still count")
-    parser.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1),
-                        help="clips to run at once (each needs about 1.5 GB of memory)")
+    parser = argparse.ArgumentParser(
+        description="Measure note finding in different styles of music."
+    )
+    parser.add_argument(
+        "--output", type=pathlib.Path, default=pathlib.Path("benchmark_output")
+    )
+    parser.add_argument(
+        "--only", nargs="+", metavar="CLIP", help="run just these clips"
+    )
+    parser.add_argument(
+        "--fresh", action="store_true", help="separate every clip again"
+    )
+    parser.add_argument(
+        "--window-ms",
+        type=float,
+        default=1000 * DEFAULT_WINDOW_S,
+        help="how far off in time a note may be and still count",
+    )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=min(4, os.cpu_count() or 1),
+        help="clips to run at once (each needs about 1.5 GB of memory)",
+    )
     args = parser.parse_args()
 
     names = [recipe.name for recipe in RECIPES]
@@ -187,8 +225,12 @@ def main() -> None:
     if unknown:
         parser.error(f"unknown clip {unknown[0]}. Choose from: {', '.join(names)}")
 
-    recipes = [recipe for recipe in RECIPES if not args.only or recipe.name in args.only]
-    results = run_all(recipes, args.output, args.window_ms / 1000, args.fresh, args.workers)
+    recipes = [
+        recipe for recipe in RECIPES if not args.only or recipe.name in args.only
+    ]
+    results = run_all(
+        recipes, args.output, args.window_ms / 1000, args.fresh, args.workers
+    )
 
     print_results(results)
     results_path = args.output / "results.json"

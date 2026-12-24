@@ -7,6 +7,7 @@ app.py: opens Apollo's window.
 The window shows web/index.html. Python and the page talk through the
 Api object in api.py.
 """
+
 from __future__ import annotations
 
 import os
@@ -16,7 +17,7 @@ from apollo.paths import songs_root
 from apollo.ui.api import Api
 
 WEB_DIR = pathlib.Path(__file__).parent / "web"
-BACKGROUND = "#0d0b1e"   # same as --ground in tokens.css, so there is no white flash
+BACKGROUND = "#0d0b1e"  # same as --ground in tokens.css, so there is no white flash
 
 
 def main(self_check: str | None = None) -> None:

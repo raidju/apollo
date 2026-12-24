@@ -4,6 +4,7 @@ On the guitar track, a note whose start is only faintly heard is left out.
 
 The note finder itself is replaced here, so these tests run without the ML extras.
 """
+
 import sys
 from types import ModuleType, SimpleNamespace
 
@@ -45,7 +46,9 @@ def listens(monkeypatch):
 
 
 def _notes(pitches: list[int], step_s: float) -> list[tuple]:
-    return [(i * step_s, (i + 0.8) * step_s, midi, 0.6) for i, midi in enumerate(pitches)]
+    return [
+        (i * step_s, (i + 0.8) * step_s, midi, 0.6) for i, midi in enumerate(pitches)
+    ]
 
 
 def _written(store, target="guitar") -> list[tuple]:
@@ -54,7 +57,7 @@ def _written(store, target="guitar") -> list[tuple]:
 
 
 def test_low_song_uses_the_notes_heard_an_octave_higher(store, listens):
-    heard_wrong = [36, 55, 36, 55, 36, 43]   # two open low strings heard as 55
+    heard_wrong = [36, 55, 36, 55, 36, 43]  # two open low strings heard as 55
     really_played = [36, 36, 36, 36, 36, 43]
     listens.notes = [
         _notes(heard_wrong, 1.0),
@@ -62,7 +65,9 @@ def test_low_song_uses_the_notes_heard_an_octave_higher(store, listens):
     ]
     transcribe("song", "guitar", store)
 
-    assert listens.lengths_s == pytest.approx([SONG_LENGTH_S, SONG_LENGTH_S / 2], abs=0.01)
+    assert listens.lengths_s == pytest.approx(
+        [SONG_LENGTH_S, SONG_LENGTH_S / 2], abs=0.01
+    )
     assert _written(store) == [
         (round(start, 3), round(end, 3), midi)
         for start, end, midi, _loudness in _notes(really_played, 1.0)
@@ -94,7 +99,11 @@ def basic_pitch(monkeypatch):
     note_starts = {40: 0.9, 45: 0.65, 52: 0.55}  # how sure it is of each start
 
     def fake_predict(path, model, onset_threshold=0.5, **_settings):
-        sure = [midi for midi, sureness in note_starts.items() if sureness >= onset_threshold]
+        sure = [
+            midi
+            for midi, sureness in note_starts.items()
+            if sureness >= onset_threshold
+        ]
         return None, None, _notes(sure, 1.0)
 
     package = ModuleType("basic_pitch")

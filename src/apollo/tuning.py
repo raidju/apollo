@@ -4,6 +4,7 @@ A guitar in standard tuning can't go below low E (MIDI 40). When a song keeps
 playing lower notes than that, the guitar was tuned down, so the chart has to
 use a lower tuning. Notes are never moved to another octave here.
 """
+
 from __future__ import annotations
 
 STANDARD = [40, 45, 50, 55, 59, 64]  # string 0 (low E) to string 5 (high e)
@@ -22,8 +23,8 @@ _LOW_TUNINGS = {
 }
 
 # A few low notes are usually bass or drums leaking in, so a low tuning needs:
-_MIN_LOW_SHARE = 0.10     # this share of all notes below low E, and
-_LOW_SONG_MIDI = 47       # a quarter of all notes at or below this pitch
+_MIN_LOW_SHARE = 0.10  # this share of all notes below low E, and
+_LOW_SONG_MIDI = 47  # a quarter of all notes at or below this pitch
 _MIN_LOWEST_SHARE = 0.03  # the lowest string is set by at least this share of notes
 
 
@@ -50,7 +51,9 @@ def retune_message(strings: list[int]) -> str:
     """
     if strings == STANDARD:
         return ""
-    return f"Tune your guitar to {tuning_name(strings)}: {' '.join(note_names(strings))}"
+    return (
+        f"Tune your guitar to {tuning_name(strings)}: {' '.join(note_names(strings))}"
+    )
 
 
 def note_names(strings: list[int]) -> list[str]:

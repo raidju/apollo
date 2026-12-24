@@ -113,7 +113,8 @@ def main() -> None:
     """The command line for downloading the model."""
     parser = argparse.ArgumentParser(description="Separation model tools.")
     parser.add_argument(
-        "--download", action="store_true",
+        "--download",
+        action="store_true",
         help="download the separation model so prep can run offline",
     )
     args = parser.parse_args()

@@ -186,7 +186,12 @@ def _practice_hands_free(
     shown = None
     try:
         while not (status := practice.status())["finished"]:
-            news = (status["state"], status["reason"], status["stops"], status["go_backs"])
+            news = (
+                status["state"],
+                status["reason"],
+                status["stops"],
+                status["go_backs"],
+            )
             if news != shown:
                 shown = news
                 _print_hands_free_news(status)

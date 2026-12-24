@@ -4,6 +4,7 @@ store.py — the only module that knows where every file lives.
 All other modules call these functions to read and write. Nothing else
 touches the songs/ folder directly.
 """
+
 from __future__ import annotations
 
 import json

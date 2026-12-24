@@ -3,6 +3,7 @@
 Hypothesis makes up the note lists. When a rule breaks, it prints the smallest
 list that breaks it.
 """
+
 import pathlib
 import tempfile
 
@@ -42,12 +43,23 @@ def _note_lists(lowest_midi: int = 20, highest_midi: int = 110):
 def _chart_for(events: list[dict], low_note_mode: str = "drop") -> dict:
     with tempfile.TemporaryDirectory() as folder:
         store = SongStore(pathlib.Path(folder))
-        store.write_song("song", {
-            "schema_version": 1, "song_id": "song", "low_note_mode": low_note_mode,
-        })
-        store.write_notes("song", "guitar", {
-            "schema_version": 1, "target": "guitar", "events": events,
-        })
+        store.write_song(
+            "song",
+            {
+                "schema_version": 1,
+                "song_id": "song",
+                "low_note_mode": low_note_mode,
+            },
+        )
+        store.write_notes(
+            "song",
+            "guitar",
+            {
+                "schema_version": 1,
+                "target": "guitar",
+                "events": events,
+            },
+        )
         build_chart("song", "guitar", store)
         return store.read_chart("song", "guitar")
 
@@ -68,7 +80,10 @@ def test_every_chart_can_be_played(events, low_note_mode):
     for note in notes:
         assert note["end_s"] > note["start_s"]
         assert 0 <= note["fret"] <= 24
-        assert chart["tuning"][note["string"]] + chart["capo"] + note["fret"] == note["midi"]
+        assert (
+            chart["tuning"][note["string"]] + chart["capo"] + note["fret"]
+            == note["midi"]
+        )
         assert note["start_s"] >= string_free_at.get(note["string"], 0.0)
         string_free_at[note["string"]] = note["end_s"]
 

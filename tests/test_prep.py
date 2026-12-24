@@ -2,6 +2,7 @@
 test_prep.py — tests for the prep pipeline stubs (ingest, separate,
 transcribe, chart) and the jobs process launcher.
 """
+
 import multiprocessing.context
 import pathlib
 import shutil
@@ -15,7 +16,6 @@ from apollo.jobs import start_prep
 from apollo.separate import separate
 from apollo.store import SongStore
 from apollo.transcribe import transcribe
-
 
 SAMPLE_WAV = pathlib.Path(__file__).parent / "fixtures" / "sample.wav"
 

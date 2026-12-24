@@ -3,6 +3,7 @@
 Pure Python, no audio and no models, so it can be tested on its own.
 Every note is a dict with "start_s" and "midi", the same as in a chart.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -62,13 +63,17 @@ def compare_notes(
 
     for pitches_agree in (_same_pitch, _same_note_any_octave, _any_pitch):
         pairs = _pair_up(
-            real_notes, detected_notes,
-            unmatched_real, unmatched_detected,
-            pitches_agree, window_s,
+            real_notes,
+            detected_notes,
+            unmatched_real,
+            unmatched_detected,
+            pitches_agree,
+            window_s,
         )
         if pitches_agree is _same_pitch:
             timing_errors = [
-                detected_notes[d]["start_s"] - real_notes[r]["start_s"] for r, d in pairs
+                detected_notes[d]["start_s"] - real_notes[r]["start_s"]
+                for r, d in pairs
             ]
         counts.append(len(pairs))
 
@@ -100,7 +105,9 @@ def _pair_up(
     for r in unmatched_real:
         for d in unmatched_detected:
             gap_s = abs(real_notes[r]["start_s"] - detected_notes[d]["start_s"])
-            if gap_s <= window_s and pitches_agree(real_notes[r]["midi"], detected_notes[d]["midi"]):
+            if gap_s <= window_s and pitches_agree(
+                real_notes[r]["midi"], detected_notes[d]["midi"]
+            ):
                 candidates.append((gap_s, r, d))
 
     pairs = []

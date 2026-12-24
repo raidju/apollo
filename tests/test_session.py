@@ -73,7 +73,9 @@ class FollowingSoundCard(PretendSoundCard):
             if app._recorded.qsize() > 2:
                 time.sleep(0.0002)
                 continue
-            self._callback(recorded, np.zeros((BLOCK, 2), np.float32), BLOCK, None, None)
+            self._callback(
+                recorded, np.zeros((BLOCK, 2), np.float32), BLOCK, None, None
+            )
             position += BLOCK
         self._finished_callback()
 
@@ -355,9 +357,7 @@ def test_simpler_chords_are_saved_with_the_run(open_session, store) -> None:
     assert saved_runs(store)[0]["chord_mode"] == "power"
 
 
-def test_tracks_are_kept_so_a_loop_does_not_make_them_again(
-    store, monkeypatch
-) -> None:
+def test_tracks_are_kept_so_a_loop_does_not_make_them_again(store, monkeypatch) -> None:
     made = []
 
     def read(_store, _song_id, _target, speed_pct):

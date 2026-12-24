@@ -6,6 +6,7 @@ selfcheck.py: opens the real window, checks that it works, and closes it.
 Used after packaging, because a packaged app can build fine and still be
 missing a file. The report lists each check with what it found.
 """
+
 from __future__ import annotations
 
 import json

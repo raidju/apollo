@@ -71,9 +71,7 @@ def test_next_up_is_the_first_part_not_going_well() -> None:
 
 
 def test_next_up_is_the_weakest_part_once_all_are_going_well() -> None:
-    data = history(
-        run(0.5, 20.0, 95.0), run(21.0, 45.0, 90.0), run(46.0, 70.0, 82.0)
-    )
+    data = history(run(0.5, 20.0, 95.0), run(21.0, 45.0, 90.0), run(46.0, 70.0, 82.0))
     assert overview.next_up(PARTS, data)["name"] == "Part 3"
     assert overview.next_up([], data) is None
 

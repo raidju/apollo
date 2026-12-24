@@ -4,6 +4,7 @@ Usually that is the guitar track. Songs without a guitar (trance, game music,
 a lot of j-pop) have their lead in another track, and the guitar track is then
 nearly silent. How loud each track is tells the two cases apart.
 """
+
 from __future__ import annotations
 
 import math
@@ -35,9 +36,9 @@ def find_source_stem(song_id: str, target: str, store: SongStore) -> str:
     if target != GUITAR:
         return target
     stems = (*_LEAD_STEMS, _BASS)
-    return choose_lead_stem({
-        stem: loudness_db(store.stem_path(song_id, stem)) for stem in stems
-    })
+    return choose_lead_stem(
+        {stem: loudness_db(store.stem_path(song_id, stem)) for stem in stems}
+    )
 
 
 def choose_lead_stem(loudness: dict[str, float]) -> str:

@@ -1,4 +1,5 @@
 """Tests for importing a song: its length, and importing the same file twice."""
+
 import pathlib
 import shutil
 
@@ -9,7 +10,7 @@ from apollo.ingest import ingest
 from apollo.store import SongStore
 from apollo.ui.api import Api
 
-SAMPLE_WAV = pathlib.Path(__file__).parent / "fixtures" / "sample.wav"   # 3 seconds long
+SAMPLE_WAV = pathlib.Path(__file__).parent / "fixtures" / "sample.wav"  # 3 seconds long
 
 
 class _FakePrep:
@@ -23,8 +24,10 @@ def _finish_prep(store: SongStore, song_id: str) -> None:
     song = store.read_song(song_id)
     song["title"] = "My title"
     song["stages"] = {
-        "ingest": "done", "separate": "done",
-        "transcribe": {"guitar": "done"}, "chart": {"guitar": "done"},
+        "ingest": "done",
+        "separate": "done",
+        "transcribe": {"guitar": "done"},
+        "chart": {"guitar": "done"},
     }
     store.write_song(song_id, song)
 

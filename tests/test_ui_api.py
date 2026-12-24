@@ -1,4 +1,5 @@
 """The GUI bridge works without opening a window or a microphone."""
+
 import math
 
 import numpy as np
@@ -10,14 +11,21 @@ from apollo.ui.api import Api
 
 def write_song(root, song_id, title):
     SongStore(root).song_dir(song_id).mkdir(parents=True)
-    SongStore(root).write_song(song_id, {
-        "schema_version": 1,
-        "song_id": song_id,
-        "title": title,
-        "stages": {"ingest": "done", "separate": "pending",
-                   "transcribe": {"guitar": "pending"}, "chart": {"guitar": "pending"}},
-        "error": None,
-    })
+    SongStore(root).write_song(
+        song_id,
+        {
+            "schema_version": 1,
+            "song_id": song_id,
+            "title": title,
+            "stages": {
+                "ingest": "done",
+                "separate": "pending",
+                "transcribe": {"guitar": "pending"},
+                "chart": {"guitar": "pending"},
+            },
+            "error": None,
+        },
+    )
 
 
 def test_list_songs_empty_when_no_folder(tmp_path) -> None:
@@ -37,7 +45,7 @@ def test_planned_methods_say_when(tmp_path) -> None:
 
 def test_tuner_reading_from_a_frame() -> None:
     t = np.arange(FRAME_SIZE) / SAMPLE_RATE
-    frame = np.sin(2 * math.pi * 110.0 * t).astype(np.float32)   # A2, the A string
+    frame = np.sin(2 * math.pi * 110.0 * t).astype(np.float32)  # A2, the A string
     reading = LiveTuner().reading_from_frame(frame)
     assert reading is not None
     assert reading["note"] == "A2"

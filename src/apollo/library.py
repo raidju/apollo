@@ -4,6 +4,7 @@ library.py: turns a song.json into the short summary the Shelf shows.
 Pure Python with no GUI or audio code, so it is easy to test and can be
 carried to the iPhone version unchanged.
 """
+
 from __future__ import annotations
 
 from typing import Any
@@ -45,7 +46,7 @@ def summarize(song: dict[str, Any]) -> dict[str, Any]:
         status_text = f"{STEP_NAMES[failed]} step failed · Retry"
     elif done == len(PREP_STEPS):
         status = "ready"
-        status_text = "Ready · 0 lessons"   # lessons arrive with the Workbench build
+        status_text = "Ready · 0 lessons"  # lessons arrive with the Workbench build
     else:
         # The first step that is not done is the one being worked on.
         current = next(i for i, s in enumerate(states) if s != "done")

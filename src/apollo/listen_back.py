@@ -28,8 +28,8 @@ import numpy as np
 import soundfile
 
 from apollo.ingest import convert_to_wav
-from apollo.stretch import slow_down
 from apollo.store import SongStore
+from apollo.stretch import slow_down
 from apollo.takes import find_take
 
 FULL_SONG = "full_song"
@@ -70,7 +70,9 @@ def mix_take(
     )
     mix = _even_out(guitar) * player_volume
     if way_to_listen != JUST_ME:
-        song = _song_under(store, song_id, take, way_to_listen, len(guitar), sample_rate)
+        song = _song_under(
+            store, song_id, take, way_to_listen, len(guitar), sample_rate
+        )
         mix = mix + song
     return _turn_down_if_too_loud(mix), sample_rate
 

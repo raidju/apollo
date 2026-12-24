@@ -3,6 +3,7 @@
 The audio is built here to behave like a real plucked string: it starts sharp and
 settles, its overtones fade faster than the note itself, and there is room noise.
 """
+
 import numpy as np
 
 from apollo.pitch import PitchReading, detect
@@ -10,7 +11,7 @@ from apollo.tuner import STANDARD_TUNING, Tuner
 
 SAMPLE_RATE = 44100
 FRAME_SIZE = 4096
-READING_STEP = SAMPLE_RATE // 20   # the screens ask for a reading 20 times a second
+READING_STEP = SAMPLE_RATE // 20  # the screens ask for a reading 20 times a second
 
 
 def plucked_string(midi: float, seconds: float = 3.0) -> np.ndarray:
@@ -30,12 +31,16 @@ def displays_for(audio: np.ndarray) -> list:
     """Feed audio to the tuner the way the screens do and collect what it shows."""
     tuner = Tuner()
     ends = range(FRAME_SIZE, len(audio), READING_STEP)
-    return [tuner.update(detect(audio[end - FRAME_SIZE:end])) for end in ends]
+    return [tuner.update(detect(audio[end - FRAME_SIZE : end])) for end in ends]
 
 
 def reading(midi: float, confidence: float = 0.95, rms: float = 0.05) -> PitchReading:
-    return PitchReading(freq_hz=440.0 * 2 ** ((midi - 69) / 12), midi=midi,
-                        confidence=confidence, rms=rms)
+    return PitchReading(
+        freq_hz=440.0 * 2 ** ((midi - 69) / 12),
+        midi=midi,
+        confidence=confidence,
+        rms=rms,
+    )
 
 
 def show_steady_note(tuner: Tuner, midi: float, count: int = 20):
@@ -57,11 +62,14 @@ def test_every_open_string_is_steady_once_settled() -> None:
         silence = np.zeros(SAMPLE_RATE // 4, dtype=np.float32)
         displays = displays_for(np.concatenate([silence, plucked_string(midi)]))
         first = next(i for i, d in enumerate(displays) if d is not None)
-        settled = displays[first + 10:first + 30]   # from 0.5 s to 1.5 s after it appears
+        # from 0.5 s to 1.5 s after it appears
+        settled = displays[first + 10 : first + 30]
         assert None not in settled, f"string {string} blinked"
         assert {d.likely_string for d in settled} == {string}
         cents = [d.cents for d in settled]
-        assert max(cents) - min(cents) <= 4.0, f"string {string} moved {min(cents)} to {max(cents)}"
+        assert max(cents) - min(cents) <= 4.0, (
+            f"string {string} moved {min(cents)} to {max(cents)}"
+        )
         assert all(d.in_tune for d in settled)
 
 
@@ -76,7 +84,7 @@ def test_new_pluck_does_not_swing_the_needle() -> None:
 def test_short_dropout_keeps_the_last_reading() -> None:
     tuner = Tuner()
     before = show_steady_note(tuner, 45.1)
-    for _ in range(8):   # 0.4 s
+    for _ in range(8):  # 0.4 s
         assert tuner.update(reading(38.0, confidence=0.3)) == before
 
 
@@ -107,17 +115,17 @@ def test_one_wild_reading_does_not_change_the_note() -> None:
 def test_a_different_string_shows_up_quickly() -> None:
     tuner = Tuner()
     show_steady_note(tuner, 45.0)
-    display = show_steady_note(tuner, 50.1, count=5)   # a quarter second
+    display = show_steady_note(tuner, 50.1, count=5)  # a quarter second
     assert display.note_name == "D3"
     assert abs(display.cents - 10) < 1
 
 
 def test_in_tune_light_has_a_wider_way_out_than_way_in() -> None:
     tuner = Tuner()
-    assert not show_steady_note(tuner, 45.05).in_tune   # 5 cents off: not in tune yet
-    assert show_steady_note(tuner, 45.02).in_tune       # 2 cents off: turns green
-    assert show_steady_note(tuner, 45.05).in_tune       # back to 5: stays green
-    assert not show_steady_note(tuner, 45.08).in_tune   # 8 cents off: goes out
+    assert not show_steady_note(tuner, 45.05).in_tune  # 5 cents off: not in tune yet
+    assert show_steady_note(tuner, 45.02).in_tune  # 2 cents off: turns green
+    assert show_steady_note(tuner, 45.05).in_tune  # back to 5: stays green
+    assert not show_steady_note(tuner, 45.08).in_tune  # 8 cents off: goes out
 
 
 def test_a_bump_before_the_pluck_does_not_linger() -> None:
@@ -137,7 +145,7 @@ def test_a_long_fade_stays_on_screen_while_the_pitch_holds() -> None:
     tuner = Tuner()
     before = show_steady_note(tuner, 45.0)
     # The note gets less clear as it dies away, but it is still the same note.
-    for _ in range(30):   # 1.5 s
+    for _ in range(30):  # 1.5 s
         assert tuner.update(reading(45.2, confidence=0.6)) == before
 
 

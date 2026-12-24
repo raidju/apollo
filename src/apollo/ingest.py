@@ -85,16 +85,22 @@ def convert_to_wav(
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
     result = subprocess.run(
         [
-            ffmpeg, "-y",
-            "-i", str(source_path),
-            "-vn",             # strip video track (for MP4)
-            "-ar", str(sample_rate),
-            "-ac", "2",
-            "-sample_fmt", "s16",
+            ffmpeg,
+            "-y",
+            "-i",
+            str(source_path),
+            "-vn",  # strip video track (for MP4)
+            "-ar",
+            str(sample_rate),
+            "-ac",
+            "2",
+            "-sample_fmt",
+            "s16",
             str(dest_path),
         ],
         capture_output=True,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),  # no console flash on Windows
+        # no console flash on Windows
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     if result.returncode != 0:
         # ffmpeg's own message is a page long, so it is only kept for the error trace.

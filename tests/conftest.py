@@ -4,6 +4,7 @@ conftest.py — setup shared by all the tests.
 - Generates tests/fixtures/sample.wav if it does not exist.
 - Skips the song-prep tests on machines without the song-prep packages.
 """
+
 import importlib.util
 import math
 import pathlib

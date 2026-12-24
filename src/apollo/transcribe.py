@@ -52,14 +52,20 @@ def transcribe(song_id: str, target: str, store: SongStore) -> None:
     events = join_held_notes(_hear(stem, sureness), audio, sample_rate)
     if target == GUITAR and _is_tuned_low(events):
         events = join_held_notes(
-            _hear_octave_higher(audio, sample_rate, sureness), audio, sample_rate,
+            _hear_octave_higher(audio, sample_rate, sureness),
+            audio,
+            sample_rate,
         )
 
-    store.write_notes(song_id, target, {
-        "schema_version": 1,
-        "target": target,
-        "events": events,
-    })
+    store.write_notes(
+        song_id,
+        target,
+        {
+            "schema_version": 1,
+            "target": target,
+            "events": events,
+        },
+    )
 
 
 def _is_tuned_low(events: list[dict]) -> bool:
@@ -73,13 +79,17 @@ def _hear(path: pathlib.Path, min_start_sureness: float) -> list[dict]:
 
 
 def _hear_octave_higher(
-    audio: np.ndarray, sample_rate: int, min_start_sureness: float,
+    audio: np.ndarray,
+    sample_rate: int,
+    min_start_sureness: float,
 ) -> list[dict]:
     """Find the notes with the audio played at double speed, which raises it an octave.
 
     The notes are returned at their real pitch and time.
     """
-    double_speed = librosa.resample(audio, orig_sr=sample_rate, target_sr=sample_rate / 2)
+    double_speed = librosa.resample(
+        audio, orig_sr=sample_rate, target_sr=sample_rate / 2
+    )
     with tempfile.TemporaryDirectory() as folder:
         path = pathlib.Path(folder) / "octave_higher.wav"
         sf.write(str(path), double_speed, sample_rate)
@@ -98,15 +108,19 @@ def _hear_octave_higher(
 
 
 def _run_note_finder(
-    path: pathlib.Path, shortest_note_ms: float, min_start_sureness: float,
+    path: pathlib.Path,
+    shortest_note_ms: float,
+    min_start_sureness: float,
 ) -> list[tuple]:
     """Run Basic Pitch. Returns (start_s, end_s, midi, amplitude, bends) for each note."""
-    from basic_pitch.inference import predict
     from basic_pitch import ICASSP_2022_MODEL_PATH
+    from basic_pitch.inference import predict
 
     _model_output, _midi_data, notes = predict(
-        str(path), ICASSP_2022_MODEL_PATH,
-        onset_threshold=min_start_sureness, minimum_note_length=shortest_note_ms,
+        str(path),
+        ICASSP_2022_MODEL_PATH,
+        onset_threshold=min_start_sureness,
+        minimum_note_length=shortest_note_ms,
     )
     return notes
 

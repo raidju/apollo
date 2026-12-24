@@ -1,4 +1,5 @@
 """A held note must come out as one note, and real repeats must stay apart."""
+
 import numpy as np
 import pytest
 
@@ -6,7 +7,9 @@ from apollo.benchmark.instruments import SAMPLE_RATE, distort, plucked_string
 from apollo.held_notes import join_held_notes
 
 
-def _picks(times_s: list[float], midi: int, ring_s: float, length_s: float = 2.0) -> np.ndarray:
+def _picks(
+    times_s: list[float], midi: int, ring_s: float, length_s: float = 2.0
+) -> np.ndarray:
     """A distorted low string picked at each time, ringing for ring_s."""
     rng = np.random.default_rng(1)
     track = np.zeros(int(length_s * SAMPLE_RATE))
@@ -25,7 +28,9 @@ def _note(start_s: float, end_s: float, midi: int = 40, amplitude: float = 0.6) 
 def test_held_note_heard_in_pieces_becomes_one_note():
     audio = _picks([0.2], 40, ring_s=1.5)
     pieces = [_note(0.2, 0.6), _note(0.6, 1.0, amplitude=0.7), _note(1.02, 1.6)]
-    assert join_held_notes(pieces, audio, SAMPLE_RATE) == [_note(0.2, 1.6, amplitude=0.7)]
+    assert join_held_notes(pieces, audio, SAMPLE_RATE) == [
+        _note(0.2, 1.6, amplitude=0.7)
+    ]
 
 
 def test_note_picked_again_stays_separate():
@@ -59,7 +64,10 @@ def test_different_pitches_and_far_apart_notes_are_never_joined():
 @pytest.mark.parametrize("audio", [np.zeros(0), np.zeros(100), np.zeros(SAMPLE_RATE)])
 def test_empty_or_silent_audio_does_not_crash(audio):
     assert join_held_notes([], audio, SAMPLE_RATE) == []
-    assert len(join_held_notes([_note(0.0, 0.5), _note(3.0, 4.0)], audio, SAMPLE_RATE)) == 2
+    assert (
+        len(join_held_notes([_note(0.0, 0.5), _note(3.0, 4.0)], audio, SAMPLE_RATE))
+        == 2
+    )
 
 
 def test_input_notes_are_not_changed():

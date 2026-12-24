@@ -1,4 +1,5 @@
 """Tests for picking the track that a guitar chart is made from."""
+
 import numpy as np
 import soundfile as sf
 

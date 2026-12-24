@@ -2,9 +2,9 @@
 test_formats.py — checks that every fixture file matches the handoff
 format defined in ARCHITECTURE.md.
 """
+
 import json
 import pathlib
-
 
 FIXTURES = pathlib.Path(__file__).parent / "fixtures"
 

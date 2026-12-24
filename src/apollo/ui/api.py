@@ -15,6 +15,7 @@ the tuner and any recording that is playing.
 
 Methods marked PLANNED return a "planned" note until their screen is built.
 """
+
 from __future__ import annotations
 
 import functools
@@ -77,12 +78,13 @@ class Api:
         self._tuner = LiveTuner()
         self._practice: PracticeSession | None = None
         self._player: TakePlayer | None = None
-        self._sound_lock = threading.RLock()   # one start or stop of any of those at a time
-        self._settings_lock = threading.Lock()   # one change to the settings at a time
-        self._window: Any = None   # set by app.py; used to open the file picker
-        self._jobs: dict[str, Any] = {}   # song id -> its prep process
-        self._waiting: list[str] = []     # songs to prep next, in order
-        self._jobs_lock = threading.RLock()   # the page's calls run on several threads
+        # one start or stop of any of those at a time
+        self._sound_lock = threading.RLock()
+        self._settings_lock = threading.Lock()  # one change to the settings at a time
+        self._window: Any = None  # set by app.py; used to open the file picker
+        self._jobs: dict[str, Any] = {}  # song id -> its prep process
+        self._waiting: list[str] = []  # songs to prep next, in order
+        self._jobs_lock = threading.RLock()  # the page's calls run on several threads
 
     # ── Shelf ────────────────────────────────────────────────────────
 
@@ -98,7 +100,7 @@ class Api:
                 changed_at = (folder / "song.json").stat().st_mtime
                 songs.append((changed_at, self._store.read_song(folder.name)))
             except (OSError, ValueError):
-                continue   # not a song, or a damaged one: still show the others
+                continue  # not a song, or a damaged one: still show the others
         songs.sort(key=lambda pair: pair[0], reverse=True)
         return [self._sleeve(song) for _changed_at, song in songs]
 
@@ -147,7 +149,9 @@ class Api:
                     jobs.mark_if_cut_off(song_id, "guitar", self._store)
             if self._waiting and not self._jobs:
                 song_id = self._waiting.pop(0)
-                self._jobs[song_id] = jobs.start_prep(song_id, "guitar", self._store.root)
+                self._jobs[song_id] = jobs.start_prep(
+                    song_id, "guitar", self._store.root
+                )
 
     def _sleeve(self, song: dict[str, Any]) -> dict[str, Any]:
         """A song's summary, and if this window is prepping it or about to.
@@ -180,9 +184,7 @@ class Api:
                 left_off.append(
                     {**here, **place, "played_at": progress["last_played_at"]}
                 )
-            recordings += [
-                {**here, **take} for take in self._named_takes(files)
-            ]
+            recordings += [{**here, **take} for take in self._named_takes(files)]
         return {
             "songs": songs,
             "continue": overview.latest(left_off),
@@ -245,11 +247,15 @@ class Api:
     @_explain_problems
     def get_chart(self, song_id: str, chord_mode: str = "as_played") -> dict[str, Any]:
         """The notes of the tab, and how to tune for it (empty for standard tuning)."""
-        chart = chords.simplify_chart(self._store.read_chart(song_id, TARGET), chord_mode)
+        chart = chords.simplify_chart(
+            self._store.read_chart(song_id, TARGET), chord_mode
+        )
         return {"chart": chart, "retune": retune_message(chart["tuning"])}
 
     @_explain_problems
-    def snap_section(self, song_id: str, from_s: float, to_s: float) -> dict[str, float]:
+    def snap_section(
+        self, song_id: str, from_s: float, to_s: float
+    ) -> dict[str, float]:
         """Turn a rough drag over the tab into a section that never cuts a note."""
         notes = self._store.read_chart(song_id, TARGET)["notes"]
         return asdict(practice.snap_section(notes, from_s, to_s))
@@ -376,7 +382,7 @@ class Api:
             try:
                 save_settings(settings, self._settings_path)
             except OSError:
-                pass   # practice goes on, and it asks once more another day
+                pass  # practice goes on, and it asks once more another day
 
     def _section_from(self, song_id: str, options: dict[str, Any]) -> Section:
         """The section the page asked for, or the whole song if it named none."""
@@ -405,7 +411,9 @@ class Api:
 
     def _is_practicing(self) -> bool:
         """True while practice is open and has not finished."""
-        return self._practice is not None and self._practice.status()["state"] != FINISHED
+        return (
+            self._practice is not None and self._practice.status()["state"] != FINISHED
+        )
 
     # ── Recordings ───────────────────────────────────────────────────
 
