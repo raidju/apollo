@@ -38,6 +38,9 @@ def detect(frame: np.ndarray, sample_rate: int = 44100) -> PitchReading
 | `tau_min` | `sample_rate // 400` | f_max ≈ 400 Hz (above high E open string) |
 | `tau_max` | `sample_rate // 65` | f_min ≈ 65 Hz (below low E open string E2 = 82.41 Hz) |
 | `threshold` | 0.10 | CMNDF threshold from the YIN paper; lower = fewer false positives |
+| `close_to_best` | 0.10 | When no dip is under the threshold, the first dip within this of the deepest wins. Stops high notes being read an octave or more low |
+| `octave_ratio` | 0.25 | If twice the period has a dip under a quarter of the first one, the note is an octave lower. Stops a bright D string being read an octave high |
+| `near_perfect` | 0.03 | A first dip this deep skips the octave check |
 | `silence_rms` | 1e-4 | Frames quieter than this return `freq_hz = None` immediately |
 
 ---

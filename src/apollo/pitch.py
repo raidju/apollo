@@ -17,6 +17,37 @@ class PitchReading:
 
 _SILENCE_RMS = 1e-4
 _THRESHOLD = 0.10
+_CLOSE_TO_BEST = 0.10  # a dip this close to the deepest one counts as just as good
+_NEAR_PERFECT = 0.03  # a dip this deep is trusted as one whole cycle
+_OCTAVE_RATIO = 0.25  # twice the period wins if its dip is under this share of the first one
+
+
+def _pick_period(cmndf: np.ndarray, tau_min: int, tau_max: int) -> int:
+    """Choose the lag that is one whole cycle of the note. Lower dip = better match.
+
+    Two, three or four cycles match about as well as one, so the first good dip
+    wins, not the deepest. That keeps a high note from being read too low.
+    """
+    deepest = float(np.min(cmndf[tau_min : tau_max + 1]))
+    good_enough = max(_THRESHOLD, deepest + _CLOSE_TO_BEST)
+    tau = tau_min
+    while cmndf[tau] >= good_enough:
+        tau += 1
+    # Walk down to the bottom of this dip.
+    while tau + 1 <= tau_max and cmndf[tau + 1] < cmndf[tau]:
+        tau += 1
+    if cmndf[tau] < _NEAR_PERFECT:
+        return tau
+
+    # A bright string can look like it repeats after half a cycle. If twice as long
+    # matches far better, that was only half, and the note is an octave lower.
+    margin = max(2, round(0.06 * tau))
+    first, last = 2 * tau - margin, min(2 * tau + margin, tau_max - 1)
+    if first <= last:
+        double = first + int(np.argmin(cmndf[first : last + 1]))
+        if cmndf[double] < _OCTAVE_RATIO * cmndf[tau]:
+            return double
+    return tau
 
 
 def detect(
@@ -60,22 +91,8 @@ def detect(
         else:
             cmndf[tau] = 1.0
 
-    # --- Step 3: Absolute threshold ---
-    # Find the first tau in search range where cmndf < threshold.
-    # Fall back to the global minimum if none qualifies.
-    tau_est = tau_min
-    found = False
-    for tau in range(tau_min, tau_max + 1):
-        if cmndf[tau] < _THRESHOLD:
-            # Accept the next local minimum rather than the first crossing.
-            while tau + 1 <= tau_max and cmndf[tau + 1] < cmndf[tau]:
-                tau += 1
-            tau_est = tau
-            found = True
-            break
-
-    if not found:
-        tau_est = int(np.argmin(cmndf[tau_min: tau_max + 1])) + tau_min
+    # --- Step 3: Pick the period ---
+    tau_est = _pick_period(cmndf, tau_min, tau_max)
 
     # --- Step 4: Parabolic interpolation ---
     # Refine tau_est to sub-sample accuracy.
