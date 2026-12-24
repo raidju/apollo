@@ -49,7 +49,7 @@ A trained model pulls each instrument into its own track. Every track except the
 <details>
 <summary><b>P4 · Find the notes</b> · module <code>transcribe</code> · Basic Pitch</summary>
 
-A second trained model lists every note it hears in the isolated instrument, with start and end times. The list is raw and includes mistakes; P5 cleans it up.
+A second trained model lists every note it hears in the isolated instrument, with start and end times. The list is raw and includes mistakes; P5 cleans it up. When the guitar is tuned low, the model listens a second time with the audio an octave higher, because it hears very low strings badly.
 
 **Hands off:** a raw note list.
 </details>
