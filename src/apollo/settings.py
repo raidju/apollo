@@ -1,9 +1,11 @@
 """
 L1 · Saved device settings.
 
-For now this holds one number: latency_ms, the extra audio delay of this
-computer that the player sets by hand. If notes played on the beat keep
-scoring as late, raise it. If they keep scoring as early, lower it.
+latency_ms is the extra audio delay of this computer that the player sets by
+hand. If notes played on the beat keep scoring as late, raise it. If they keep
+scoring as early, lower it.
+
+record_practice says whether practice runs are recorded for listening back.
 """
 
 from __future__ import annotations
@@ -25,17 +27,29 @@ class Settings:
     """Everything the app remembers about this computer."""
 
     latency_ms: float = 0.0
+    record_practice: bool = True
 
 
 def load_settings(path: Path) -> Settings:
-    """Read the saved settings. A missing or damaged file gives the defaults."""
+    """Read the saved settings. A missing file gives the defaults.
+
+    A damaged file does too, except that recording is off, because the player may
+    have turned it off.
+    """
+    if not path.exists():
+        return Settings()
+    unreadable = Settings(record_practice=False)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         if data["schema_version"] != SCHEMA_VERSION:
-            return Settings()
-        return Settings(latency_ms=clamp_latency(float(data["latency_ms"])))
+            return unreadable
+        return Settings(
+            latency_ms=clamp_latency(float(data["latency_ms"])),
+            # Files saved before this setting existed don't have it.
+            record_practice=data.get("record_practice", True) is True,
+        )
     except (OSError, ValueError, KeyError, TypeError):
-        return Settings()
+        return unreadable
 
 
 def save_settings(settings: Settings, path: Path) -> None:

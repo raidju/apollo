@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -25,6 +26,7 @@ from apollo.hands_free import FINISHED, PLAYING, HandsFree, HandsFreeSettings
 from apollo.playalong import listen
 from apollo.practice import Section, check_speed
 from apollo.scoring import SessionScore
+from apollo.take_recorder import TakeRecorder
 
 # Gives the backing track at a speed, as (audio, sample rate).
 LoadTrack = Callable[[int], tuple[np.ndarray, int]]
@@ -35,6 +37,8 @@ class LiveHandsFree:
 
     load_recording gives a guitar to use in place of the mic, at a sample rate. It
     plays from start() on, and the song comes in on its first note.
+
+    record_to is a file to save the player's own guitar in, without the waiting.
     """
 
     def __init__(
@@ -46,9 +50,13 @@ class LiveHandsFree:
         latency_ms: float = 0.0,
         settings: HandsFreeSettings | None = None,
         load_recording: Callable[[int], np.ndarray] | None = None,
+        record_to: Path | None = None,
     ) -> None:
         self._practice = HandsFree(chart, section, speed_pct, settings)
         self._load_recording = load_recording
+        # A recorded guitar isn't the player, so it is never saved as a take.
+        self._record_to = record_to if load_recording is None else None
+        self.recorder: TakeRecorder | None = None  # what was saved of this session
         # A recording doesn't go through the mic, so it has no delay to take out.
         self._latency_s = latency_ms / 1000.0 if load_recording is None else 0.0
         self._load_track = load_track
@@ -88,6 +96,8 @@ class LiveHandsFree:
             )
             return self._error
 
+        if self._record_to is not None:
+            self.recorder = TakeRecorder(self._record_to, sample_rate)
         self._listener = threading.Thread(target=self._listen, daemon=True)
         self._listener.start()
         self._track_maker = threading.Thread(target=self._make_tracks, daemon=True)
@@ -171,8 +181,11 @@ class LiveHandsFree:
     def _listen(self) -> None:
         """Runs on its own thread: hear the player and do what hands_free.py decides."""
         audio = self._audio
+        frames = audio.frames()
+        if self.recorder is not None:
+            frames = self.recorder.listen_in(frames)
         try:
-            for mic_time_s, notes in listen(audio.frames(), audio.sample_rate):
+            for mic_time_s, notes in listen(frames, audio.sample_rate):
                 with self._lock:
                     self._practice.update(mic_time_s, notes, self._track_ready())
                     self._follow()
@@ -185,6 +198,8 @@ class LiveHandsFree:
             self._ended = True
             self._tracks_wanted.set()
             audio.stop()
+            if self.recorder is not None:
+                self.recorder.close()
 
     def _do(self, action: Callable[[float], None]) -> None:
         """Do something the player asked for by hand."""
@@ -202,6 +217,8 @@ class LiveHandsFree:
         if practice.state != PLAYING:
             if self._audio is not None:
                 self._audio.go_quiet()
+            if self.recorder is not None:
+                self.recorder.song_stops()
         elif practice.run_number != self._last_run:
             self._last_run = practice.run_number
             piece_start_s = practice.pieces[practice.piece].start_s
@@ -211,6 +228,10 @@ class LiveHandsFree:
                 track_time_s=piece_start_s * 100 / practice.speed_pct,
                 at_mic_time_s=practice.first_note_at_s - self._latency_s,
             )
+            if self.recorder is not None:
+                self.recorder.song_starts(
+                    practice.first_note_at_s, piece_start_s, practice.speed_pct
+                )
 
     def _now_s(self) -> float:
         """The mic time that matches the sound the player is hearing now."""

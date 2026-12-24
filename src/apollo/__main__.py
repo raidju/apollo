@@ -10,6 +10,7 @@ Command line entry point.
       [--hands-free] [--speed N]                     wait for the player, go back, slow down
       [--recording GUITAR.wav]                       use a recorded guitar, not the mic
   python -m apollo latency N                         save this computer's audio delay
+  python -m apollo record on|off                     record practice for listening back
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from apollo.history import is_worth_saving, make_run
 from apollo.practice import SPEEDS_PCT, PracticeClock, Section, practice_chart
 from apollo.scoring import usual_timing_error_ms
 from apollo.settings import clamp_latency, load_settings, save_settings
+from apollo.takes import make_take
 
 SETTINGS_FILE = Path("settings.json")  # next to the songs folder
 
@@ -56,13 +58,15 @@ def _practice_command(args: argparse.Namespace) -> int:
         print(f"No finished guitar chart for song {args.song_id} in {args.songs}")
         return 1
 
+    settings = load_settings(SETTINGS_FILE)
     latency_ms = args.latency_ms
     if latency_ms is None:
-        latency_ms = load_settings(SETTINGS_FILE).latency_ms
+        latency_ms = settings.latency_ms
+    record_to = store.new_take_path(args.song_id) if settings.record_practice else None
 
     if args.hands_free:
         return _practice_hands_free(
-            store, args.song_id, latency_ms, args.speed, args.recording
+            store, args.song_id, latency_ms, args.speed, args.recording, record_to
         )
 
     chart = store.read_chart(args.song_id, "guitar")
@@ -84,6 +88,7 @@ def _practice_command(args: argparse.Namespace) -> int:
         store.backing_path(args.song_id, "guitar"),
         latency_ms,
         recording,
+        record_to,
     )
     error = practice.start()
     if error:
@@ -103,8 +108,15 @@ def _practice_command(args: argparse.Namespace) -> int:
     _print_score(practice.score)
     if args.recording:
         return 0  # not a practice run, so it stays out of the history
+    _save_run(
+        store,
+        args.song_id,
+        chart,
+        practice.score,
+        status["duration_s"],
+        recorder=practice.recorder,
+    )
     _print_timing_tip(practice.score, latency_ms)
-    _save_run(store, args.song_id, chart, practice.score, status["duration_s"])
     return 0
 
 
@@ -123,7 +135,12 @@ WAITING_MESSAGES = {
 
 
 def _practice_hands_free(
-    store, song_id: str, latency_ms: float, speed_pct: int, recording: Path | None
+    store,
+    song_id: str,
+    latency_ms: float,
+    speed_pct: int,
+    recording: Path | None,
+    record_to: Path | None,
 ) -> int:
     """Practice a whole song without touching the computer, and print the score."""
     import soundfile
@@ -145,6 +162,7 @@ def _practice_hands_free(
         speed_pct,
         latency_ms,
         load_recording=partial(load_guitar, recording) if recording else None,
+        record_to=record_to,
     )
     error = practice.start()
     if error:
@@ -185,6 +203,7 @@ def _practice_hands_free(
         song_length_s,
         clock,
         waited=status["stops"] > 0 or status["go_backs"] > 0,
+        recorder=practice.recorder,
     )
     return 0
 
@@ -206,9 +225,12 @@ def _save_run(
     duration_s: float,
     clock: PracticeClock | None = None,
     waited: bool = False,
+    recorder=None,
 ) -> None:
-    """Add this run through the whole song to its history."""
+    """Add this run through the whole song to its history, and keep its recording."""
     if not is_worth_saving(score):
+        if recorder is not None:
+            recorder.discard()
         return
     played_at = datetime.now().astimezone().isoformat(timespec="seconds")
     run = make_run(chart, score, 0.0, duration_s, played_at, clock, waited=waited)
@@ -216,6 +238,24 @@ def _save_run(
         store.add_run(song_id, run)
     except (OSError, ValueError) as problem:
         print(f"Could not save this run. ({problem})")
+    if recorder is not None:
+        _save_take(store, song_id, run, recorder)
+
+
+def _save_take(store, song_id: str, run: dict, recorder) -> None:
+    """Keep the recording of a run, so the player can listen back to it."""
+    if recorder.error:
+        print(recorder.error)
+        recorder.discard()
+        return
+    take = make_take(run, recorder.pieces, recorder.duration_s)
+    try:
+        take_id = store.save_take(song_id, take)
+    except (OSError, ValueError) as problem:
+        print(f"Could not save the recording. ({problem})")
+        return
+    print(f"Recorded as number {take_id}. To hear it, run:")
+    print(f"python -m apollo.listen_back {song_id} --take {take_id} --save take.wav")
 
 
 def _print_timing_tip(score, latency_ms: float) -> None:
@@ -237,6 +277,15 @@ def _latency_command(args: argparse.Namespace) -> int:
     settings.latency_ms = clamp_latency(args.ms)
     save_settings(settings, SETTINGS_FILE)
     print(f"Latency set to {settings.latency_ms:.0f} ms")
+    return 0
+
+
+def _record_command(args: argparse.Namespace) -> int:
+    """Turn recording practice on or off."""
+    settings = load_settings(SETTINGS_FILE)
+    settings.record_practice = args.switch == "on"
+    save_settings(settings, SETTINGS_FILE)
+    print(f"Recording practice is {args.switch}")
     return 0
 
 
@@ -286,6 +335,11 @@ def main(argv: list[str] | None = None) -> int:
     latency = commands.add_parser("latency", help="save this computer's audio delay")
     latency.add_argument("ms", type=float, help="milliseconds, -500 to 500")
 
+    record = commands.add_parser(
+        "record", help="record practice runs for listening back"
+    )
+    record.add_argument("switch", choices=("on", "off"))
+
     score = commands.add_parser("score", help="score a recording against a chart")
     score.add_argument(
         "chart", help="chart JSON file, e.g. songs/<id>/chart/guitar.json"
@@ -303,6 +357,8 @@ def main(argv: list[str] | None = None) -> int:
         return _practice_command(args)
     if args.command == "latency":
         return _latency_command(args)
+    if args.command == "record":
+        return _record_command(args)
     if args.command == "score":
         return _score_command(args)
     if args.command == "ui":
