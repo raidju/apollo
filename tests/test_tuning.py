@@ -1,5 +1,5 @@
 """Tests for working out how low a song's guitar is tuned."""
-from apollo.tuning import STANDARD, detect_tuning, tuning_name
+from apollo.tuning import STANDARD, detect_tuning, retune_message, tuning_name
 
 
 def _notes(*pitches: int) -> list[dict]:
@@ -32,3 +32,9 @@ def test_high_melody_with_leaked_bass_stays_in_standard():
 def test_stray_note_below_the_riff_does_not_set_the_tuning():
     tuning = detect_tuning(_notes(34, *[38, 38, 45, 50] * 10))
     assert tuning_name(tuning) == "Drop D"
+
+
+def test_the_player_is_told_to_retune_for_a_low_song() -> None:
+    assert retune_message(STANDARD) == ""
+    drop_c = [36, 43, 48, 53, 57, 62]
+    assert retune_message(drop_c) == "Tune your guitar to Drop C: C G C F A D"
