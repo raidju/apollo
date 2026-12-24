@@ -250,15 +250,19 @@ Notes that belong to one chord share a `chord` number and the same `start_s`.
   "runs": [{
     "run_id": 1, "target": "guitar", "start_s": 12.304, "end_s": 18.92,
     "speed_pct": 70, "chord_mode": "as_played", "played_at": "2026-12-23T16:05:00-07:00",
-    "finished": true, "waited": false, "notes_graded": 24, "hit_pct": 87.5, "perfect_pct": 62.5,
+    "finished": true, "waited": false, "after_restart": false, "notes_graded": 24, "hit_pct": 87.5, "perfect_pct": 62.5,
     "usual_timing_error_ms": 14.2, "extra_notes": 3, "missed_at_s": [13.1, 15.72, 18.02]
   }]
 }
 ```
 
-One run is one time through a section, so a loop played five times is five runs. Save it with `store.add_run(song_id, history.make_run(...))` after checking `history.is_worth_saving(score)`. All times are song time at every speed. `chord_mode` comes from the chart, or `as_played` if the chart doesn't have one. A run that stopped early has `finished` false: it counts for accuracy by day, but never as a best score. The same goes for `waited`, a run where practice stopped or went back for the player. A section with runs but no best score has been practiced, just not played straight through yet. A best score can come from a slowed run, so show its speed next to it.
+One run is one time through a section, so a loop played five times is five runs. Save it with `store.add_run(song_id, history.make_run(...))` after checking `history.is_worth_saving(score)`. All times are song time at every speed. `chord_mode` comes from the chart, or `as_played` if the chart doesn't have one. A run that stopped early has `finished` false: it counts for accuracy by day, but never as a best score. The same goes for `waited`, a run where practice stopped or went back for the player. A section with runs but no best score has been practiced, just not played straight through yet. A best score can come from a slowed run, so show its speed next to it. `after_restart` is true when the player gave up on a try just before this run, after at least half of its notes. That try isn't saved, but it starts the count of clean runs again.
 
 After saving a run, `history.faster_speed_offer(data, notes)` gives the speed to offer the player, or `None`. `notes` are the chart notes that were played. It's only an offer: nothing changes until the player says yes, and then the next run is made at that speed. It never competes with hands-free practice, which only slows down and returns to the speed the player chose: a run it had to slow down is saved as `waited`, so it doesn't count.
+
+`history.is_struggling(data, notes)` is true after two rough runs in a row at the same speed. `trouble.find_trouble_spot(notes, section, runs)` gives the few seconds of a section that went worst the last time they were played, or `None`. It needs 3 notes missed in a row, or 6 strums, because Apollo sometimes misses a note that was played right.
+
+A song's score on its poster only counts runs of a part or of the whole song. A few seconds the player picked to loop are left out until they are saved as a part, so practicing a hard bit never pulls the score down.
 
 ### Recorded runs (`takes` → `listen_back`, `ui`)
 
@@ -350,6 +354,7 @@ Each one is `await pywebview.api.NAME(...)` in the page. Times are song time. If
 | `save_part(song_id, name, start_s, end_s)`, `delete_part(song_id, part_id)` | The updated song. Saving a part that has these times already renames it |
 | `save_lesson(song_id, name, start_s, end_s, speed_pct, chord_mode)`, `delete_lesson(song_id, lesson_id)` | The updated song |
 | `practice_open(song_id, options)` | The first `practice_status()`. Options, all of which can be left out: `start_s` and `end_s`, `speed_pct`, `chord_mode`, `hands_free`, `loop` |
+| `practice_loop(from_s, to_s)` | The status of a new practice of just that stretch, at the same speed, with the same chords. The times can be a rough drag over the tab. Without times, it goes back to the section practice was opened with |
 | `practice_status()` | How practice is going, below |
 | `practice_do(action, speed_pct)` | The new status. Actions: `play`, `pause`, `restart`, `go_back`, `slower`, `faster`, `set_speed`, `finish` |
 | `star_take(song_id, take_id, starred)`, `delete_take(song_id, take_id)` | The updated song |
@@ -366,6 +371,9 @@ The practice status:
 - `grades` (note id to grade) and `hit_pct` for this time through
 - `runs`: every finished time through, as saved in the history, plus the `take_id` of its recording
 - `faster_speed_pct`: the speed to offer after the last run, or `null`. To say yes, call `set_speed` and then `restart`, so the new speed starts with a fresh try
+- `slower_speed_pct`: the speed for the one-time message that offers to slow down, or `null`. It comes after two rough loops in a row, once ever, and stays until the next loop ends. Show the message and let it turn into the Slow down button. Yes works the same way as for the faster speed. To see it again while building the screen, call `save_settings({"slow_down_offered": false})`
+- `trouble_spot`: `start_s` and `end_s` of the few seconds that went worst, or `null`. Pass them to `practice_loop`. It is still there after practice ends, for the results
+- `came_from`: the longer section this stretch was picked from, or `null`. While it is there, show a way back, which calls `practice_loop()`
 - `suggested_latency_ms`: the latency setting that would put the last run's timing in the middle. Only suggest it if the player felt on time
 - `error` (practice has ended) and `save_problem` (practice goes on, but a run was not saved)
 
@@ -384,7 +392,7 @@ Decided so far:
   - `pieces`: the section cut into pieces of about 2 to 4 seconds, each with `start_s`, `end_s`, `hit_pct`, and `state` (`new`, `clean`, or `missed`). `piece` is the current one, and `next_note_ids` are the notes that start it. Charts have no bars, so pieces are what the song goes back by
   - `stops`, `go_backs`, `score` (the latest try at every note), `first_try_hit_pct`, `finished`, and `error`
 - **Recorded guitar** (`recorded_guitar` → `live_practice`, `live_hands_free`): mono float32 samples at the backing track's rate, starting when the track does. `load_in_step` makes it from any audio file. The status of both kinds of run says `from_recording`, so a screen can show that the guitar isn't live.
-- **Settings file** (`settings`): `{"schema_version": 1, "latency_ms": 0.0, "record_practice": true, "hands_free": false}`. The caller says where it lives. `latency_ms` is extra delay on top of what the audio driver reports, from -500 to 500. `record_practice` is whether runs are recorded. `hands_free` is whether practice waits for the player by itself. If the file is damaged, recording is off.
+- **Settings file** (`settings`): `{"schema_version": 1, "latency_ms": 0.0, "record_practice": true, "hands_free": false, "slow_down_offered": false}`. The caller says where it lives. `latency_ms` is extra delay on top of what the audio driver reports, from -500 to 500. `record_practice` is whether runs are recorded. `hands_free` is whether practice waits for the player by itself. `slow_down_offered` is whether practice has made its one offer to slow down. If the file is damaged, recording is off.
 
 Still open:
 

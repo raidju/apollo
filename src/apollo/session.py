@@ -7,7 +7,8 @@ Everything it gets back is plain data, so any GUI can use it.
 
 live_hands_free.py plays and listens, one object for each time through the part.
 This module starts the next loop, saves the score and the recording of the last
-one, and works out if a faster speed should be offered.
+one, and works out what to offer next: a faster speed, a slower one (only once
+ever), or a loop of the few seconds that went worst.
 
 Without hands-free, the same code runs with its automatic parts turned off: the
 song starts by itself and only stops when the player says so.
@@ -16,13 +17,15 @@ song starts by itself and only stops when the player says so.
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
+from dataclasses import asdict, replace
 from datetime import datetime
 from typing import Any
 
 import numpy as np
 
 from apollo import chords, history
-from apollo.hands_free import PLAYING, HandsFreeSettings
+from apollo.hands_free import PLAYING, HandsFreeSettings, next_speed_down
 from apollo.live_hands_free import LiveHandsFree
 from apollo.practice import (
     SPEEDS_PCT,
@@ -31,11 +34,13 @@ from apollo.practice import (
     check_speed,
     fit_section,
     practice_chart,
+    snap_section,
 )
 from apollo.settings import Settings, clamp_latency
 from apollo.store import SongStore
 from apollo.stretch import read_backing
 from apollo.takes import make_take
+from apollo.trouble import find_trouble_spot
 
 TARGET = "guitar"
 
@@ -62,6 +67,12 @@ BY_HAND_ONLY = HandsFreeSettings(
     slow_down=False,
 )
 
+# The one-time offer to slow down is for a speed at least this much slower.
+SLOW_DOWN_BY_PCT = 10
+
+# Giving up on a try after this share of its notes counts as a try that went badly.
+LATE_RESTART_SHARE = 0.5
+
 # How often to check on the song.
 _CHECK_EVERY_S = 0.05
 
@@ -71,6 +82,10 @@ class PracticeSession:
 
     Raises ValueError right away if the section, speed or chord setting is wrong.
     With loop off, it finishes after one time through.
+
+    on_slow_down_offer is called when the player is offered a slower speed, so the
+    app can remember that it has asked. came_from is the longer section to return
+    to, when this is a short loop picked out of it.
     """
 
     def __init__(
@@ -83,6 +98,8 @@ class PracticeSession:
         hands_free: bool = False,
         loop: bool = True,
         settings: Settings | None = None,
+        on_slow_down_offer: Callable[[], None] | None = None,
+        came_from: Section | None = None,
     ) -> None:
         self._store = store
         self._song_id = song_id
@@ -91,6 +108,8 @@ class PracticeSession:
         self._hands_free = hands_free
         self._loop = loop
         self._settings = settings or Settings()
+        self._on_slow_down_offer = on_slow_down_offer
+        self._came_from = came_from
         self._chart = chords.simplify_chart(
             store.read_chart(song_id, TARGET), chord_mode
         )
@@ -104,6 +123,10 @@ class PracticeSession:
         self._interrupted = False  # the player paused, went back or changed speed
         self._runs: list[dict] = []
         self._faster_speed_pct: int | None = None
+        self._may_offer_slow_down = not (hands_free or self._settings.slow_down_offered)
+        self._slower_speed_pct: int | None = None
+        self._trouble_spot: Section | None = None
+        self._restarted_late = False  # the player gave up well into the last try
         self._thread: threading.Thread | None = None
         # Guards everything above that more than one thread changes.
         self._lock = threading.RLock()
@@ -140,6 +163,36 @@ class PracticeSession:
             self._thread.join()
         self._finished = True
 
+    def looping(self, from_s: float, to_s: float) -> PracticeSession:
+        """A new session that loops a stretch of the song, with the same choices.
+
+        from_s and to_s can be a rough drag over the tab. Finish this one first.
+        """
+        section = snap_section(self._chart["notes"], from_s, to_s)
+        return self._continued(section, self._came_from or self._section)
+
+    def going_back(self) -> PracticeSession:
+        """A new session with the section practiced before a stretch was picked."""
+        return self._continued(self._came_from or self._section, None)
+
+    def _continued(
+        self, section: Section, came_from: Section | None
+    ) -> PracticeSession:
+        settings = self._settings
+        if not self._may_offer_slow_down:
+            settings = replace(settings, slow_down_offered=True)
+        return PracticeSession(
+            self._store,
+            self._song_id,
+            section,
+            self._speed_pct,
+            self._chart["chord_mode"],
+            self._hands_free,
+            settings=settings,
+            on_slow_down_offer=self._on_slow_down_offer,
+            came_from=came_from,
+        )
+
     def status(self) -> dict[str, Any]:
         """How practice is going. Call it as often as the screen redraws."""
         with self._lock:
@@ -170,6 +223,11 @@ class PracticeSession:
                 "grades": {r["note_id"]: r["grade"] for r in live["score"]["results"]},
                 "runs": list(self._runs),
                 "faster_speed_pct": self._faster_speed_pct,
+                "slower_speed_pct": self._slower_speed_pct,
+                "trouble_spot": asdict(self._trouble_spot)
+                if self._trouble_spot
+                else None,
+                "came_from": asdict(self._came_from) if self._came_from else None,
                 "suggested_latency_ms": self._suggested_latency_ms(),
                 "error": self._error,
                 "save_problem": self._save_problem,
@@ -183,6 +241,7 @@ class PracticeSession:
                 return
             if action == "restart":
                 # This try is thrown away, so it isn't saved or graded.
+                self._restarted_late = self._restarted_late or self._is_well_into_it()
                 self._interrupted = False
                 self._live.restart()
             elif action == "play":
@@ -204,6 +263,7 @@ class PracticeSession:
             check_speed(speed_pct)
             self._speed_pct = speed_pct
             self._faster_speed_pct = None
+            self._slower_speed_pct = None
             if speed_pct != now_pct:
                 self._note_interruption()
                 self._live.set_speed(speed_pct)
@@ -212,6 +272,15 @@ class PracticeSession:
         """Remember that this run isn't being played straight through."""
         if self._live.status()["state"] == PLAYING:
             self._interrupted = True
+
+    def _is_well_into_it(self) -> bool:
+        section = self._section
+        notes = [
+            note
+            for note in self._chart["notes"]
+            if section.start_s <= note["start_s"] < section.end_s
+        ]
+        return len(self._live.score.results) >= LATE_RESTART_SHARE * len(notes)
 
     # ── running the loops ────────────────────────────────────────────────
 
@@ -290,13 +359,23 @@ class PracticeSession:
             clock,
             TARGET,
             waited=self._interrupted or status["stops"] > 0 or status["go_backs"] > 0,
+            after_restart=self._restarted_late,
         )
         problem = None
-        offer = None
+        faster_pct = None
+        slower_pct = None
+        trouble_spot = None
         try:
             self._store.add_run(self._song_id, run)
-            offer = history.faster_speed_offer(
-                self._store.read_history(self._song_id), chart["notes"]
+            data = self._store.read_history(self._song_id)
+            faster_pct = history.faster_speed_offer(data, chart["notes"])
+            slower_pct = self._slower_speed_offer(data, chart["notes"])
+            trouble_spot = find_trouble_spot(
+                self._chart["notes"],
+                section,
+                history.section_runs(
+                    data, section.start_s, section.end_s, run["chord_mode"]
+                ),
             )
         except (OSError, ValueError) as error:
             problem = f"This run could not be saved. ({error})"
@@ -306,8 +385,31 @@ class PracticeSession:
             problem = problem or take_problem
         with self._lock:
             self._runs.append({**run, "take_id": take_id})
-            self._faster_speed_pct = offer
+            self._faster_speed_pct = faster_pct
+            self._slower_speed_pct = slower_pct
+            self._trouble_spot = trouble_spot
+            self._restarted_late = False
             self._save_problem = problem
+
+    def _slower_speed_offer(self, data: dict, notes: list[dict]) -> int | None:
+        """The speed for the one-time offer to slow down, or None.
+
+        Hands-free practice slows down by itself, so it never asks. Neither does
+        the last loop, because the player would be leaving as the message appears.
+        """
+        if not self._may_offer_slow_down or not self._loop or self._closing.is_set():
+            return None
+        speed_pct = data["runs"][-1]["speed_pct"]
+        slower_pct = next_speed_down(speed_pct, SLOW_DOWN_BY_PCT, min(SPEEDS_PCT))
+        # If the player just picked another speed, the offer would be out of date.
+        if slower_pct == speed_pct or speed_pct != self._speed_pct:
+            return None
+        if not history.is_struggling(data, notes):
+            return None
+        self._may_offer_slow_down = False
+        if self._on_slow_down_offer is not None:
+            self._on_slow_down_offer()
+        return slower_pct
 
     def _save_take(self, run: dict) -> tuple[int | None, str | None]:
         """Keep the recording of a run. Returns its number, and what went wrong."""

@@ -128,6 +128,19 @@ def open_session(store, sound_card):
         session.finish()
 
 
+def play_only(sound_card, monkeypatch, notes: list[int]) -> None:
+    """The player only gets these notes of the riff, by position."""
+    for length, guitar in list(sound_card.player_at.items()):
+        slower = length / int(SONG_END_S * SAMPLE_RATE)
+        quiet = np.zeros_like(guitar)
+        for note in notes:
+            start_s = (chart_times()[note][0] - 0.05) * slower
+            start = round(start_s * SAMPLE_RATE)
+            end = round((start_s + NOTE_GAP_S * slower) * SAMPLE_RATE)
+            quiet[start:end] = guitar[start:end]
+        monkeypatch.setitem(sound_card.player_at, length, quiet)
+
+
 def finished(session: PracticeSession) -> bool:
     return session.status()["state"] == "finished"
 
@@ -424,3 +437,101 @@ def test_a_speed_picked_while_the_song_loads_is_the_speed_that_plays(
     assert [run["speed_pct"] for run in status["runs"]] == [50]
     # The pretend player follows the sound, so this fails if it plays at full speed.
     assert status["runs"][0]["hit_pct"] == 100
+
+
+def test_it_offers_to_slow_down_once_after_two_rough_loops(
+    open_session, sound_card, monkeypatch
+) -> None:
+    play_only(sound_card, monkeypatch, [0, 1])
+    asked = []
+    session = open_session(on_slow_down_offer=lambda: asked.append(True))
+    wait_until(lambda: len(session.status()["runs"]) == 1)
+    assert session.status()["slower_speed_pct"] is None
+    wait_until(lambda: session.status()["slower_speed_pct"] == 90)
+    assert len(session.status()["runs"]) == 2
+    # Playing on is a no, and it never asks again.
+    wait_until(lambda: len(session.status()["runs"]) >= 5)
+    assert session.status()["slower_speed_pct"] is None
+    assert asked == [True]
+
+
+def test_saying_yes_to_slowing_down(open_session, sound_card, monkeypatch) -> None:
+    play_only(sound_card, monkeypatch, [0, 1])
+    session = open_session()
+    wait_until(lambda: session.status()["slower_speed_pct"] == 90)
+    sound_card.playing_along = False
+    session.do("set_speed", 90)
+    session.do("restart")
+    status = session.status()
+    assert (status["speed_pct"], status["slower_speed_pct"]) == (90, None)
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"settings": Settings(slow_down_offered=True)},
+        {"hands_free": True},
+        {"speed_pct": 50},  # nothing slower to offer
+    ],
+)
+def test_when_it_does_not_offer_to_slow_down(
+    store, sound_card, monkeypatch, options
+) -> None:
+    asked = []
+    session = PracticeSession(
+        store, SONG, SECTION, on_slow_down_offer=lambda: asked.append(True), **options
+    )
+    monkeypatch.setattr("apollo.session.history.is_struggling", lambda *_: True)
+    speed_pct = options.get("speed_pct", 100)
+    data = {"runs": [{"speed_pct": speed_pct}]}
+    assert session._slower_speed_offer(data, []) is None
+    assert asked == []
+
+
+def test_a_trouble_spot_can_be_looped_and_left_again(
+    store, open_session, sound_card, monkeypatch
+) -> None:
+    # The riff is too short to have a spot of its own, so this one is made up.
+    spot = Section(chart_times()[1][0], chart_times()[3][0])
+    monkeypatch.setattr("apollo.session.find_trouble_spot", lambda *_: spot)
+    session = open_session()
+    wait_until(lambda: session.status()["trouble_spot"] is not None)
+    found = session.status()["trouble_spot"]
+    json.dumps(session.status(), allow_nan=False)
+    session.finish()
+
+    loop = session.looping(found["start_s"], found["end_s"])
+    status = loop.status()
+    assert status["start_s"] == spot.start_s
+    assert status["came_from"] == {"start_s": SECTION.start_s, "end_s": SECTION.end_s}
+    # Picking a stretch inside a stretch still goes back to where it began.
+    again = loop.looping(spot.start_s, spot.start_s + 0.1)
+    assert again.status()["came_from"] == status["came_from"]
+    back = again.going_back().status()
+    assert (back["start_s"], back["end_s"]) == (SECTION.start_s, SECTION.end_s)
+    assert back["came_from"] is None
+
+
+def test_a_picked_loop_keeps_the_players_choices(store, sound_card) -> None:
+    session = PracticeSession(
+        store, SONG, SECTION, 70, "power", hands_free=True, loop=False
+    )
+    status = session.looping(1.2, 2.4).status()
+    assert (status["speed_pct"], status["chord_mode"]) == (70, "power")
+    assert status["hands_free"]
+    assert status["loop"]
+    starts = [start_s for start_s, _midi in chart_times()]
+    assert status["start_s"] in starts
+
+
+def test_giving_up_late_is_remembered_but_an_early_restart_is_not(
+    open_session, store, sound_card
+) -> None:
+    for hold_at_s, at_least, late in ((2.5, 1, False), (SONG_END_S - 0.2, 8, True)):
+        session = open_session(loop=False)
+        sound_card.hold_at_song_s = hold_at_s
+        wait_until(lambda s=session, n=at_least: len(s.status()["grades"]) >= n)
+        session.do("restart")
+        sound_card.hold_at_song_s = None
+        wait_until(lambda s=session: finished(s))
+        assert saved_runs(store)[-1]["after_restart"] is late
