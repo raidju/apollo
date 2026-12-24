@@ -8,6 +8,8 @@ from __future__ import annotations
 
 STANDARD = [40, 45, 50, 55, 59, 64]  # string 0 (low E) to string 5 (high e)
 
+_NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+
 # The most common tuning for each lowest note.
 _LOW_TUNINGS = {
     39: ("Eb standard", [39, 44, 49, 54, 58, 63]),
@@ -39,6 +41,21 @@ def detect_tuning(events: list[dict]) -> list[int]:
     lowest = min(max(lowest, min(_LOW_TUNINGS)), max(_LOW_TUNINGS))
     _name, strings = _LOW_TUNINGS[lowest]
     return list(strings)
+
+
+def retune_message(strings: list[int]) -> str:
+    """What to tune the guitar to before playing. Empty for standard tuning.
+
+    The notes go from the lowest string up, named the way Apollo's tuner shows them.
+    """
+    if strings == STANDARD:
+        return ""
+    return f"Tune your guitar to {tuning_name(strings)}: {' '.join(note_names(strings))}"
+
+
+def note_names(strings: list[int]) -> list[str]:
+    """The note of each open string, without its octave."""
+    return [_NOTE_NAMES[midi % 12] for midi in strings]
 
 
 def tuning_name(strings: list[int]) -> str:

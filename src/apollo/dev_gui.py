@@ -17,6 +17,7 @@ from apollo.ingest import ingest
 from apollo.pitch import detect
 from apollo.store import SongStore
 from apollo.tuner import Tuner, TunerDisplay
+from apollo.tuning import STANDARD, note_names, retune_message
 
 # ---------------------------------------------------------------------------
 # Constants — change colours here and nowhere else
@@ -117,6 +118,11 @@ _TAB_DESCRIPTIONS = {
 
 def string_name(string_index: int) -> str:
     return STRING_NAMES[string_index]
+
+
+def string_labels(tuning: list[int]) -> list[str]:
+    """What to write next to each string of a tab, from the lowest string up."""
+    return STRING_NAMES if tuning == STANDARD else note_names(tuning)
 
 
 def cents_to_needle_x(cents: float, bar_width: int) -> int:
@@ -906,15 +912,17 @@ class ChartTab:
         self._chart = chart
         self._song_id = song_id
         self._store = store
-        self._stop_play_silent()
+        if self._play_start is not None:
+            self._stop_play()  # or the last song would keep sounding
         self._draw_chart(title)
 
         notes = chart.get("notes", [])
         max_end = max((n["end_s"] for n in notes), default=0.0)
-        self._info_label.config(
-            text=f"{title}  ·  {len(notes)} notes  ·  {max_end:.1f} s",
-            fg=COLORS["fg"],
-        )
+        info = f"{title}  ·  {len(notes)} notes  ·  {max_end:.1f} s"
+        retune = retune_message(chart["tuning"])
+        if retune:
+            info += f"  ·  {retune}"
+        self._info_label.config(text=info, fg=COLORS["fg"])
 
         self._short_label.config(text="")
         self._play_btn.config(state="disabled")
@@ -954,7 +962,7 @@ class ChartTab:
         c.configure(scrollregion=(0, 0, self._canvas_w, canvas_h))
 
         # String lines and labels
-        for i in range(6):
+        for i, label in enumerate(string_labels(self._chart["tuning"])):
             y = string_to_y(i)
             c.create_line(
                 LEFT_MARGIN - 5, y, self._canvas_w, y,
@@ -962,7 +970,7 @@ class ChartTab:
             )
             c.create_text(
                 LEFT_MARGIN - 8, y,
-                text=string_name(i), anchor="e",
+                text=label, anchor="e",
                 fill=STRING_COLORS[i], font=(FONT_FAMILY, 9),
             )
 
@@ -1075,6 +1083,7 @@ class ChartTab:
         pos = play_line_seconds(elapsed, self._play_duration)
         if pos is None:
             self._stop_play_silent()
+            self._set_status("Playback finished.")  # type: ignore[operator]
             return
 
         x = time_to_x(pos)

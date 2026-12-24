@@ -28,6 +28,7 @@ from apollo.practice import SPEEDS_PCT, PracticeClock, Section, practice_chart
 from apollo.scoring import usual_timing_error_ms
 from apollo.settings import clamp_latency, load_settings, save_settings
 from apollo.takes import make_take
+from apollo.tuning import retune_message
 
 SETTINGS_FILE = Path("settings.json")  # next to the songs folder
 
@@ -58,6 +59,14 @@ def _practice_command(args: argparse.Namespace) -> int:
         print(f"No finished guitar chart for song {args.song_id} in {args.songs}")
         return 1
 
+    chart = store.read_chart(args.song_id, "guitar")
+    if not chart["notes"]:
+        print("This chart has no notes to practice.")
+        return 1
+    retune = retune_message(chart["tuning"])
+    if retune:
+        print(retune)
+
     settings = load_settings(SETTINGS_FILE)
     latency_ms = args.latency_ms
     if latency_ms is None:
@@ -69,7 +78,6 @@ def _practice_command(args: argparse.Namespace) -> int:
             store, args.song_id, latency_ms, args.speed, args.recording, record_to
         )
 
-    chart = store.read_chart(args.song_id, "guitar")
     recording = None
     if args.recording:
         from apollo.recorded_guitar import load_in_step
@@ -150,9 +158,6 @@ def _practice_hands_free(
     from apollo.stretch import read_backing
 
     chart = store.read_chart(song_id, "guitar")
-    if not chart["notes"]:
-        print("This chart has no notes to practice.")
-        return 1
     song_length_s = soundfile.info(str(store.backing_path(song_id, "guitar"))).duration
     whole_song = Section(0.0, song_length_s)
     practice = LiveHandsFree(
@@ -354,6 +359,8 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     if args.command == "practice":
+        if args.speed != 100 and not args.hands_free:
+            parser.error("--speed only works together with --hands-free")
         return _practice_command(args)
     if args.command == "latency":
         return _latency_command(args)

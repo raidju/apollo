@@ -5,10 +5,12 @@ import json
 import pathlib
 import subprocess
 import sys
+from unittest.mock import MagicMock
 
 import pytest
 
 from apollo.dev_gui import (
+    ChartTab,
     active_note_ids,
     cents_to_needle_x,
     format_elapsed,
@@ -18,6 +20,7 @@ from apollo.dev_gui import (
     prep_display_states,
     prep_step_states,
     stage_row,
+    string_labels,
     string_to_y,
     time_to_x,
 )
@@ -173,3 +176,23 @@ def test_active_note_ids() -> None:
     assert active_note_ids(chart, 2.2) == {1}
     # nothing at 0.5
     assert active_note_ids(chart, 0.5) == set()
+
+
+def test_opening_another_song_stops_the_one_that_is_playing(monkeypatch) -> None:
+    sound = MagicMock()
+    monkeypatch.setitem(sys.modules, "sounddevice", sound)
+    monkeypatch.setattr("apollo.dev_gui.tk", MagicMock())
+    monkeypatch.setattr("apollo.dev_gui.ttk", MagicMock())
+    tab = ChartTab(MagicMock(), MagicMock(), MagicMock())
+    chart = json.loads((FIXTURES / "chart" / "guitar.json").read_text(encoding="utf-8"))
+
+    tab.load_chart(chart, "First", None)
+    sound.stop.assert_not_called()
+    tab._play_start = 1.0  # as if Play backing was pressed
+    tab.load_chart(chart, "Second", None)
+    sound.stop.assert_called_once()
+
+
+def test_a_low_tuning_changes_the_string_labels() -> None:
+    assert string_labels([40, 45, 50, 55, 59, 64])[0] == "low E"
+    assert string_labels([36, 43, 48, 53, 57, 62]) == ["C", "G", "C", "F", "A", "D"]
