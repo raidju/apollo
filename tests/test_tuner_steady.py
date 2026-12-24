@@ -111,3 +111,16 @@ def test_in_tune_light_has_a_wider_way_out_than_way_in() -> None:
     assert show_steady_note(tuner, 45.02).in_tune       # 2 cents off: turns green
     assert show_steady_note(tuner, 45.05).in_tune       # back to 5: stays green
     assert not show_steady_note(tuner, 45.08).in_tune   # 8 cents off: goes out
+
+
+def test_a_bump_before_the_pluck_does_not_linger() -> None:
+    # Touching the strings can sound like a note for a moment. It should be gone
+    # by the time the real note is played.
+    tuner = Tuner()
+    for _ in range(3):
+        tuner.update(reading(52.0))
+    for _ in range(4):
+        display = tuner.update(reading(38.0, confidence=0.3))
+    assert display is None
+    display = show_steady_note(tuner, 40.0, count=1)
+    assert display.note_name == "E2"

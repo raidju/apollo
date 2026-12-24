@@ -20,7 +20,7 @@ _NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 
 MIN_CONFIDENCE = 0.8        # readings less certain than this are ignored
 AVERAGE_READINGS = 6        # cents shown are the average of this many (0.3 s)
-HOLD_READINGS = 10          # keep showing the last note this long after it fades (0.5 s)
+HOLD_READINGS = 10          # keep a faded note on screen for up to this long (0.5 s)
 PLUCK_LOUDNESS_JUMP = 1.5   # this many times louder than just before means a new pluck
 PLUCK_SKIP_READINGS = 2     # readings ignored at the start of a pluck (0.1 s)
 NOTE_CHANGE_DISTANCE = 0.6  # semitones away before it can count as a different note
@@ -65,6 +65,7 @@ class Tuner:
         self._note: Optional[int] = None
         self._display: Optional[TunerDisplay] = None
         self._readings_to_skip = 0
+        self._heard_count = 0
         self._unclear_count = 0
         self._other_note_count = 0
 
@@ -84,6 +85,7 @@ class Tuner:
         if not self._belongs_to_current_note(reading.midi):
             return self._display
 
+        self._heard_count += 1
         self._history.append(reading.midi)
         middle_reading = sorted(self._history)[len(self._history) // 2]
         self._averages.append(middle_reading)
@@ -98,9 +100,13 @@ class Tuner:
         return loudness > quietest * PLUCK_LOUDNESS_JUMP
 
     def _hold_last_display(self) -> Optional[TunerDisplay]:
-        """Nothing clear is playing: keep the last display briefly, then clear it."""
+        """Nothing clear is playing: keep the last display briefly, then clear it.
+
+        A note is never kept longer than it was heard, so a bump on the strings
+        doesn't stay on screen like a real note.
+        """
         self._unclear_count += 1
-        if self._unclear_count > HOLD_READINGS:
+        if self._unclear_count > min(HOLD_READINGS, self._heard_count):
             self.reset()
         return self._display
 
@@ -114,6 +120,7 @@ class Tuner:
             return False
         # Start fresh, so the needle doesn't slide over from the old note.
         self._note = round(midi)
+        self._heard_count = 0
         self._other_note_count = 0
         self._history.clear()
         self._averages.clear()
