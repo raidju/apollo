@@ -2,6 +2,7 @@
 test_prep.py — tests for the prep pipeline stubs (ingest, separate,
 transcribe, chart) and the jobs process launcher.
 """
+import multiprocessing.context
 import pathlib
 import shutil
 from collections import defaultdict
@@ -155,3 +156,33 @@ def test_jobs_stages(tmp_path):
     assert song["stages"]["separate"] == "done"
     assert song["stages"]["transcribe"]["guitar"] == "done"
     assert song["stages"]["chart"]["guitar"] == "done"
+
+
+def test_prep_starts_a_fresh_process(tmp_path):
+    """Prep must not copy the app's memory, which can freeze torch on Linux."""
+    store = _make_store(tmp_path)
+    song_id = _ingest_sample(store, tmp_path)
+
+    proc = start_prep(song_id, "guitar", store.root)
+    try:
+        assert isinstance(proc, multiprocessing.context.SpawnProcess)
+    finally:
+        proc.kill()
+        proc.join()
+
+
+def test_failed_step_reason_is_in_prep_log(tmp_path, monkeypatch):
+    # An empty model folder makes the split step fail on every machine.
+    monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "no_models"))
+    store = _make_store(tmp_path)
+    song_id = _ingest_sample(store, tmp_path)
+
+    proc = start_prep(song_id, "guitar", store.root)
+    proc.join(timeout=60)
+
+    assert store.read_song(song_id)["stages"]["separate"] == "failed"
+    log = (store.song_dir(song_id) / "prep.log").read_text(encoding="utf-8")
+    assert "start_prep:" in log, "the first line must be kept"
+    assert "[prep] separate: failed — " in log
+    reason = log.split("separate: failed — ")[1].strip()
+    assert "not downloaded" in reason or "No module named" in reason

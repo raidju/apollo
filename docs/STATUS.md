@@ -7,11 +7,11 @@
 - **Song parts** — `src/apollo/parts.py` splits a chart into parts of about 20 to 30 seconds, cut where the guitar is quiet for longest, and saves them so they can be renamed. The player can add their own. The parts have not been checked on a whole real song yet. Not on a screen yet. Tested in `tests/test_parts.py`.
 - **Simpler chords** — `src/apollo/chords.py` turns every strum in a chart into its root note, or into a power chord (root and fifth). Single notes stay as they are. On the 180 GuitarSet recordings of strummed chords, using the notes the players really played, it finds the root of the written chord in 78% of strums for four of the players and 64% for the other two (always taking the lowest note gives 57% and 52%). Not on a screen yet. Tested in `tests/test_chords.py`.
 - **Tuner** — live pitch detection (YIN algorithm), note name, cents sharp/flat, suggested guitar string. The display is smoothed so it stays steady: it averages the last 0.3 s, ignores the first moment of a pluck, holds the last note for 0.5 s when the sound fades, and shows whole cents. Tested in `tests/test_pitch_tuner.py` and `tests/test_tuner_steady.py`.
-- **Song import** — WAV, MP3, MP4 accepted. Content-addressed by SHA-256 so importing the same file twice does nothing. Tested in `tests/test_prep.py`.
+- **Song import** — WAV, MP3, MP4 accepted. Content-addressed by SHA-256 so importing the same file twice keeps its title and finished prep. Tested in `tests/test_import.py`.
 - **Instrument separation** — Demucs `htdemucs_6s` on CPU, offline after one model download. Real code in `src/apollo/separate.py`. Requires `uv sync --extra ml` and `uv run python -m apollo.separate --download` once per machine.
-- **Transcription** — Basic Pitch turns the isolated stem into a note list. Real code in `src/apollo/transcribe.py`. Requires ML extras.
-- **Chart building** — all five architecture guarantees enforced (sorted, valid times, pitch arithmetic, no string overlaps, unplayable notes dropped) and tested in `tests/test_chart_guarantees.py`. Ghost-note filtering, octave-shift deduplication, and string/fret assignment are real implementations. One exception: a song with `low_note_mode` set to `shift` moves low notes up an octave instead of dropping them. The default is `drop`.
-- **Prep pipeline** — separate → transcribe → chart runs in a background process (`jobs.start_prep`). Updates `song.json` stages live so the Songs tab can show progress. Tested end-to-end in `tests/test_prep.py`.
+- **Transcription** — Basic Pitch turns the isolated stem into a note list. Real code in `src/apollo/transcribe.py`. Requires ML extras. A held note that comes out in pieces is joined again unless a new pick can be heard in the audio (`src/apollo/held_notes.py`, tested in `tests/test_held_notes.py`).
+- **Chart building** — all five architecture guarantees enforced (sorted, valid times, pitch arithmetic, no string overlaps, unplayable notes dropped) and tested in `tests/test_chart_guarantees.py`. Ghost-note filtering, octave-shift deduplication, and string/fret assignment are real implementations. One exception: a song with `low_note_mode` set to `shift` moves low notes up an octave instead of dropping them. The default is `drop`. Notes much quieter than the rest of their song are dropped as false.
+- **Prep pipeline** — separate → transcribe → chart runs in a background process (`jobs.start_prep`). Updates `song.json` stages live so the Songs tab can show progress. Each step, and the reason if one fails, is written to `prep.log` in the song's folder. Tested end-to-end in `tests/test_prep.py`.
 - **Chart display** — scrollable guitar tab (Tkinter canvas), color-coded by string, fret numbers shown.
 - **Scoring a recording** — `uv run python -m apollo score CHART.json RECORDING.wav` finds every note played in a WAV file (`onsets` for single notes, `strums` for several strings at once), grades it against the chart (`scoring`: perfect, good, early, late, wrong_pitch, miss), and prints hit %, perfect %, average timing, and extra notes. `--latency-ms` removes a known audio delay; `--save` writes the full result as JSON. Runs faster than real time. Tested in `tests/test_onsets.py`, `tests/test_strums.py`, `tests/test_scoring.py`, `tests/test_playalong.py`.
 - **Scoring accuracy on real guitar** — `uv run python -m apollo.benchmark.real_guitar` scores 120 recordings of real players from GuitarSet, where every note is written down. Each player's own notes are the chart, so every note should be a hit. On two players who were not used to tune the scoring (December 2026):
@@ -41,7 +41,7 @@
 - **Real-guitar check** — scoring has been checked on recordings of real guitars, but live play-along has not been tried with a guitar, a mic, and headphones.
 - **Hands-free practice with a real guitar** — tried on recordings only. It needs headphones or a cable: through speakers, the mic hears the song and may not notice the player stopping.
 - **Automatic calibration** — the latency setting is typed in by hand for now.
-- **Final UI framework** — current GUI is `dev_gui.py` (tkinter), marked temporary in the source. README says "UI framework: not chosen yet."
+- **Finish the new GUI** — built with pywebview: HTML and CSS screens in a desktop window (`src/apollo/ui/`). It has the song shelf and the tuner so far. `python -m apollo` still opens the old tkinter window (`dev_gui.py`) until the new one can do everything.
 - **First-open warm-up (new GUI)**: the app plays one hidden launch zoom at startup, under a plain cover for about 1.3 s, so the first song should open without a freeze. Not yet confirmed on a real PC.
 
 ## Known issues
@@ -49,9 +49,11 @@
 - Parts are cut at quiet spots, not at the verse or chorus, and not always at the start of a bar. Beat finding with librosa was tried on 16 songs with written-down beats (December 2026): it got 53% of beats and 40% of bar starts right on average, which is too low to use.
 - About 1 in 5 strummed chords played correctly is still not scored as a hit, and the weakest recording got 29%. Single notes are much more reliable.
 - Note finding is still weakest on octave-down riffs, slow downtuned metal, and heavy electronic metal, mostly because separation mixes the guitar with the bass. The genre benchmark shows the current scores.
-- A guitar tuned lower than Drop C is below what live pitch detection hears (about 65 Hz), so practice scoring can miss its lowest notes.
+- On some very low guitar sounds (around Drop C and lower) the note finder hears an overtone, so an open low string can come out as a wrong, higher note.
+- Very fast, unmuted picking of one low note on a heavily distorted guitar can be joined into a single long note.
+- The tuner hears down to about 65 Hz, so it can't show the lowest string of a guitar tuned below Drop C. Practice scoring listens down to 50 Hz, which covers every tuning Apollo writes tabs in.
 - Separating the same song twice gives slightly different notes, because Demucs starts at a random offset.
-- UI is a temporary tkinter preview; production framework not chosen.
+- There are two windows for now: the old tkinter preview and the new GUI (`python -m apollo ui`). Only the old one shows the tab.
 - ML extras (torch, Demucs, Basic Pitch) must be installed separately with `uv sync --extra ml`. The exe bundles everything except these song-prep packages (too large to bundle).
 - Separation model (~55 MB) must be downloaded once per machine while online; prep fails offline until this is done.
 - Notes are not grouped into chords yet; `chord` is always empty in the chart.
