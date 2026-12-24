@@ -86,11 +86,19 @@ def snap_section(notes: list[dict], from_s: float, to_s: float) -> Section:
     while last + 1 < len(starts) and starts[last + 1] < to_s:
         last += 1
 
+    return section_from_strums(strums, first, last)
+
+
+def section_from_strums(strums: list[list[dict]], first: int, last: int) -> Section:
+    """The section holding the strums from position first to position last.
+
+    It ends where the last note stops, or at the next strum if that comes first.
+    """
     chosen = [note for strum in strums[first : last + 1] for note in strum]
     end_s = max(note["end_s"] for note in chosen)
-    if last + 1 < len(starts):
-        end_s = min(end_s, starts[last + 1])
-    return Section(starts[first], end_s)
+    if last + 1 < len(strums):
+        end_s = min(end_s, strums[last + 1][0]["start_s"])
+    return Section(strums[first][0]["start_s"], end_s)
 
 
 def practice_chart(chart: dict, section: Section, clock: PracticeClock) -> dict:
