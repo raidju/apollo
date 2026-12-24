@@ -156,6 +156,18 @@ def test_clip_edges_are_silent_so_loops_do_not_click(store):
     assert np.abs(audio[-1]).max() < 0.001
 
 
+def test_clip_keeps_its_first_note_after_the_song_is_prepped_again(store):
+    section = Section(1.0, 2.0)
+    chart = store.read_chart(SONG_ID, "guitar")
+    before = stretch.prepare_clip(store, SONG_ID, "guitar", section, 75).chart
+    for note in chart["notes"]:
+        note["start_s"] -= 0.012
+        note["end_s"] -= 0.012
+    store.write_chart(SONG_ID, "guitar", chart)
+    after = stretch.prepare_clip(store, SONG_ID, "guitar", section, 75).chart
+    assert [n["id"] for n in after["notes"]] == [n["id"] for n in before["notes"]]
+
+
 def test_slowed_track_is_reused(store, monkeypatch):
     first = stretch.slowed_backing(store, SONG_ID, "guitar", 75)
     monkeypatch.setattr(stretch, "slow_down", _should_not_run)

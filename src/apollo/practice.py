@@ -30,6 +30,10 @@ LEAD_IN_S = 2.0
 # Time after the last note, so a note played late can still be graded.
 TAIL_S = 0.5
 
+# How far a note can move when a song is prepped again. The note finder works in
+# steps of about 12 ms, and nearly every note stays within two of them.
+MOVED_NOTE_S = 0.03
+
 
 @dataclass(frozen=True)
 class Section:
@@ -99,6 +103,32 @@ def section_from_strums(strums: list[list[dict]], first: int, last: int) -> Sect
     if last + 1 < len(strums):
         end_s = min(end_s, strums[last + 1][0]["start_s"])
     return Section(strums[first][0]["start_s"], end_s)
+
+
+def fit_section(notes: list[dict], section: Section) -> Section:
+    """Fit a saved section to a chart whose notes may have moved a little since.
+
+    Prepping a song again moves some notes slightly. Without this, a section could
+    lose its first note, or pick up the first note after it. The saved times stay as
+    they are, because practice scores are matched to them.
+    """
+    starts = [strum[0]["start_s"] for strum in group_strums(notes)]
+    if not starts:
+        return section
+
+    start_s = section.start_s
+    nearest_s = min(starts, key=lambda s: abs(s - start_s))
+    if start_s - MOVED_NOTE_S <= nearest_s < start_s:
+        start_s = nearest_s
+
+    end_s = section.end_s
+    for note in notes:
+        starts_before_end_s = section.end_s - note["start_s"]
+        rings_after_end_s = note["end_s"] - section.end_s
+        # A short last note also starts just before the end, but it stops there too.
+        if 0 < starts_before_end_s <= min(MOVED_NOTE_S, rings_after_end_s):
+            end_s = min(end_s, note["start_s"])
+    return Section(start_s, end_s) if start_s < end_s else section
 
 
 def practice_chart(chart: dict, section: Section, clock: PracticeClock) -> dict:
