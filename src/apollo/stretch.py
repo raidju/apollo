@@ -114,13 +114,15 @@ def prepare_clip(
     replace a file that is still open.
     """
     chords.check_chord_mode(chord_mode)
+    chart = store.read_chart(song_id, target)
+    section = practice.fit_section(chart["notes"], section)
     clock = PracticeClock(section.start_s, speed_pct)
     slowed = slowed_backing(store, song_id, target, speed_pct)
     audio, sample_rate = _cut_clip(slowed, section, clock)
 
     clip_path = store.clip_path(song_id, target)
     _write_wav(clip_path, audio, sample_rate)
-    chart = chords.simplify_chart(store.read_chart(song_id, target), chord_mode)
+    chart = chords.simplify_chart(chart, chord_mode)
     chart = practice.practice_chart(chart, section, clock)
     return PracticeClip(clip_path, chart, clock)
 

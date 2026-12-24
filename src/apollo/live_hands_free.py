@@ -29,7 +29,7 @@ from apollo.hands_free import (
     HandsFreeSettings,
 )
 from apollo.playalong import listen
-from apollo.practice import Section, check_speed
+from apollo.practice import Section, check_speed, fit_section
 from apollo.scoring import SessionScore
 
 # Gives the backing track at a speed, as (audio, sample rate).
@@ -57,6 +57,7 @@ class LiveHandsFree:
         settings: HandsFreeSettings | None = None,
         load_recording: Callable[[int], np.ndarray] | None = None,
     ) -> None:
+        section = fit_section(chart["notes"], section)
         self._practice = HandsFree(chart, section, speed_pct, settings)
         self._load_recording = load_recording
         self._recording_ends_s = float("inf")  # in mic time

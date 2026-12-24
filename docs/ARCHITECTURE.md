@@ -269,7 +269,7 @@ One section of a song at one speed: a 2 second lead-in, the section, then a half
 }
 ```
 
-`store.load_parts()` makes the parts from the chart the first time and saves them. After that they never move, even if the chart changes, because practice scores are matched to a part by its times. To rename a part or add one, pass the result of `parts.save_part()` to `store.write_parts()`. The parts are in song order, and one the player made can overlap the others. Times are song time. A long rest between two parts belongs to neither.
+`store.load_parts()` makes the parts from the chart the first time and saves them. After that they never move, even if the chart changes, because practice scores are matched to a part by its times. When a part is practiced, `practice.fit_section()` moves its edges by up to 30 ms to fit notes that moved when the song was prepped again. Save the run with the part's own times. To rename a part or add one, pass the result of `parts.save_part()` to `store.write_parts()`. The parts are in song order, and one the player made can overlap the others. Times are song time. A long rest between two parts belongs to neither.
 
 ### Lessons (`practice` → `ui`)
 

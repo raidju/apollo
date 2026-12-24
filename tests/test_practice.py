@@ -167,3 +167,33 @@ def test_deleted_lesson_id_is_not_mixed_up_with_another():
 def test_unknown_lesson_is_refused():
     with pytest.raises(KeyError):
         practice.delete_lesson(NO_LESSONS, 9)
+
+
+# ── a saved section, after the song was prepped again ────────────────────
+
+
+def _moved(notes, by_s):
+    """The same notes as a second prep would find them: a tiny bit off."""
+    return [
+        {**note, "start_s": note["start_s"] + by_s, "end_s": note["end_s"] + by_s}
+        for note in notes
+    ]
+
+
+@pytest.mark.parametrize("by_s", [-0.024, -0.012, 0.0, 0.012, 0.024])
+def test_a_saved_section_keeps_its_notes_when_they_move_a_little(by_s) -> None:
+    notes = [_note(i, 1 + i * 0.5, 1.5 + i * 0.5) for i in range(8)]
+    saved = practice.snap_section(notes, 2.0, 3.4)
+    section = practice.fit_section(_moved(notes, by_s), saved)
+    chart = {"notes": _moved(notes, by_s)}
+    clock = practice.PracticeClock(section.start_s, 50)
+    clip = practice.practice_chart(chart, section, clock)
+    assert [note["id"] for note in clip["notes"]] == [2, 3, 4]
+
+
+def test_a_section_that_still_fits_is_left_alone() -> None:
+    # The last note is very short, and ends with the section.
+    notes = [_note(0, 1.0, 1.5), _note(1, 1.5, 1.52), _note(2, 4.0, 4.5)]
+    for section in (Section(1.0, 1.52), Section(0.0, 10.0), Section(2.0, 3.0)):
+        assert practice.fit_section(notes, section) == section
+    assert practice.fit_section([], Section(1.0, 2.0)) == Section(1.0, 2.0)
