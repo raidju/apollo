@@ -57,6 +57,7 @@ const Bridge = (() => {
     },
     song_status(id) { return Fake.list_songs().find((s) => s.id === id); },
     import_song() { return { planned: "In the real app this opens the file picker" }; },
+    retry_prep() { return { planned: "In the real app this preps the song again" }; },
     tuner_start() { return { error: null }; },
     tuner_stop() { return null; },
     tuner_reading() {

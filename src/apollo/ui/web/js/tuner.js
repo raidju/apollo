@@ -14,15 +14,19 @@ const TunerPanel = (() => {
   const button = document.getElementById("tunerBtn");
   const POLL_MS = 50;
   let timer = null;
+  let timesOpened = 0;   // so readings asked for before a close don't start a second loop
 
   const isOpen = () => panel.classList.contains("open");
 
   async function open() {
+    const opening = ++timesOpened;
     panel.classList.add("open");
     button.setAttribute("aria-pressed", "true");
     const result = await Bridge.call("tuner_start");
+    if (!isOpen()) return Bridge.call("tuner_stop");   // closed while the mic was starting
+    if (opening !== timesOpened) return;
     errorEl.textContent = result && result.error ? result.error : "";
-    if (!errorEl.textContent) poll();
+    if (!errorEl.textContent) poll(opening);
   }
 
   function close() {
@@ -35,10 +39,13 @@ const TunerPanel = (() => {
 
   const toggle = () => (isOpen() ? close() : open());
 
-  async function poll() {
-    if (!isOpen()) return;
-    show(await Bridge.call("tuner_reading"));
-    timer = setTimeout(poll, POLL_MS);
+  async function poll(opening) {
+    const reading = await Bridge.call("tuner_reading");
+    if (!isOpen() || opening !== timesOpened) return;
+    const error = reading && reading.error;
+    errorEl.textContent = error || "";
+    show(error ? null : reading);
+    timer = setTimeout(poll, POLL_MS, opening);
   }
 
   // reading: { note, cents, string, in_tune } or null when nothing clear is playing

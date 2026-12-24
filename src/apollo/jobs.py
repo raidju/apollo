@@ -191,6 +191,30 @@ def _clear_old_failure(song_id: str, target: str, store: SongStore) -> None:
     store.write_song(song_id, data)
 
 
+def mark_if_cut_off(song_id: str, target: str, store: SongStore) -> None:
+    """Mark the unfinished step as failed. Call it once the prep process has ended.
+
+    A process the system closes, such as when memory runs out, can't do it itself,
+    and the song would look like it is still prepping forever.
+    """
+    stages = store.read_song(song_id)["stages"]
+    steps = [
+        ("separate", None, stages["separate"]),
+        ("transcribe", target, stages["transcribe"][target]),
+        ("chart", target, stages["chart"][target]),
+    ]
+    if any(state == "failed" for _stage, _sub, state in steps):
+        return
+    for stage, sub, state in steps:
+        if state != "done":
+            reason = (
+                "Song prep stopped before it finished. The computer may have run"
+                " out of memory. Close other apps and try again."
+            )
+            _set_stage(song_id, stage, "failed", store, sub=sub, error=reason)
+            return
+
+
 def _set_stage(
     song_id: str,
     stage: str,

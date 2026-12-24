@@ -16,25 +16,39 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from apollo.audio_io import PlayOnCue
-from apollo.hands_free import FINISHED, PLAYING, HandsFree, HandsFreeSettings
+from apollo.hands_free import (
+    FINISHED,
+    PLAYING,
+    WAITING,
+    HandsFree,
+    HandsFreeSettings,
+)
 from apollo.playalong import listen
 from apollo.practice import Section, check_speed
 from apollo.scoring import SessionScore
+from apollo.take_recorder import TakeRecorder
 
 # Gives the backing track at a speed, as (audio, sample rate).
 LoadTrack = Callable[[int], tuple[np.ndarray, int]]
+
+# How long after a recorded guitar ends its last note can still start the song.
+_LAST_NOTE_S = 1.0
 
 
 class LiveHandsFree:
     """One hands-free practice session. Make a new one for each section or loop.
 
     load_recording gives a guitar to use in place of the mic, at a sample rate. It
-    plays from start() on, and the song comes in on its first note.
+    plays from start() on, and the song comes in on its first note. Practice ends if
+    the song is waiting once the recording is over.
+
+    record_to is a file to save the player's own guitar in, without the waiting.
     """
 
     def __init__(
@@ -46,9 +60,14 @@ class LiveHandsFree:
         latency_ms: float = 0.0,
         settings: HandsFreeSettings | None = None,
         load_recording: Callable[[int], np.ndarray] | None = None,
+        record_to: Path | None = None,
     ) -> None:
         self._practice = HandsFree(chart, section, speed_pct, settings)
         self._load_recording = load_recording
+        self._recording_ends_s = float("inf")  # in mic time
+        # A recorded guitar isn't the player, so it is never saved as a take.
+        self._record_to = record_to if load_recording is None else None
+        self.recorder: TakeRecorder | None = None  # what was saved of this session
         # A recording doesn't go through the mic, so it has no delay to take out.
         self._latency_s = latency_ms / 1000.0 if load_recording is None else 0.0
         self._load_track = load_track
@@ -77,6 +96,13 @@ class LiveHandsFree:
             recording = None
             if self._load_recording is not None:
                 recording = self._load_recording(sample_rate)
+                self._recording_ends_s = len(recording) / sample_rate
+        except Exception as problem:  # noqa: BLE001 - shown to the player instead
+            self._ended = True
+            self._error = f"Could not get the song ready. ({problem})"
+            return self._error
+
+        try:
             self._audio = PlayOnCue(sample_rate, track.shape[1], recording)
             self._audio.start()
         except Exception as problem:  # noqa: BLE001 - shown to the player instead
@@ -88,6 +114,8 @@ class LiveHandsFree:
             )
             return self._error
 
+        if self._record_to is not None:
+            self.recorder = TakeRecorder(self._record_to, sample_rate)
         self._listener = threading.Thread(target=self._listen, daemon=True)
         self._listener.start()
         self._track_maker = threading.Thread(target=self._make_tracks, daemon=True)
@@ -171,12 +199,18 @@ class LiveHandsFree:
     def _listen(self) -> None:
         """Runs on its own thread: hear the player and do what hands_free.py decides."""
         audio = self._audio
+        frames = audio.frames()
+        if self.recorder is not None:
+            frames = self.recorder.listen_in(frames)
         try:
-            for mic_time_s, notes in listen(audio.frames(), audio.sample_rate):
+            for mic_time_s, notes in listen(frames, audio.sample_rate):
                 with self._lock:
                     self._practice.update(mic_time_s, notes, self._track_ready())
                     self._follow()
-                    if self._practice.state == FINISHED:
+                    if self._practice.state == FINISHED or (
+                        self._practice.state == WAITING
+                        and mic_time_s > self._recording_ends_s + _LAST_NOTE_S
+                    ):
                         break
             self._error = self._error or audio.error
         except Exception as problem:  # noqa: BLE001 - shown to the player instead
@@ -185,6 +219,8 @@ class LiveHandsFree:
             self._ended = True
             self._tracks_wanted.set()
             audio.stop()
+            if self.recorder is not None:
+                self.recorder.close()
 
     def _do(self, action: Callable[[float], None]) -> None:
         """Do something the player asked for by hand."""
@@ -202,6 +238,8 @@ class LiveHandsFree:
         if practice.state != PLAYING:
             if self._audio is not None:
                 self._audio.go_quiet()
+            if self.recorder is not None:
+                self.recorder.song_stops()
         elif practice.run_number != self._last_run:
             self._last_run = practice.run_number
             piece_start_s = practice.pieces[practice.piece].start_s
@@ -211,6 +249,10 @@ class LiveHandsFree:
                 track_time_s=piece_start_s * 100 / practice.speed_pct,
                 at_mic_time_s=practice.first_note_at_s - self._latency_s,
             )
+            if self.recorder is not None:
+                self.recorder.song_starts(
+                    practice.first_note_at_s, piece_start_s, practice.speed_pct
+                )
 
     def _now_s(self) -> float:
         """The mic time that matches the sound the player is hearing now."""

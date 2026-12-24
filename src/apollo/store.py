@@ -10,12 +10,18 @@ import json
 import os
 import pathlib
 import tempfile
+import time
+from collections.abc import Callable
 from typing import Any
 
-from apollo import history
+from apollo import history, takes
 from apollo.parts import make_parts
 
 SCHEMA_VERSION = 1
+
+# How long to keep trying when another program has a file open.
+_BUSY_WAIT_S = 0.01
+_BUSY_TRIES = 200
 
 
 class SchemaError(ValueError):
@@ -71,6 +77,16 @@ class SongStore:
 
     def history_path(self, song_id: str) -> pathlib.Path:
         return self.song_dir(song_id) / "history.json"
+
+    def takes_path(self, song_id: str) -> pathlib.Path:
+        return self.song_dir(song_id) / "takes.json"
+
+    def take_path(self, song_id: str, take_id: int) -> pathlib.Path:
+        return self.song_dir(song_id) / "takes" / f"{take_id}.wav"
+
+    def new_take_path(self, song_id: str) -> pathlib.Path:
+        """Where a run is recorded until save_take gives it a number."""
+        return self.song_dir(song_id) / "takes" / "new.wav"
 
     # ── JSON read/write ────────────────────────────────────────────────
 
@@ -128,11 +144,48 @@ class SongStore:
         data = history.add_run(self.read_history(song_id), run)
         self._atomic_write(self.history_path(song_id), data)
 
+    def read_takes(self, song_id: str) -> dict[str, Any]:
+        """The song's saved recordings. A song without any gives an empty list."""
+        path = self.takes_path(song_id)
+        if not path.exists():
+            return {"schema_version": SCHEMA_VERSION, "takes": []}
+        return self._read_json(path)
+
+    def save_take(self, song_id: str, take: dict[str, Any]) -> int:
+        """Keep the run recorded at new_take_path. Returns its number.
+
+        take is from takes.make_take. The oldest recordings are deleted if there
+        are now too many.
+        """
+        data = takes.add_take(self.read_takes(song_id), take)
+        take_id = data["takes"][-1]["take_id"]
+        os.replace(self.new_take_path(song_id), self.take_path(song_id, take_id))
+        self._write_takes(song_id, data)
+        return take_id
+
+    def star_take(self, song_id: str, take_id: int, starred: bool = True) -> None:
+        data = takes.star_take(self.read_takes(song_id), take_id, starred)
+        self._write_takes(song_id, data)
+
+    def delete_take(self, song_id: str, take_id: int) -> None:
+        self._write_takes(song_id, takes.delete_take(self.read_takes(song_id), take_id))
+
     # ── internals ─────────────────────────────────────────────────────
 
+    def _write_takes(self, song_id: str, data: dict[str, Any]) -> None:
+        """Save the list, then delete every numbered recording that isn't on it."""
+        self._atomic_write(self.takes_path(song_id), data)
+        listed = {self.take_path(song_id, take["take_id"]) for take in data["takes"]}
+        for path in (self.song_dir(song_id) / "takes").glob("[0-9]*.wav"):
+            if path not in listed:
+                try:
+                    path.unlink()
+                except OSError:
+                    pass  # open in a player on Windows; the next change tries again
+
     def _read_json(self, path: pathlib.Path) -> dict[str, Any]:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
+        text = _when_not_busy(lambda: path.read_text(encoding="utf-8"))
+        data = json.loads(text)
         self._check_schema(data)
         return data
 
@@ -147,7 +200,7 @@ class SongStore:
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 f.write(text)
-            os.replace(tmp, path)
+            _when_not_busy(lambda: os.replace(tmp, path))
         except Exception:
             try:
                 os.unlink(tmp)
@@ -161,3 +214,17 @@ class SongStore:
                 f"Expected schema_version {SCHEMA_VERSION}, "
                 f"got {data.get('schema_version')!r}"
             )
+
+
+def _when_not_busy[T](action: Callable[[], T]) -> T:
+    """Do something with a file, trying again for up to 2 seconds if it is in use.
+
+    Windows doesn't let one program replace a file while another has it open. The
+    window reads song.json all through prep, so the two can meet.
+    """
+    for _ in range(_BUSY_TRIES - 1):
+        try:
+            return action()
+        except PermissionError:
+            time.sleep(_BUSY_WAIT_S)
+    return action()
