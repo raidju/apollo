@@ -106,5 +106,6 @@ def find_shift_s(chart_notes: list[dict], played: list[PlayedEvent]) -> float:
 
 
 def _read_mono(path: Path) -> np.ndarray:
+    """Read an audio file, mixing stereo down to one channel."""
     audio, _sample_rate = soundfile.read(str(path), dtype="float32", always_2d=True)
     return audio.mean(axis=1)

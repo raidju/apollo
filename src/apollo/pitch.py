@@ -1,15 +1,31 @@
+"""Works out which note is sounding in a short piece of audio.
+
+It uses a known method called YIN. A steady note repeats the same wave over and
+over. YIN slides a copy of the sound along itself and looks for the shift (the
+"lag", counted in samples) where the two line up best. That shift is the length
+of one cycle, and sample rate / cycle length is the frequency.
+
+The tuner and the play-along scoring both use detect().
+"""
+
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Optional
 
 import numpy as np
 
 
 @dataclass
 class PitchReading:
-    freq_hz: Optional[float]
+    """What was heard in one frame of audio.
+
+    freq_hz is None when the frame was too quiet to hear a note. midi is the note
+    number with decimals, so 69.1 is a little sharp of A4. confidence goes from
+    0 to 1, and rms is how loud the frame was.
+    """
+
+    freq_hz: float | None
     midi: float
     confidence: float
     rms: float
@@ -19,7 +35,8 @@ _SILENCE_RMS = 1e-4
 _THRESHOLD = 0.10
 _CLOSE_TO_BEST = 0.10  # a dip this close to the deepest one counts as just as good
 _NEAR_PERFECT = 0.03  # a dip this deep is trusted as one whole cycle
-_OCTAVE_RATIO = 0.25  # twice the period wins if its dip is under this share of the first one
+# twice the period wins if its dip is under this share of the first one
+_OCTAVE_RATIO = 0.25
 
 
 def _pick_period(cmndf: np.ndarray, tau_min: int, tau_max: int) -> int:
@@ -53,8 +70,8 @@ def _pick_period(cmndf: np.ndarray, tau_min: int, tau_max: int) -> int:
 def detect(
     frame: np.ndarray,
     sample_rate: int = 44100,
-    tau_min: Optional[int] = None,
-    tau_max: Optional[int] = None,
+    tau_min: int | None = None,
+    tau_max: int | None = None,
 ) -> PitchReading:
     """Return a PitchReading for one mono float32 audio frame using the YIN algorithm."""
     if tau_min is None:
@@ -64,7 +81,7 @@ def detect(
 
     frame = np.asarray(frame, dtype=np.float64)
 
-    rms = float(np.sqrt(np.mean(frame ** 2)))
+    rms = float(np.sqrt(np.mean(frame**2)))
     if rms < _SILENCE_RMS:
         return PitchReading(freq_hz=None, midi=0.0, confidence=0.0, rms=rms)
 
@@ -77,7 +94,7 @@ def detect(
     # out makes high notes look unclear, so they get read an octave or more too low.
     diff = np.zeros(tau_max + 1)
     for tau in range(1, tau_max + 1):
-        delta = frame[:half] - frame[tau: tau + half]
+        delta = frame[:half] - frame[tau : tau + half]
         diff[tau] = float(np.dot(delta, delta))
 
     # --- Step 2: Cumulative mean normalised difference function (CMNDF) ---

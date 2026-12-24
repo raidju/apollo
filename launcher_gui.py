@@ -1,4 +1,5 @@
 """Starts the packaged new GUI. See apollo-gui.spec."""
+
 import multiprocessing
 import sys
 

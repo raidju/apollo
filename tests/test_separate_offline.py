@@ -4,6 +4,7 @@ Each test runs in a fresh Python process, because the Hugging Face library
 reads its offline setting and model folder only once, when first imported.
 The model folder is pointed at an empty temp folder, so nothing is downloaded.
 """
+
 from __future__ import annotations
 
 import os
@@ -61,7 +62,9 @@ def test_missing_model_gives_plain_message(tmp_path: pathlib.Path) -> None:
     assert "raised as expected" in result.stdout
 
 
-def test_separate_stops_before_going_online_when_model_missing(tmp_path: pathlib.Path) -> None:
+def test_separate_stops_before_going_online_when_model_missing(
+    tmp_path: pathlib.Path,
+) -> None:
     # A song folder is not needed: the model check runs before any audio is read.
     code = (
         "import pathlib; "

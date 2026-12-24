@@ -297,7 +297,9 @@ class PlayOnCue:
             self._stream = None
             raise
 
-    def play(self, track: np.ndarray, track_time_s: float, at_mic_time_s: float) -> None:
+    def play(
+        self, track: np.ndarray, track_time_s: float, at_mic_time_s: float
+    ) -> None:
         """Play a track so that this moment of it is heard at this mic time.
 
         The mic time can be a moment ago. Then the track comes in partway, already

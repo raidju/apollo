@@ -118,43 +118,50 @@ Listens without playing anything, runs the same pitch detector tuned for a stead
 
 ## Modules
 
-Fill in an owner and a reviewer before any real code is written. The reviewer is never the owner.
+The owner looks after a module and can explain how it works. The reviewer checks changes to it, and is never the owner. **Team: put a real name in place of every _name_.**
 
 | Module | Job | Owner | Reviewer |
 | --- | --- | --- | --- |
-| store | The only module that knows the folder layout; reads, writes, and checks every file below | | |
-| ingest | P1 and P2 | | |
-| separate | P3 | | |
-| lead_track | Picks which separated track the chart is made from, for P3 and P4 | | |
-| held_notes | Joins a held note that was heard in pieces, for P4 | | |
-| transcribe | P4 | | |
-| chart | P5 | | |
-| tuning | Works out the guitar tuning for P5 | | |
-| jobs | Runs the prep steps in a background process with progress and cancel | | |
-| audio_io | L2 and T1 | | |
-| pitch | L3 and T2 | | |
-| onsets | L4 | | |
-| strums | L4 for several strings at once: finds the notes in a strum | | |
-| scoring | L5 | | |
-| tuner | T3 | | |
-| playalong | Connects L2 to L5: frames → pitch → note starts → score. Same code for a recording file and the live mic | | |
-| chords | Finds the strums in a chart and makes their chords easier: root notes or power chords. Plain Python | | |
-| parts | Splits a song into parts, renaming, the player's own parts. Plain Python, no audio | | |
-| practice | Choosing a section, song time to clip time, saved lessons. Plain Python, no audio | | |
-| history | Remembers how every practice run went, and works out best scores, the last run, and accuracy by day. Plain Python | | |
-| stretch | Slows the backing track with the pitch kept, and cuts practice clips from it | | |
-| live_practice | Runs L2 to L5 for one live run and gives the ui the song time and score | | |
-| recorded_guitar | Loads a recorded guitar to use in place of the mic, and lines it up with the song | | |
-| hands_free | Decides when hands-free practice plays, waits, goes back, or slows down. Plain Python, no audio | | |
-| live_hands_free | Runs a hands-free session: plays the backing track when `hands_free` says so, and listens the whole time | | |
-| takes | The list of recorded practice runs: which are kept, starred, or deleted. Plain Python | | |
-| take_recorder | Saves the player's own sound during a run, and which moment of the song goes with it | | |
-| listen_back | Mixes a recorded run with the song, for three ways to listen | | |
-| session | One practice session for the ui: starts each loop, saves its score and recording, and offers a faster speed | | |
-| take_player | Plays a recorded run for the Listen back screen | | |
-| overview | Works out what the Songs and Song screens show from the saved files: part names, best scores, what's next, where to continue. Plain Python | | |
-| settings | L1 and saved device settings | | |
-| ui | Every screen | | |
+| store | The only module that knows the folder layout; reads, writes, and checks every file below | _name_ | _name_ |
+| ingest | P1 and P2 | _name_ | _name_ |
+| separate | P3 | _name_ | _name_ |
+| lead_track | Picks which separated track the chart is made from, for P3 and P4 | _name_ | _name_ |
+| held_notes | Joins a held note that was heard in pieces, for P4 | _name_ | _name_ |
+| transcribe | P4 | _name_ | _name_ |
+| chart | P5 | _name_ | _name_ |
+| tuning | Works out the guitar tuning for P5 | _name_ | _name_ |
+| jobs | Runs the prep steps in a background process with progress and cancel | _name_ | _name_ |
+| audio_io | L2 and T1 | _name_ | _name_ |
+| pitch | L3 and T2 | _name_ | _name_ |
+| onsets | L4 | _name_ | _name_ |
+| strums | L4 for several strings at once: finds the notes in a strum | _name_ | _name_ |
+| scoring | L5 | _name_ | _name_ |
+| tuner | T3 | _name_ | _name_ |
+| live_tuner | Runs T1 to T3 with the real mic, for the ui | _name_ | _name_ |
+| playalong | Connects L2 to L5: frames → pitch → note starts → score. Same code for a recording file and the live mic | _name_ | _name_ |
+| chords | Finds the strums in a chart and makes their chords easier: root notes or power chords. Plain Python | _name_ | _name_ |
+| parts | Splits a song into parts, renaming, the player's own parts. Plain Python, no audio | _name_ | _name_ |
+| practice | Choosing a section, song time to clip time, saved lessons. Plain Python, no audio | _name_ | _name_ |
+| history | Remembers how every practice run went, and works out best scores, the last run, and accuracy by day. Plain Python | _name_ | _name_ |
+| trouble | Finds the few seconds of a run that went worst, ready to loop. Plain Python | _name_ | _name_ |
+| stretch | Slows the backing track with the pitch kept, and cuts practice clips from it | _name_ | _name_ |
+| live_practice | Runs L2 to L5 for one live run and gives the ui the song time and score | _name_ | _name_ |
+| recorded_guitar | Loads a recorded guitar to use in place of the mic, and lines it up with the song | _name_ | _name_ |
+| hands_free | Decides when hands-free practice plays, waits, goes back, or slows down. Plain Python, no audio | _name_ | _name_ |
+| live_hands_free | Runs a hands-free session: plays the backing track when `hands_free` says so, and listens the whole time | _name_ | _name_ |
+| takes | The list of recorded practice runs: which are kept, starred, or deleted. Plain Python | _name_ | _name_ |
+| take_recorder | Saves the player's own sound during a run, and which moment of the song goes with it | _name_ | _name_ |
+| listen_back | Mixes a recorded run with the song, for three ways to listen | _name_ | _name_ |
+| session | One practice session for the ui: starts each loop, saves its score and recording, and offers a faster speed | _name_ | _name_ |
+| take_player | Plays a recorded run for the Listen back screen | _name_ | _name_ |
+| overview | Works out what the Songs and Song screens show from the saved files: part names, best scores, what's next, where to continue. Plain Python | _name_ | _name_ |
+| library | The short summary of a song that the Shelf shows. Plain Python | _name_ | _name_ |
+| settings | L1 and saved device settings | _name_ | _name_ |
+| paths | Where songs and settings are kept, from source or as a packaged app | _name_ | _name_ |
+| ui | Every screen | _name_ | _name_ |
+| dev_gui | The old preview window, until the new one can do everything | _name_ | _name_ |
+| \_\_main\_\_ | The commands: `python -m apollo` and everything after it | _name_ | _name_ |
+| benchmark | Measures how well notes are found and playing is scored. Not used by the app itself | _name_ | _name_ |
 
 The ui never imports Demucs, torch, or Basic Pitch. Only the background prep process does. Keeping the heavy models out of the main app keeps memory use steady during long sessions.
 
@@ -250,15 +257,19 @@ Notes that belong to one chord share a `chord` number and the same `start_s`.
   "runs": [{
     "run_id": 1, "target": "guitar", "start_s": 12.304, "end_s": 18.92,
     "speed_pct": 70, "chord_mode": "as_played", "played_at": "2026-12-23T16:05:00-07:00",
-    "finished": true, "waited": false, "notes_graded": 24, "hit_pct": 87.5, "perfect_pct": 62.5,
+    "finished": true, "waited": false, "after_restart": false, "notes_graded": 24, "hit_pct": 87.5, "perfect_pct": 62.5,
     "usual_timing_error_ms": 14.2, "extra_notes": 3, "missed_at_s": [13.1, 15.72, 18.02]
   }]
 }
 ```
 
-One run is one time through a section, so a loop played five times is five runs. Save it with `store.add_run(song_id, history.make_run(...))` after checking `history.is_worth_saving(score)`. All times are song time at every speed. `chord_mode` comes from the chart, or `as_played` if the chart doesn't have one. A run that stopped early has `finished` false: it counts for accuracy by day, but never as a best score. The same goes for `waited`, a run where practice stopped or went back for the player. A section with runs but no best score has been practiced, just not played straight through yet. A best score can come from a slowed run, so show its speed next to it.
+One run is one time through a section, so a loop played five times is five runs. Save it with `store.add_run(song_id, history.make_run(...))` after checking `history.is_worth_saving(score)`. All times are song time at every speed. `chord_mode` comes from the chart, or `as_played` if the chart doesn't have one. A run that stopped early has `finished` false: it counts for accuracy by day, but never as a best score. The same goes for `waited`, a run where practice stopped or went back for the player. A section with runs but no best score has been practiced, just not played straight through yet. A best score can come from a slowed run, so show its speed next to it. `after_restart` is true when the player gave up on a try just before this run, after at least half of its notes. That try isn't saved, but it starts the count of clean runs again.
 
 After saving a run, `history.faster_speed_offer(data, notes)` gives the speed to offer the player, or `None`. `notes` are the chart notes that were played. It's only an offer: nothing changes until the player says yes, and then the next run is made at that speed. It never competes with hands-free practice, which only slows down and returns to the speed the player chose: a run it had to slow down is saved as `waited`, so it doesn't count.
+
+`history.is_struggling(data, notes)` is true after two rough runs in a row at the same speed. `trouble.find_trouble_spot(notes, section, runs)` gives the few seconds of a section that went worst the last time they were played, or `None`. It needs 3 notes missed in a row, or 6 strums, because Apollo sometimes misses a note that was played right.
+
+A song's score on its poster only counts runs of a part or of the whole song. A few seconds the player picked to loop are left out until they are saved as a part, so practicing a hard bit never pulls the score down.
 
 ### Recorded runs (`takes` → `listen_back`, `ui`)
 
@@ -350,6 +361,7 @@ Each one is `await pywebview.api.NAME(...)` in the page. Times are song time. If
 | `save_part(song_id, name, start_s, end_s)`, `delete_part(song_id, part_id)` | The updated song. Saving a part that has these times already renames it |
 | `save_lesson(song_id, name, start_s, end_s, speed_pct, chord_mode)`, `delete_lesson(song_id, lesson_id)` | The updated song |
 | `practice_open(song_id, options)` | The first `practice_status()`. Options, all of which can be left out: `start_s` and `end_s`, `speed_pct`, `chord_mode`, `hands_free`, `loop` |
+| `practice_loop(from_s, to_s)` | The status of a new practice of just that stretch, at the same speed, with the same chords. The times can be a rough drag over the tab. Without times, it goes back to the section practice was opened with |
 | `practice_status()` | How practice is going, below |
 | `practice_do(action, speed_pct)` | The new status. Actions: `play`, `pause`, `restart`, `go_back`, `slower`, `faster`, `set_speed`, `finish` |
 | `star_take(song_id, take_id, starred)`, `delete_take(song_id, take_id)` | The updated song |
@@ -366,6 +378,9 @@ The practice status:
 - `grades` (note id to grade) and `hit_pct` for this time through
 - `runs`: every finished time through, as saved in the history, plus the `take_id` of its recording
 - `faster_speed_pct`: the speed to offer after the last run, or `null`. To say yes, call `set_speed` and then `restart`, so the new speed starts with a fresh try
+- `slower_speed_pct`: the speed for the one-time message that offers to slow down, or `null`. It comes after two rough loops in a row, once ever, and stays until the next loop ends. Show the message and let it turn into the Slow down button. Yes works the same way as for the faster speed. To see it again while building the screen, call `save_settings({"slow_down_offered": false})`
+- `trouble_spot`: `start_s` and `end_s` of the few seconds that went worst, or `null`. Pass them to `practice_loop`. It is still there after practice ends, for the results
+- `came_from`: the longer section this stretch was picked from, or `null`. While it is there, show a way back, which calls `practice_loop()`
 - `suggested_latency_ms`: the latency setting that would put the last run's timing in the middle. Only suggest it if the player felt on time
 - `error` (practice has ended) and `save_problem` (practice goes on, but a run was not saved)
 
@@ -384,7 +399,7 @@ Decided so far:
   - `pieces`: the section cut into pieces of about 2 to 4 seconds, each with `start_s`, `end_s`, `hit_pct`, and `state` (`new`, `clean`, or `missed`). `piece` is the current one, and `next_note_ids` are the notes that start it. Charts have no bars, so pieces are what the song goes back by
   - `stops`, `go_backs`, `score` (the latest try at every note), `first_try_hit_pct`, `finished`, and `error`
 - **Recorded guitar** (`recorded_guitar` → `live_practice`, `live_hands_free`): mono float32 samples at the backing track's rate, starting when the track does. `load_in_step` makes it from any audio file. The status of both kinds of run says `from_recording`, so a screen can show that the guitar isn't live.
-- **Settings file** (`settings`): `{"schema_version": 1, "latency_ms": 0.0, "record_practice": true, "hands_free": false}`. The caller says where it lives. `latency_ms` is extra delay on top of what the audio driver reports, from -500 to 500. `record_practice` is whether runs are recorded. `hands_free` is whether practice waits for the player by itself. If the file is damaged, recording is off.
+- **Settings file** (`settings`): `{"schema_version": 1, "latency_ms": 0.0, "record_practice": true, "hands_free": false, "slow_down_offered": false}`. The caller says where it lives. `latency_ms` is extra delay on top of what the audio driver reports, from -500 to 500. `record_practice` is whether runs are recorded. `hands_free` is whether practice waits for the player by itself. `slow_down_offered` is whether practice has made its one offer to slow down. If the file is damaged, recording is off.
 
 Still open:
 

@@ -177,6 +177,7 @@ class HandsFree:
         self._hold(WAITING, FIRST_NOTE, piece=0, now_s=float("-inf"))
 
     def _forget_everything(self) -> None:
+        """Clear every count and grade, for a run from the beginning."""
         self.stops = 0
         self.go_backs = 0
         self._tries: Counter[int] = Counter()  # piece -> times it went wrong

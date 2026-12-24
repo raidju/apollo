@@ -9,6 +9,9 @@ record_practice says whether practice runs are recorded for listening back.
 
 hands_free says whether practice waits for the player by itself. It starts off,
 until it has been tried with a real guitar.
+
+slow_down_offered says whether practice has offered to slow down yet. It only ever
+offers once. After that the player uses the Slow down button.
 """
 
 from __future__ import annotations
@@ -32,6 +35,7 @@ class Settings:
     latency_ms: float = 0.0
     record_practice: bool = True
     hands_free: bool = False
+    slow_down_offered: bool = False
 
 
 def load_settings(path: Path) -> Settings:
@@ -52,6 +56,7 @@ def load_settings(path: Path) -> Settings:
             # Files saved before these settings existed don't have them.
             record_practice=data.get("record_practice", True) is True,
             hands_free=data.get("hands_free", False) is True,
+            slow_down_offered=data.get("slow_down_offered", False) is True,
         )
     except (OSError, ValueError, KeyError, TypeError):
         return unreadable

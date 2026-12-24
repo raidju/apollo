@@ -5,10 +5,13 @@ import json
 import numpy as np
 import pytest
 import soundfile
-from test_live_hands_free import SECTION, riff_from
+from test_live_hands_free import (
+    SECTION,
+    riff_from,
+    track,  # noqa: F401
+)
 from test_live_hands_free import run as run_hands_free
 from test_live_hands_free import sound_card as patient_sound_card  # noqa: F401
-from test_live_hands_free import track  # noqa: F401
 from test_live_practice import (  # noqa: F401
     backing,
     play,
@@ -190,7 +193,7 @@ def test_a_lead_in_is_part_of_the_piece(tmp_path) -> None:
 
 
 def test_a_full_disk_does_not_stop_practice(
-    sound_card, backing, tmp_path, monkeypatch  # noqa: F811
+    sound_card, backing, tmp_path, monkeypatch
 ) -> None:
     def full(self, _samples) -> None:
         raise OSError("disk full")
@@ -209,7 +212,7 @@ def test_a_full_disk_does_not_stop_practice(
 
 @pytest.mark.parametrize("hidden_delay_ms", [0, 90])
 def test_a_live_run_lines_up_with_the_song(
-    sound_card, backing, store, monkeypatch, hidden_delay_ms  # noqa: F811
+    sound_card, backing, store, monkeypatch, hidden_delay_ms
 ) -> None:
     monkeypatch.setattr(sound_card, "hidden_delay_s", hidden_delay_ms / 1000)
     # A stretch of noise stands in for the guitar, so its place can be measured.
@@ -235,7 +238,7 @@ def test_a_live_run_lines_up_with_the_song(
 
 
 def test_a_hands_free_run_lines_up_and_leaves_the_wait_out(
-    patient_sound_card, track, store, tmp_path, monkeypatch  # noqa: F811
+    patient_sound_card, track, store, tmp_path, monkeypatch
 ) -> None:
     chart = make_chart(RIFF)
 
@@ -373,7 +376,7 @@ def test_damaged_settings_never_turn_recording_on(tmp_path, text: str) -> None:
 
 @pytest.mark.parametrize("extra", [[], ["--hands-free"]])
 def test_practice_is_recorded_unless_turned_off(
-    sound_card, patient_sound_card, backing, store, tmp_path, monkeypatch, capsys, extra  # noqa: F811
+    sound_card, patient_sound_card, backing, store, tmp_path, monkeypatch, capsys, extra
 ) -> None:
     monkeypatch.chdir(tmp_path)
     notes = riff_from(FIRST_NOTE_S)
@@ -398,7 +401,7 @@ def test_practice_is_recorded_unless_turned_off(
 
 
 def test_a_run_with_nothing_played_is_not_kept(
-    sound_card, backing, store, tmp_path, monkeypatch  # noqa: F811
+    sound_card, backing, store, tmp_path, monkeypatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(sound_card, "player", np.zeros(1000, dtype=np.float32))

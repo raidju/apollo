@@ -4,6 +4,7 @@ live_tuner.py: listens to the microphone and turns it into tuner readings.
 The microphone part (sounddevice) is desktop-only. The pitch maths lives in
 pitch.py and tuner.py, which stay pure so they can move to other platforms.
 """
+
 from __future__ import annotations
 
 import sys
@@ -18,9 +19,9 @@ from apollo.pitch import detect
 from apollo.tuner import Tuner
 
 SAMPLE_RATE = 44100
-FRAME_SIZE = 4096        # samples handed to pitch.detect() for each reading
-BLOCK_SIZE = 2048        # samples per microphone callback
-MIC_GONE_AFTER_S = 1.0   # sound normally comes in about 20 times a second
+FRAME_SIZE = 4096  # samples handed to pitch.detect() for each reading
+BLOCK_SIZE = 2048  # samples per microphone callback
+MIC_GONE_AFTER_S = 1.0  # sound normally comes in about 20 times a second
 
 
 class LiveTuner:
@@ -32,10 +33,11 @@ class LiveTuner:
         self._lock = threading.Lock()
         self._stream: Any = None
         self._last_audio_at = 0.0
-        self._switch_lock = threading.Lock()   # one start or stop at a time
+        self._switch_lock = threading.Lock()  # one start or stop at a time
 
     @property
     def running(self) -> bool:
+        """True while the microphone is open."""
         return self._stream is not None
 
     def start(self) -> str | None:
@@ -44,6 +46,7 @@ class LiveTuner:
             return self._open_mic()
 
     def _open_mic(self) -> str | None:
+        """Does the work of start(), which makes sure only one runs at a time."""
         if self.running:
             return None
         try:
@@ -89,14 +92,17 @@ class LiveTuner:
             if len(self._buffer) < FRAME_SIZE:
                 return None
             if monotonic() - self._last_audio_at > MIC_GONE_AFTER_S:
-                return {"error": "The mic stopped. Check that it is plugged in, then open the tuner again."}
+                return {
+                    "error": "The mic stopped. Check that it is plugged in, then open the tuner again."
+                }
             frame = np.array(self._buffer, dtype=np.float32)
         return self.reading_from_frame(frame)
 
     def reading_from_frame(self, frame: np.ndarray) -> dict[str, Any] | None:
         """Turn one frame of audio into a reading (split out so it can be tested without a mic)."""
         result = detect(frame, SAMPLE_RATE)
-        with self._lock:   # so closing the tuner can't clear it halfway through an update
+        # so closing the tuner can't clear it halfway through an update
+        with self._lock:
             display = self._tuner.update(result)
         if display is None:
             return None
@@ -107,7 +113,10 @@ class LiveTuner:
             "in_tune": display.in_tune,
         }
 
-    def _on_audio(self, indata: np.ndarray, frames: int, time_info: object, status: object) -> None:
+    def _on_audio(
+        self, indata: np.ndarray, frames: int, time_info: object, status: object
+    ) -> None:
+        """Keep the newest sound from the microphone."""
         # Runs on the audio thread: only copy samples, never do slow work here.
         with self._lock:
             self._buffer.extend(indata[:, 0])

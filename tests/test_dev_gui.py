@@ -1,4 +1,5 @@
 """Tests for dev_gui pure helpers. No test opens a window or an audio device."""
+
 from __future__ import annotations
 
 import json
@@ -111,18 +112,26 @@ def test_prep_step_states_missing_stages_are_pending() -> None:
 def test_display_states_hide_leftovers_from_an_earlier_run() -> None:
     # Re-running prep: step 1 is running again, steps 2 and 3 still say done from last time.
     leftover = ["running", "done", "done"]
-    assert prep_display_states(leftover, finished=False) == ["running", "pending", "pending"]
+    assert prep_display_states(leftover, finished=False) == [
+        "running",
+        "pending",
+        "pending",
+    ]
 
 
 def test_display_states_before_first_step_starts_are_all_pending() -> None:
     assert prep_display_states(["done", "done", "failed"], finished=False) == [
-        "pending", "pending", "pending",
+        "pending",
+        "pending",
+        "pending",
     ]
 
 
 def test_display_states_when_finished_are_unchanged() -> None:
     assert prep_display_states(["done", "failed", "pending"], finished=True) == [
-        "done", "failed", "pending",
+        "done",
+        "failed",
+        "pending",
     ]
 
 

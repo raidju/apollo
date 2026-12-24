@@ -1,4 +1,5 @@
 """Tests for working out how low a song's guitar is tuned."""
+
 from apollo.tuning import STANDARD, detect_tuning, retune_message, tuning_name
 
 

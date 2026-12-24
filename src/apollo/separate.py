@@ -1,3 +1,9 @@
+"""Splits a song into one track per instrument, and makes the backing track.
+
+The splitting is done by Demucs, a trained model made by other people. Run this
+file with --download once, while online, to save the model on this computer.
+"""
+
 from __future__ import annotations
 
 import argparse
@@ -104,9 +110,11 @@ def download_model() -> None:
 
 
 def main() -> None:
+    """The command line for downloading the model."""
     parser = argparse.ArgumentParser(description="Separation model tools.")
     parser.add_argument(
-        "--download", action="store_true",
+        "--download",
+        action="store_true",
         help="download the separation model so prep can run offline",
     )
     args = parser.parse_args()

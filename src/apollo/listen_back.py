@@ -28,8 +28,8 @@ import numpy as np
 import soundfile
 
 from apollo.ingest import convert_to_wav
-from apollo.stretch import slow_down
 from apollo.store import SongStore
+from apollo.stretch import slow_down
 from apollo.takes import find_take
 
 FULL_SONG = "full_song"
@@ -70,7 +70,9 @@ def mix_take(
     )
     mix = _even_out(guitar) * player_volume
     if way_to_listen != JUST_ME:
-        song = _song_under(store, song_id, take, way_to_listen, len(guitar), sample_rate)
+        song = _song_under(
+            store, song_id, take, way_to_listen, len(guitar), sample_rate
+        )
         mix = mix + song
     return _turn_down_if_too_loud(mix), sample_rate
 
@@ -86,6 +88,7 @@ def _even_out(guitar: np.ndarray) -> np.ndarray:
 
 
 def _turn_down_if_too_loud(audio: np.ndarray) -> np.ndarray:
+    """Make the sound quieter if its loudest moment would crackle."""
     peak = float(np.abs(audio).max(initial=0.0))
     return audio / peak if peak > 1.0 else audio
 
@@ -158,6 +161,7 @@ def _read_padded(path: Path, first: int, count: int) -> np.ndarray:
 
 
 def _fade_edges(audio: np.ndarray, sample_rate: int) -> np.ndarray:
+    """Fade in and out very quickly, so the sound does not click."""
     fade = min(len(audio) // 2, round(FADE_S * sample_rate))
     if fade == 0:
         return audio
@@ -172,6 +176,7 @@ def _fade_edges(audio: np.ndarray, sample_rate: int) -> np.ndarray:
 
 
 def _print_takes(takes: list[dict]) -> None:
+    """List the recordings of a song, with a star by the ones that are kept."""
     if not takes:
         print("No recordings of this song yet.")
     for take in takes:
@@ -184,6 +189,7 @@ def _print_takes(takes: list[dict]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """The command line for listing, mixing, starring, and deleting recordings."""
     parser = argparse.ArgumentParser(description="Listen back to recorded practice.")
     parser.add_argument("song_id")
     parser.add_argument("--songs", default="songs", help="where songs are kept")
@@ -197,6 +203,9 @@ def main(argv: list[str] | None = None) -> int:
     change.add_argument("--delete", action="store_true")
     args = parser.parse_args(argv)
 
+    if args.save and not args.save.absolute().parent.is_dir():
+        print(f"There is no folder {args.save.parent} to save in")
+        return 1
     store = SongStore(args.songs)
     if args.take is None:
         _print_takes(store.read_takes(args.song_id)["takes"])

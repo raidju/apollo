@@ -21,10 +21,11 @@ def freq_to_cents_error(detected_hz: float, expected_hz: float) -> float:
 
 # --- pitch.py tests ---
 
+
 @pytest.mark.parametrize(
     "freq_hz, expected_midi",
     [
-        (82.41, 40),   # E2 — low E
+        (82.41, 40),  # E2 — low E
         (110.00, 45),  # A2
         (146.83, 50),  # D3
         (196.00, 55),  # G3
@@ -70,6 +71,7 @@ def test_noise_low_confidence() -> None:
 
 # --- tuner.py tests ---
 
+
 def test_tuner_note_name_and_string() -> None:
     tuner = Tuner(history_size=3)
     freq_e2 = 82.41
@@ -79,7 +81,9 @@ def test_tuner_note_name_and_string() -> None:
     assert display is not None
     assert display.note_name == "E2", f"Expected E2, got {display.note_name}"
     assert display.likely_string == 0, f"Expected string 0, got {display.likely_string}"
-    assert display.in_tune is True, f"Expected in_tune True, got cents={display.cents:.1f}"
+    assert display.in_tune is True, (
+        f"Expected in_tune True, got cents={display.cents:.1f}"
+    )
 
 
 def test_tuner_returns_none_on_silence() -> None:
@@ -91,7 +95,9 @@ def test_tuner_returns_none_on_silence() -> None:
 
 # --- high notes are not mistaken for lower ones ---
 
-@pytest.mark.parametrize("midi", [59, 62, 64, 66])   # B string up to the top of the pitch range
+
+# B string up to the top of the pitch range
+@pytest.mark.parametrize("midi", [59, 62, 64, 66])
 def test_noisy_high_note_is_not_read_an_octave_low(midi: int) -> None:
     freq_hz = 440.0 * 2 ** ((midi - 69) / 12)
     noise = np.random.default_rng(1).standard_normal(FRAME_SIZE).astype(np.float32)

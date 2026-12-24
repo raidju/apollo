@@ -72,6 +72,7 @@ class TakePlayer:
                 self._listen_to(value)
 
     def status(self) -> dict[str, Any]:
+        """What the Listen back screen shows. See docs/ARCHITECTURE.md."""
         with self._lock:
             if self._closed:
                 state = STOPPED
@@ -104,6 +105,7 @@ class TakePlayer:
     # ── sound ────────────────────────────────────────────────────────────
 
     def _listen_to(self, way_to_listen: Any) -> None:
+        """Switch to another mix, making it first if needed."""
         _check_way(way_to_listen)
         self._way = way_to_listen
         if way_to_listen not in self._mixes:
@@ -131,6 +133,7 @@ class TakePlayer:
             self.close()
 
     def _new_stream(self) -> Any:
+        """Open the speakers."""
         # Imported here so machines without audio can still use the rest of the app.
         import sounddevice
 
@@ -154,10 +157,12 @@ class TakePlayer:
             self._position += len(block)
 
     def _at_end(self) -> bool:
+        """True when the current mix has played to its last sample."""
         mix, _sample_rate = self._mixes.get(self._way, (None, 0))
         return mix is not None and self._position >= len(mix)
 
 
 def _check_way(way_to_listen: Any) -> None:
+    """Refuse a way to listen that does not exist."""
     if way_to_listen not in WAYS_TO_LISTEN:
         raise ValueError(f"Choose one of {WAYS_TO_LISTEN}, got {way_to_listen!r}")

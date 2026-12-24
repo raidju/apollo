@@ -6,6 +6,7 @@ can be started from anywhere (Finder starts it in "/"), so it looks for the
 project folder it was built in, and uses the user's own data folder if there
 isn't one.
 """
+
 from __future__ import annotations
 
 import os
@@ -21,7 +22,9 @@ def is_packaged() -> bool:
 def project_root() -> pathlib.Path | None:
     """The project folder this packaged app sits in, or None if it was moved out."""
     for folder in pathlib.Path(sys.executable).resolve().parents:
-        if (folder / "pyproject.toml").exists() and (folder / "src" / "apollo").is_dir():
+        if (folder / "pyproject.toml").exists() and (
+            folder / "src" / "apollo"
+        ).is_dir():
             return folder
     return None
 

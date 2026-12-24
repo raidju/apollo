@@ -2,22 +2,22 @@
 test_chart_guarantees.py — verifies all 5 chart guarantees defined in
 ARCHITECTURE.md against the fixture, and unit-tests each clean_notes step.
 """
+
 import json
 import pathlib
 from collections import defaultdict
 
 from apollo.chart import (
     _assign_string_fret,
-    _drop_out_of_range,
-    _drop_short_or_quiet,
     _drop_octave_doubles,
+    _drop_out_of_range,
     _drop_quiet_for_this_song,
+    _drop_short_or_quiet,
     _is_ghost,
     _merge_same_pitch,
     _merge_shifted_duplicates,
     _shift_to_playable,
 )
-
 
 FIXTURE = pathlib.Path(__file__).parent / "fixtures" / "chart" / "guitar.json"
 
@@ -99,11 +99,11 @@ def test_clean_drop_out_of_range():
 
 def test_clean_drop_short_or_quiet():
     events = [
-        _ev(end=0.05),                    # too short → dropped
-        _ev(end=0.08),                    # exactly at limit → kept
-        _ev(amplitude=0.29),              # too quiet → dropped
-        _ev(amplitude=0.30),              # exactly at limit → kept
-        _ev(end=0.05, amplitude=0.29),    # both bad → dropped
+        _ev(end=0.05),  # too short → dropped
+        _ev(end=0.08),  # exactly at limit → kept
+        _ev(amplitude=0.29),  # too quiet → dropped
+        _ev(amplitude=0.30),  # exactly at limit → kept
+        _ev(end=0.05, amplitude=0.29),  # both bad → dropped
     ]
     result = _drop_short_or_quiet(events)
     assert len(result) == 2
@@ -123,7 +123,7 @@ def test_notes_in_a_quiet_song_are_kept():
 
 def test_clean_drop_octave_doubles():
     louder = _ev(midi=40, start=0.0, amplitude=0.8)
-    quieter = _ev(midi=52, start=0.02, amplitude=0.4)   # 12 semitones up, same onset
+    quieter = _ev(midi=52, start=0.02, amplitude=0.4)  # 12 semitones up, same onset
     unrelated = _ev(midi=55, start=0.0, amplitude=0.5)  # not 12 or 19 apart → kept
     result = _drop_octave_doubles([louder, quieter, unrelated])
     midis = [e["midi"] for e in result]
@@ -134,7 +134,7 @@ def test_clean_drop_octave_doubles():
 
 def test_octave_played_together_is_kept():
     low = _ev(midi=45, amplitude=0.6)
-    high = _ev(midi=57, start=0.01, amplitude=0.5)      # too loud to be an overtone
+    high = _ev(midi=57, start=0.01, amplitude=0.5)  # too loud to be an overtone
     assert _drop_octave_doubles([low, high]) == [low, high]
 
 
@@ -163,19 +163,19 @@ def test_quieter_note_under_a_louder_octave_is_dropped():
 
 def test_ghost_two_octaves_above_louder_note_is_dropped():
     parent = _ev(midi=50, amplitude=0.5)
-    ghost = _ev(midi=74, amplitude=0.4)          # 24 semitones up, quieter
+    ghost = _ev(midi=74, amplitude=0.4)  # 24 semitones up, quieter
     assert _is_ghost(ghost, [parent, ghost])
 
 
 def test_ghost_three_octaves_above_louder_note_is_dropped():
     parent = _ev(midi=45, amplitude=0.5)
-    ghost = _ev(midi=81, amplitude=0.4)          # 36 semitones up, quieter
+    ghost = _ev(midi=81, amplitude=0.4)  # 36 semitones up, quieter
     assert _is_ghost(ghost, [parent, ghost])
 
 
 def test_two_octaves_up_but_louder_is_kept():
     lower = _ev(midi=50, amplitude=0.4)
-    melody = _ev(midi=74, amplitude=0.5)         # a real melody note over the bass
+    melody = _ev(midi=74, amplitude=0.5)  # a real melody note over the bass
     assert not _is_ghost(melody, [lower, melody])
 
 
@@ -187,9 +187,11 @@ def test_two_octaves_up_but_not_at_same_time_is_kept():
 
 def test_other_wide_intervals_are_not_ghosts():
     lower = _ev(midi=50, amplitude=0.6)
-    for gap in (23, 25, 28, 31, 35):             # near or between the octave gaps
+    for gap in (23, 25, 28, 31, 35):  # near or between the octave gaps
         upper = _ev(midi=50 + gap, amplitude=0.3)
-        assert not _is_ghost(upper, [lower, upper]), f"gap {gap} wrongly treated as ghost"
+        assert not _is_ghost(upper, [lower, upper]), (
+            f"gap {gap} wrongly treated as ghost"
+        )
 
 
 def test_clean_merge_same_pitch():
@@ -209,9 +211,9 @@ def test_clean_merge_same_pitch():
 
 def test_shift_to_playable():
     # Seven Nation Army riff: D=38, C#/Db=36, B=35 all shift up one octave
-    assert _shift_to_playable(38) == 50   # D2 → D3
-    assert _shift_to_playable(36) == 48   # C2 → C3
-    assert _shift_to_playable(35) == 47   # B1 → B2
+    assert _shift_to_playable(38) == 50  # D2 → D3
+    assert _shift_to_playable(36) == 48  # C2 → C3
+    assert _shift_to_playable(35) == 47  # B1 → B2
     # Notes already at or above the floor are unchanged
     assert _shift_to_playable(40) == 40
     assert _shift_to_playable(64) == 64

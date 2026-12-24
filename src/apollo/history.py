@@ -30,6 +30,13 @@ RUNS_BEFORE_OFFER = 3
 CLEAN_SINGLE_NOTES_PCT = 85.0
 CLEAN_CHORDS_PCT = 70.0
 
+# This many rough runs in a row mean the player is struggling at this speed.
+ROUGH_RUNS_BEFORE_OFFER = 2
+
+# A run is rough when its share of notes hit is this far under a clean run's. That
+# is about one note in three played wrong.
+ROUGH_BELOW_CLEAN_PCT = 15.0
+
 
 # ── saving a run ─────────────────────────────────────────────────────────
 
@@ -48,6 +55,7 @@ def make_run(
     clock: PracticeClock | None = None,
     target: str = "guitar",
     waited: bool = False,
+    after_restart: bool = False,
 ) -> dict:
     """Turn the score of one run into the record that gets saved.
 
@@ -55,6 +63,7 @@ def make_run(
     or the song's own chart with no clock. start_s and end_s are the section in
     song time. played_at is a local ISO date and time. waited means practice
     stopped or went back for the player, so some notes had more than one try.
+    after_restart means the player gave up on a try just before, well into it.
     """
     missed_ids = {r.note_id for r in score.results if r.grade not in HIT_GRADES}
     missed_at_s = [n["start_s"] for n in chart["notes"] if n["id"] in missed_ids]
@@ -70,6 +79,7 @@ def make_run(
         "played_at": played_at,
         "finished": len(score.results) == len(chart["notes"]),
         "waited": waited,
+        "after_restart": after_restart,
         "notes_graded": len(score.results),
         "hit_pct": score.hit_pct,
         "perfect_pct": score.perfect_pct,
@@ -150,7 +160,7 @@ def accuracy_by_day(runs: list[dict]) -> list[dict]:
     ]
 
 
-# ── offering a faster speed ──────────────────────────────────────────────
+# ── offering another speed ───────────────────────────────────────────────
 
 
 def faster_speed_offer(data: dict, notes: list[dict]) -> int | None:
@@ -158,28 +168,55 @@ def faster_speed_offer(data: dict, notes: list[dict]) -> int | None:
 
     notes are the chart notes of the section that was just played. The offer
     comes after every third clean run in a row at the same speed, so a player
-    who ignores it isn't asked again after each run.
+    who ignores it isn't asked again after each run. Giving up well into a try
+    starts the count again, or restarting would hide the tries that went badly.
     """
     newest = last_run(data)
     if newest is None:
         return None
     needed_pct = clean_run_pct(notes)
 
-    runs = section_runs(data, newest["start_s"], newest["end_s"], newest["chord_mode"])
     clean_in_a_row = 0
-    for run in reversed(runs):
-        if run["target"] != newest["target"]:
-            continue
+    for run in _runs_like_the_newest(data):
         straight_through = run["finished"] and not run["waited"]
         same_speed = run["speed_pct"] == newest["speed_pct"]
         if not (straight_through and same_speed and run["hit_pct"] >= needed_pct):
             break
         clean_in_a_row += 1
+        if run.get("after_restart", False):  # not in runs saved before this existed
+            break
 
     if clean_in_a_row == 0 or clean_in_a_row % RUNS_BEFORE_OFFER != 0:
         return None
     faster = [speed for speed in SPEEDS_PCT if speed > newest["speed_pct"]]
     return min(faster, default=None)
+
+
+def is_struggling(data: dict, notes: list[dict]) -> bool:
+    """True if the newest runs were all rough, so a slower speed would help.
+
+    notes are the chart notes of the section that was just played. Only runs that
+    got to the end count, because one that stopped early may just be the player
+    leaving.
+    """
+    newest = last_run(data)
+    if newest is None:
+        return False
+    rough_pct = clean_run_pct(notes) - ROUGH_BELOW_CLEAN_PCT
+    latest = _runs_like_the_newest(data)[:ROUGH_RUNS_BEFORE_OFFER]
+    return len(latest) == ROUGH_RUNS_BEFORE_OFFER and all(
+        run["finished"]
+        and run["speed_pct"] == newest["speed_pct"]
+        and run["hit_pct"] < rough_pct
+        for run in latest
+    )
+
+
+def _runs_like_the_newest(data: dict) -> list[dict]:
+    """Every run of the section and chords that were just played, newest first."""
+    newest = data["runs"][-1]
+    runs = section_runs(data, newest["start_s"], newest["end_s"], newest["chord_mode"])
+    return [run for run in reversed(runs) if run["target"] == newest["target"]]
 
 
 def clean_run_pct(notes: list[dict]) -> float:

@@ -3,6 +3,7 @@
 Pure Python, no audio and no models, so it can be tested on its own.
 Every note is a dict with "start_s" and "midi", the same as in a chart.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -29,6 +30,7 @@ class NoteAccuracy:
 
     @property
     def detected_notes(self) -> int:
+        """How many notes were found, right or wrong."""
         return self.correct + self.wrong_octave + self.wrong_note + self.extra
 
     @property
@@ -61,13 +63,17 @@ def compare_notes(
 
     for pitches_agree in (_same_pitch, _same_note_any_octave, _any_pitch):
         pairs = _pair_up(
-            real_notes, detected_notes,
-            unmatched_real, unmatched_detected,
-            pitches_agree, window_s,
+            real_notes,
+            detected_notes,
+            unmatched_real,
+            unmatched_detected,
+            pitches_agree,
+            window_s,
         )
         if pitches_agree is _same_pitch:
             timing_errors = [
-                detected_notes[d]["start_s"] - real_notes[r]["start_s"] for r, d in pairs
+                detected_notes[d]["start_s"] - real_notes[r]["start_s"]
+                for r, d in pairs
             ]
         counts.append(len(pairs))
 
@@ -99,7 +105,9 @@ def _pair_up(
     for r in unmatched_real:
         for d in unmatched_detected:
             gap_s = abs(real_notes[r]["start_s"] - detected_notes[d]["start_s"])
-            if gap_s <= window_s and pitches_agree(real_notes[r]["midi"], detected_notes[d]["midi"]):
+            if gap_s <= window_s and pitches_agree(
+                real_notes[r]["midi"], detected_notes[d]["midi"]
+            ):
                 candidates.append((gap_s, r, d))
 
     pairs = []
@@ -112,18 +120,22 @@ def _pair_up(
 
 
 def _same_pitch(real_midi: int, detected_midi: int) -> bool:
+    """The strictest match: exactly the same note."""
     return real_midi == detected_midi
 
 
 def _same_note_any_octave(real_midi: int, detected_midi: int) -> bool:
+    """Matches the right note name even in the wrong octave."""
     return (real_midi - detected_midi) % 12 == 0
 
 
 def _any_pitch(real_midi: int, detected_midi: int) -> bool:
+    """Matches any two notes, so only the timing counts."""
     return True
 
 
 def _percent(part: int, whole: int) -> float:
+    """part out of whole as a percentage, or 0 when there is nothing to count."""
     if whole == 0:
         return 0.0
     return 100.0 * part / whole

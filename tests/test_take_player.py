@@ -6,8 +6,8 @@ import types
 import numpy as np
 import pytest
 from test_live_practice import wait_until
-from test_takes import SONG, add_take, store, write_song  # noqa: F401
 from test_playalong import SAMPLE_RATE
+from test_takes import SONG, add_take, store, write_song  # noqa: F401
 
 from apollo.listen_back import mix_take
 from apollo.take_player import TakePlayer
@@ -43,7 +43,7 @@ class PretendSpeakers:
 
 
 @pytest.fixture
-def player(store, monkeypatch):  # noqa: F811
+def player(store, monkeypatch):
     fake = types.SimpleNamespace(OutputStream=PretendSpeakers)
     monkeypatch.setitem(sys.modules, "sounddevice", fake)
     monkeypatch.setattr(PretendSpeakers, "opened", [], raising=False)
@@ -60,7 +60,7 @@ def speakers(player: TakePlayer) -> PretendSpeakers:
     return PretendSpeakers.opened[0]
 
 
-def test_it_plays_the_mix_to_the_end_and_again(player, store) -> None:  # noqa: F811
+def test_it_plays_the_mix_to_the_end_and_again(player, store) -> None:
     assert player.status()["state"] == "loading"
     player.start()
     out = speakers(player)
@@ -76,9 +76,7 @@ def test_it_plays_the_mix_to_the_end_and_again(player, store) -> None:  # noqa: 
     np.testing.assert_array_equal(out.hear(500), mix[:500])
 
 
-def test_switching_what_you_hear_carries_on_from_the_same_moment(
-    player, store  # noqa: F811
-) -> None:
+def test_switching_what_you_hear_carries_on_from_the_same_moment(player, store) -> None:
     player.start()
     out = speakers(player)
     out.hear(3000)
@@ -92,7 +90,7 @@ def test_switching_what_you_hear_carries_on_from_the_same_moment(
     assert len(PretendSpeakers.opened) == 1
 
 
-def test_pause_and_seek(player, store) -> None:  # noqa: F811
+def test_pause_and_seek(player, store) -> None:
     player.start()
     out = speakers(player)
     player.do("pause")
@@ -117,14 +115,14 @@ def test_closing_lets_go_of_the_speakers(player) -> None:
     assert player.status()["error"] is None
 
 
-def test_a_missing_file_is_explained(player, store) -> None:  # noqa: F811
+def test_a_missing_file_is_explained(player, store) -> None:
     store.take_path(SONG, 1).unlink()
     player.start()
     wait_until(lambda: player.status()["state"] == "stopped")
     assert "Could not play this recording" in player.status()["error"]
 
 
-def test_wrong_choices_are_refused(player, store) -> None:  # noqa: F811
+def test_wrong_choices_are_refused(player, store) -> None:
     with pytest.raises(ValueError, match="Choose one of"):
         player.do("listen_to", "drums")
     with pytest.raises(ValueError, match="action"):

@@ -68,6 +68,7 @@ class TakeRecorder:
 
     @property
     def duration_s(self) -> float:
+        """How long the recording is so far."""
         return self._samples_saved / self._sample_rate
 
     def listen_in(
@@ -156,6 +157,7 @@ class TakeRecorder:
     # ── sound ────────────────────────────────────────────────────────────
 
     def _hear(self, mic_time_s: float, samples: np.ndarray) -> None:
+        """Save new sound while the song plays, or remember it for a moment while waiting."""
         with self._lock:
             self._now_s = mic_time_s + len(samples) / self._sample_rate
             if self._keeping:
@@ -169,12 +171,14 @@ class TakeRecorder:
                 self.song_starts(*start)
 
     def _save_remembered(self, from_s: float) -> None:
+        """Save the remembered sound from this mic time on, and forget the rest."""
         for mic_time_s, samples in self._remembered:
             if mic_time_s >= from_s:
                 self._save(samples)
         self._remembered.clear()
 
     def _save(self, samples: np.ndarray) -> None:
+        """Add sound to the end of the file."""
         self._samples_saved += len(samples)
         if self._file is None:
             return
@@ -184,9 +188,11 @@ class TakeRecorder:
             self._give_up(problem)
 
     def _give_up(self, problem: Exception) -> None:
+        """Stop recording but let practice go on, keeping the reason in error."""
         self.error = _explain(problem)
         self._file = None
 
 
 def _explain(problem: Exception) -> str:
+    """The message to show when a run could not be saved."""
     return f"This run could not be recorded. ({problem})"

@@ -1,12 +1,12 @@
 """
 test_store.py — unit tests for SongStore using a pytest tmp_path folder.
 """
+
 import json
 
 import pytest
 
 from apollo.store import SchemaError, SongStore
-
 
 SONG_ID = "abc123test"
 
@@ -31,7 +31,15 @@ VALID_CHART = {
     "tuning": [40, 45, 50, 55, 59, 64],
     "capo": 0,
     "notes": [
-        {"id": 0, "start_s": 0.0, "end_s": 0.5, "midi": 40, "string": 0, "fret": 0, "chord": None}
+        {
+            "id": 0,
+            "start_s": 0.0,
+            "end_s": 0.5,
+            "midi": 40,
+            "string": 0,
+            "fret": 0,
+            "chord": None,
+        }
     ],
 }
 
@@ -85,7 +93,9 @@ def test_path_structure(tmp_path):
     assert store.song_path(sid) == tmp_path / sid / "song.json"
     assert store.mix_path(sid) == tmp_path / sid / "mix.wav"
     assert store.stem_path(sid, "guitar") == tmp_path / sid / "stems" / "guitar.wav"
-    assert store.backing_path(sid, "guitar") == tmp_path / sid / "backing" / "guitar.wav"
+    assert (
+        store.backing_path(sid, "guitar") == tmp_path / sid / "backing" / "guitar.wav"
+    )
     assert store.notes_path(sid, "guitar") == tmp_path / sid / "notes" / "guitar.json"
     assert store.chart_path(sid, "guitar") == tmp_path / sid / "chart" / "guitar.json"
 

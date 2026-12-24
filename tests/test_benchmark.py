@@ -1,4 +1,5 @@
 """Tests for the genre benchmark itself: the scoring rules and the clip recipes."""
+
 import numpy as np
 
 from apollo.benchmark.accuracy import compare_notes
@@ -58,7 +59,9 @@ def test_every_recipe_fits_its_bars_and_has_a_unique_name():
     for recipe in RECIPES:
         last_step = recipe.bars * 16
         assert len(recipe.bass_roots) == recipe.bars, recipe.name
-        assert recipe.pad_chords is None or len(recipe.pad_chords) == recipe.bars, recipe.name
+        assert recipe.pad_chords is None or len(recipe.pad_chords) == recipe.bars, (
+            recipe.name
+        )
         for step, length, _pitches in recipe.lead_notes:
             assert step + length <= last_step, recipe.name
 

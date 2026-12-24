@@ -60,7 +60,7 @@ def speakers(monkeypatch):
     return SpeakersOnly
 
 
-def test_it_scores_like_a_live_player_and_is_heard(tmp_path, backing) -> None:  # noqa: F811
+def test_it_scores_like_a_live_player_and_is_heard(tmp_path, backing) -> None:
     guitar = play(tmp_path, chart_times())
     # The latency setting is for the mic, so it must not matter here.
     practice = LivePractice(make_chart(RIFF), backing, latency_ms=200, recording=guitar)
@@ -80,7 +80,7 @@ def test_it_scores_like_a_live_player_and_is_heard(tmp_path, backing) -> None:  
 @pytest.mark.parametrize("moved_s", [1.3, -0.45])
 def test_a_recording_that_starts_at_another_time_is_lined_up(
     tmp_path,
-    backing,  # noqa: F811
+    backing,
     moved_s,
 ) -> None:
     path = tmp_path / "guitar.wav"
@@ -166,7 +166,7 @@ def test_a_missing_recording_is_not_blamed_on_the_mic() -> None:
     assert "mic" not in message
 
 
-def test_the_command(tmp_path, backing, monkeypatch, capsys) -> None:  # noqa: F811
+def test_the_command(tmp_path, backing, monkeypatch, capsys) -> None:
     monkeypatch.chdir(tmp_path)
     song = tmp_path / "songs" / "riff"
     (song / "chart").mkdir(parents=True)

@@ -69,6 +69,7 @@ def test_a_run_remembers_what_was_played_and_how_it_went() -> None:
         "played_at": "2026-12-23T16:00:00",
         "finished": True,
         "waited": False,
+        "after_restart": False,
         "notes_graded": 4,
         "hit_pct": 50.0,
         "perfect_pct": 50.0,
@@ -247,3 +248,46 @@ def test_the_score_needed_depends_on_how_many_notes_are_in_chords() -> None:
     assert history.clean_run_pct(CHORDS) == 70.0
     half_chords = CHORDS[:2] + SINGLE_NOTES[2:]
     assert history.clean_run_pct(half_chords) == pytest.approx(77.5)
+
+
+def test_giving_up_well_into_a_try_starts_the_count_of_clean_runs_again() -> None:
+    gave_up_before = clean(after_restart=True)
+    data = saved(clean(), clean(), gave_up_before)
+    assert history.faster_speed_offer(data, SINGLE_NOTES) is None
+    data = saved(clean(), clean(), gave_up_before, clean(), clean())
+    assert history.faster_speed_offer(data, SINGLE_NOTES) == 80
+
+
+def test_runs_saved_before_restarts_were_kept_still_count() -> None:
+    old = clean()
+    old.pop("after_restart", None)
+    assert history.faster_speed_offer(saved(old, old, old), SINGLE_NOTES) == 80
+
+
+# ── struggling ───────────────────────────────────────────────────────────
+
+
+def rough(**changes) -> dict:
+    return clean(**{"hit_pct": 40.0, **changes})
+
+
+def test_two_rough_runs_in_a_row_mean_the_player_is_struggling() -> None:
+    assert not history.is_struggling(EMPTY, SINGLE_NOTES)
+    assert not history.is_struggling(saved(rough()), SINGLE_NOTES)
+    assert history.is_struggling(saved(rough(), rough()), SINGLE_NOTES)
+    # It doesn't matter if the player paused or went back.
+    assert history.is_struggling(saved(rough(waited=True), rough()), SINGLE_NOTES)
+
+
+@pytest.mark.parametrize(
+    "other", [clean(), rough(finished=False), rough(speed_pct=90), rough(start_s=4.0)]
+)
+def test_not_struggling_if_either_run_was_something_else(other) -> None:
+    assert not history.is_struggling(saved(rough(), other), SINGLE_NOTES)
+    assert not history.is_struggling(saved(other, rough()), SINGLE_NOTES)
+
+
+def test_a_middling_run_is_neither_clean_nor_rough() -> None:
+    middling = saved(*[clean(hit_pct=75.0)] * 3)
+    assert not history.is_struggling(middling, SINGLE_NOTES)
+    assert history.faster_speed_offer(middling, SINGLE_NOTES) is None

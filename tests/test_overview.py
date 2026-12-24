@@ -71,9 +71,7 @@ def test_next_up_is_the_first_part_not_going_well() -> None:
 
 
 def test_next_up_is_the_weakest_part_once_all_are_going_well() -> None:
-    data = history(
-        run(0.5, 20.0, 95.0), run(21.0, 45.0, 90.0), run(46.0, 70.0, 82.0)
-    )
+    data = history(run(0.5, 20.0, 95.0), run(21.0, 45.0, 90.0), run(46.0, 70.0, 82.0))
     assert overview.next_up(PARTS, data)["name"] == "Part 3"
     assert overview.next_up([], data) is None
 
@@ -97,3 +95,18 @@ def test_latest_understands_different_time_zones() -> None:
     earlier = {"played_at": "2026-12-25T01:00:00+00:00"}
     assert overview.latest([evening, earlier]) is evening
     assert overview.latest([]) is None
+
+
+def test_looping_a_hard_bit_never_changes_the_songs_score() -> None:
+    part_run = run(21.0, 45.0, 90.0)
+    hard_bit = run(30.0, 34.0, 20.0)
+    both = overview.song_progress(PARTS, history(part_run, hard_bit))
+    assert both["score_pct"] == 90.0
+    assert overview.song_progress(PARTS, history(hard_bit))["score_pct"] is None
+
+    saved_as_a_part = [*PARTS, part(4, 30.0, 34.0, "Hard bit")]
+    counted = overview.song_progress(saved_as_a_part, history(part_run, hard_bit))
+    assert counted["score_pct"] == 55.0
+
+    whole_song = run(0.0, 72.5, 70.0)
+    assert overview.song_progress(PARTS, history(whole_song))["score_pct"] == 70.0

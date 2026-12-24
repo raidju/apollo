@@ -1,4 +1,5 @@
 """A packaged app finds its songs and the project's Python wherever it is started from."""
+
 import pathlib
 import sys
 
@@ -25,10 +26,19 @@ def test_from_source_uses_the_current_folder() -> None:
 
 def test_packaged_inside_the_project(tmp_path, monkeypatch) -> None:
     python = make_project(tmp_path)
-    mac_app = tmp_path / "launch" / "ApolloPreview.app" / "Contents" / "MacOS" / "ApolloPreview"
+    mac_app = (
+        tmp_path
+        / "launch"
+        / "ApolloPreview.app"
+        / "Contents"
+        / "MacOS"
+        / "ApolloPreview"
+    )
     pretend_packaged(monkeypatch, mac_app)
     assert paths.songs_root() == tmp_path.resolve() / "songs"
-    assert jobs._find_ml_python() == str(tmp_path.resolve() / python.relative_to(tmp_path))
+    assert jobs._find_ml_python() == str(
+        tmp_path.resolve() / python.relative_to(tmp_path)
+    )
 
 
 def test_packaged_and_moved_out_of_the_project(tmp_path, monkeypatch) -> None:

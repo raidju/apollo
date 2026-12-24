@@ -92,8 +92,10 @@ class LiveHandsFree:
         Loads the song first, so a speed that isn't saved yet takes a few seconds.
         """
         try:
-            track, sample_rate = self._load_track(self._practice.speed_pct)
-            self._tracks[self._practice.speed_pct] = track
+            # The player can pick another speed while this one is loading.
+            speed_pct = self._practice.speed_pct
+            track, sample_rate = self._load_track(speed_pct)
+            self._tracks[speed_pct] = track
             recording = None
             if self._load_recording is not None:
                 recording = self._load_recording(sample_rate)
@@ -140,6 +142,7 @@ class LiveHandsFree:
         """Back to the beginning, with a new score. Waits for the first note."""
 
         def start_over(now_s: float) -> None:
+            """Clear the score, and the recording with it."""
             self._practice.restart(now_s)
             if self.recorder is not None:
                 self.recorder.start_over()
@@ -280,6 +283,7 @@ class LiveHandsFree:
     # ── slower versions of the song ──────────────────────────────────────
 
     def _track_ready(self) -> bool:
+        """True when the backing track is loaded at the current speed."""
         return self._practice.speed_pct in self._tracks
 
     def _make_tracks(self) -> None:

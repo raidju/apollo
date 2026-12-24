@@ -4,6 +4,7 @@ store.py — the only module that knows where every file lives.
 All other modules call these functions to read and write. Nothing else
 touches the songs/ folder directly.
 """
+
 from __future__ import annotations
 
 import json
@@ -45,47 +46,61 @@ class SongStore:
     # ── directory helpers ──────────────────────────────────────────────
 
     def song_dir(self, song_id: str) -> pathlib.Path:
+        """The folder that holds everything about one song."""
         return self.root / song_id
 
     # ── path helpers ───────────────────────────────────────────────────
 
     def song_path(self, song_id: str) -> pathlib.Path:
+        """The title, the length, and which prep steps are done."""
         return self.song_dir(song_id) / "song.json"
 
     def mix_path(self, song_id: str) -> pathlib.Path:
+        """The full song."""
         return self.song_dir(song_id) / "mix.wav"
 
     def stem_path(self, song_id: str, stem: str) -> pathlib.Path:
+        """One separated instrument, such as "guitar" or "drums"."""
         return self.song_dir(song_id) / "stems" / f"{stem}.wav"
 
     def backing_path(self, song_id: str, target: str) -> pathlib.Path:
+        """The song without the instrument the player is learning."""
         return self.song_dir(song_id) / "backing" / f"{target}.wav"
 
     def notes_path(self, song_id: str, target: str) -> pathlib.Path:
+        """The raw notes, before the chart is made."""
         return self.song_dir(song_id) / "notes" / f"{target}.json"
 
     def chart_path(self, song_id: str, target: str) -> pathlib.Path:
+        """The finished tab."""
         return self.song_dir(song_id) / "chart" / f"{target}.json"
 
     def slowed_path(self, song_id: str, target: str, speed_pct: int) -> pathlib.Path:
+        """The backing track slowed down to this speed."""
         return self.song_dir(song_id) / "slowed" / f"{target}_{speed_pct}.wav"
 
     def clip_path(self, song_id: str, target: str) -> pathlib.Path:
+        """The section being practiced right now."""
         return self.song_dir(song_id) / "clip" / f"{target}.wav"
 
     def lessons_path(self, song_id: str) -> pathlib.Path:
+        """The player's saved lessons."""
         return self.song_dir(song_id) / "lessons.json"
 
     def parts_path(self, song_id: str, target: str) -> pathlib.Path:
+        """The parts the song is split into, and their names."""
         return self.song_dir(song_id) / "parts" / f"{target}.json"
 
     def history_path(self, song_id: str) -> pathlib.Path:
+        """How every practice run went."""
         return self.song_dir(song_id) / "history.json"
 
     def takes_path(self, song_id: str) -> pathlib.Path:
+        """The list of recorded practice runs."""
         return self.song_dir(song_id) / "takes.json"
 
     def take_path(self, song_id: str, take_id: int) -> pathlib.Path:
+        """The sound of one recorded run."""
         return self.song_dir(song_id) / "takes" / f"{take_id}.wav"
 
     def new_take_path(self, song_id: str) -> pathlib.Path:
@@ -95,21 +110,27 @@ class SongStore:
     # ── JSON read/write ────────────────────────────────────────────────
 
     def read_song(self, song_id: str) -> dict[str, Any]:
+        """The song's title, length, and prep steps."""
         return self._read_json(self.song_path(song_id))
 
     def write_song(self, song_id: str, data: dict[str, Any]) -> None:
+        """Save the song's title, length, and prep steps."""
         self._atomic_write(self.song_path(song_id), data)
 
     def read_notes(self, song_id: str, target: str) -> dict[str, Any]:
+        """The raw notes, before the chart is made."""
         return self._read_json(self.notes_path(song_id, target))
 
     def write_notes(self, song_id: str, target: str, data: dict[str, Any]) -> None:
+        """Save the raw notes, for the chart to be made from."""
         self._atomic_write(self.notes_path(song_id, target), data)
 
     def read_chart(self, song_id: str, target: str) -> dict[str, Any]:
+        """The finished tab."""
         return self._read_json(self.chart_path(song_id, target))
 
     def write_chart(self, song_id: str, target: str, data: dict[str, Any]) -> None:
+        """Save the finished tab."""
         self._atomic_write(self.chart_path(song_id, target), data)
 
     def read_lessons(self, song_id: str) -> dict[str, Any]:
@@ -120,6 +141,7 @@ class SongStore:
         return self._read_json(path)
 
     def write_lessons(self, song_id: str, data: dict[str, Any]) -> None:
+        """Save the whole list of the song's lessons."""
         self._atomic_write(self.lessons_path(song_id), data)
 
     def load_parts(self, song_id: str, target: str) -> dict[str, Any]:
@@ -135,6 +157,7 @@ class SongStore:
             return data
 
     def write_parts(self, song_id: str, target: str, data: dict[str, Any]) -> None:
+        """Save the whole list of the song's parts."""
         self._atomic_write(self.parts_path(song_id, target), data)
 
     def read_history(self, song_id: str) -> dict[str, Any]:
@@ -166,16 +189,20 @@ class SongStore:
         with self.lock:
             data = takes.add_take(self.read_takes(song_id), take)
             take_id = data["takes"][-1]["take_id"]
-            os.replace(self.new_take_path(song_id), self.take_path(song_id, take_id))
+            recorded = self.new_take_path(song_id)
+            numbered = self.take_path(song_id, take_id)
+            _when_not_busy(lambda: os.replace(recorded, numbered))
             self._write_takes(song_id, data)
             return take_id
 
     def star_take(self, song_id: str, take_id: int, starred: bool = True) -> None:
+        """Star a recording so it is never deleted to make room, or take the star off."""
         with self.lock:
             data = takes.star_take(self.read_takes(song_id), take_id, starred)
             self._write_takes(song_id, data)
 
     def delete_take(self, song_id: str, take_id: int) -> None:
+        """Delete a recording and take it off the list."""
         with self.lock:
             data = takes.delete_take(self.read_takes(song_id), take_id)
             self._write_takes(song_id, data)
@@ -194,6 +221,7 @@ class SongStore:
                     pass  # open in a player on Windows; the next change tries again
 
     def _read_json(self, path: pathlib.Path) -> dict[str, Any]:
+        """Read a file, refusing one in a format this version doesn't know."""
         text = _when_not_busy(lambda: path.read_text(encoding="utf-8"))
         data = json.loads(text)
         self._check_schema(data)
@@ -219,6 +247,7 @@ class SongStore:
             raise
 
     def _check_schema(self, data: dict[str, Any]) -> None:
+        """Raise SchemaError if the file was written in a different format."""
         if data.get("schema_version") != SCHEMA_VERSION:
             raise SchemaError(
                 f"Expected schema_version {SCHEMA_VERSION}, "

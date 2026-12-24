@@ -15,6 +15,7 @@ the tuner and any recording that is playing.
 
 Methods marked PLANNED return a "planned" note until their screen is built.
 """
+
 from __future__ import annotations
 
 import functools
@@ -50,6 +51,7 @@ def _explain_problems(method: Callable) -> Callable:
 
     @functools.wraps(method)
     def with_explanation(*args: Any, **kwargs: Any) -> Any:
+        """Run the method, and turn a problem into a message."""
         try:
             return method(*args, **kwargs)
         except FileNotFoundError:
@@ -65,17 +67,24 @@ def _explain_problems(method: Callable) -> Callable:
 
 
 class Api:
+    """Everything the page can ask Python to do. docs/ARCHITECTURE.md lists the calls.
+
+    pywebview runs each call on its own thread, so anything shared needs a lock.
+    """
+
     def __init__(self, songs_root: pathlib.Path | str = "songs") -> None:
         self._store = SongStore(songs_root)
         self._settings_path = self._store.root.parent / "settings.json"
         self._tuner = LiveTuner()
         self._practice: PracticeSession | None = None
         self._player: TakePlayer | None = None
-        self._sound_lock = threading.RLock()   # one start or stop of any of those at a time
-        self._window: Any = None   # set by app.py; used to open the file picker
-        self._jobs: dict[str, Any] = {}   # song id -> its prep process
-        self._waiting: list[str] = []     # songs to prep next, in order
-        self._jobs_lock = threading.RLock()   # the page's calls run on several threads
+        # one start or stop of any of those at a time
+        self._sound_lock = threading.RLock()
+        self._settings_lock = threading.Lock()  # one change to the settings at a time
+        self._window: Any = None  # set by app.py; used to open the file picker
+        self._jobs: dict[str, Any] = {}  # song id -> its prep process
+        self._waiting: list[str] = []  # songs to prep next, in order
+        self._jobs_lock = threading.RLock()  # the page's calls run on several threads
 
     # ── Shelf ────────────────────────────────────────────────────────
 
@@ -91,7 +100,7 @@ class Api:
                 changed_at = (folder / "song.json").stat().st_mtime
                 songs.append((changed_at, self._store.read_song(folder.name)))
             except (OSError, ValueError):
-                continue   # not a song, or a damaged one: still show the others
+                continue  # not a song, or a damaged one: still show the others
         songs.sort(key=lambda pair: pair[0], reverse=True)
         return [self._sleeve(song) for _changed_at, song in songs]
 
@@ -140,7 +149,9 @@ class Api:
                     jobs.mark_if_cut_off(song_id, "guitar", self._store)
             if self._waiting and not self._jobs:
                 song_id = self._waiting.pop(0)
-                self._jobs[song_id] = jobs.start_prep(song_id, "guitar", self._store.root)
+                self._jobs[song_id] = jobs.start_prep(
+                    song_id, "guitar", self._store.root
+                )
 
     def _sleeve(self, song: dict[str, Any]) -> dict[str, Any]:
         """A song's summary, and if this window is prepping it or about to.
@@ -173,9 +184,7 @@ class Api:
                 left_off.append(
                     {**here, **place, "played_at": progress["last_played_at"]}
                 )
-            recordings += [
-                {**here, **take} for take in self._named_takes(files)
-            ]
+            recordings += [{**here, **take} for take in self._named_takes(files)]
         return {
             "songs": songs,
             "continue": overview.latest(left_off),
@@ -238,11 +247,15 @@ class Api:
     @_explain_problems
     def get_chart(self, song_id: str, chord_mode: str = "as_played") -> dict[str, Any]:
         """The notes of the tab, and how to tune for it (empty for standard tuning)."""
-        chart = chords.simplify_chart(self._store.read_chart(song_id, TARGET), chord_mode)
+        chart = chords.simplify_chart(
+            self._store.read_chart(song_id, TARGET), chord_mode
+        )
         return {"chart": chart, "retune": retune_message(chart["tuning"])}
 
     @_explain_problems
-    def snap_section(self, song_id: str, from_s: float, to_s: float) -> dict[str, float]:
+    def snap_section(
+        self, song_id: str, from_s: float, to_s: float
+    ) -> dict[str, float]:
         """Turn a rough drag over the tab into a section that never cuts a note."""
         notes = self._store.read_chart(song_id, TARGET)["notes"]
         return asdict(practice.snap_section(notes, from_s, to_s))
@@ -336,11 +349,43 @@ class Api:
                 options.get("hands_free", settings.hands_free),
                 options.get("loop", True),
                 settings,
+                self._remember_slow_down_offer,
             )
             self._practice.start()
             return self._practice.status()
 
+    @_explain_problems
+    def practice_loop(
+        self, from_s: float | None = None, to_s: float | None = None
+    ) -> dict[str, Any] | None:
+        """Loop a stretch of the open song, at the same speed. Gives back the status.
+
+        The times can be a rough drag over the tab, or the status's trouble_spot.
+        Without times, it goes back to the section practice was opened with.
+        """
+        with self._sound_lock:
+            if self._practice is None:
+                return None
+            self._stop_sound()
+            if from_s is None or to_s is None:
+                self._practice = self._practice.going_back()
+            else:
+                self._practice = self._practice.looping(from_s, to_s)
+            self._practice.start()
+            return self._practice.status()
+
+    def _remember_slow_down_offer(self) -> None:
+        """Called by the session when it offers to slow down, so it never asks again."""
+        with self._settings_lock:
+            settings = load_settings(self._settings_path)
+            settings.slow_down_offered = True
+            try:
+                save_settings(settings, self._settings_path)
+            except OSError:
+                pass  # practice goes on, and it asks once more another day
+
     def _section_from(self, song_id: str, options: dict[str, Any]) -> Section:
+        """The section the page asked for, or the whole song if it named none."""
         if "start_s" in options and "end_s" in options:
             return self._checked_section(song_id, options["start_s"], options["end_s"])
         backing = self._store.backing_path(song_id, TARGET)
@@ -365,7 +410,10 @@ class Api:
         return self.practice_status()
 
     def _is_practicing(self) -> bool:
-        return self._practice is not None and self._practice.status()["state"] != FINISHED
+        """True while practice is open and has not finished."""
+        return (
+            self._practice is not None and self._practice.status()["state"] != FINISHED
+        )
 
     # ── Recordings ───────────────────────────────────────────────────
 
@@ -414,10 +462,12 @@ class Api:
         return self.listen_status()
 
     def listen_close(self) -> None:
+        """Stop the recording and let go of the speakers."""
         with self._sound_lock:
             self._close_player()
 
     def _close_player(self) -> None:
+        """Close the recording that is open, if there is one."""
         if self._player is not None:
             self._player.close()
             self._player = None
@@ -432,6 +482,7 @@ class Api:
             return {"error": self._tuner.start()}
 
     def tuner_stop(self) -> None:
+        """Close the microphone."""
         self._tuner.stop()
 
     def tuner_reading(self) -> dict[str, Any] | None:
@@ -450,26 +501,28 @@ class Api:
 
     @_explain_problems
     def save_settings(self, changes: dict[str, Any]) -> dict[str, Any]:
-        """Change latency_ms, record_practice or hands_free. Gives back the settings.
+        """Change latency_ms, record_practice, hands_free or slow_down_offered.
 
-        They count from the next time practice is opened.
+        Gives back the settings. They count from the next time practice is opened.
         """
-        settings = load_settings(self._settings_path)
-        if "latency_ms" in changes:
-            settings.latency_ms = clamp_latency(float(changes["latency_ms"]))
-        if "record_practice" in changes:
-            settings.record_practice = bool(changes["record_practice"])
-        if "hands_free" in changes:
-            settings.hands_free = bool(changes["hands_free"])
-        save_settings(settings, self._settings_path)
+        with self._settings_lock:
+            settings = load_settings(self._settings_path)
+            if "latency_ms" in changes:
+                settings.latency_ms = clamp_latency(float(changes["latency_ms"]))
+            for name in ("record_practice", "hands_free", "slow_down_offered"):
+                if name in changes:
+                    setattr(settings, name, bool(changes[name]))
+            save_settings(settings, self._settings_path)
         return self.get_settings()
 
     # ── Settings (PLANNED, Jan 11 to 14) ─────────────────────────────
 
     def list_audio_devices(self) -> dict[str, str]:
+        """Not built yet: the mics and speakers to choose from."""
         return _planned("Jan 11 to 14")
 
     def run_calibration(self) -> dict[str, str]:
+        """Not built yet: measure this computer's audio delay."""
         return _planned("Jan 11 to 14")
 
     # ── Window ───────────────────────────────────────────────────────

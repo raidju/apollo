@@ -13,6 +13,7 @@ from test_session import (  # noqa: F401
     SECTION,
     SONG,
     finished,
+    play_only,
     sound_card,
     store,
 )
@@ -30,7 +31,7 @@ READY = {
 
 
 @pytest.fixture
-def api(store):  # noqa: F811
+def api(store):
     """The window's api, with one finished song and one still being prepped."""
     store.write_song(
         SONG,
@@ -60,7 +61,7 @@ def part_times(api: Api) -> dict:
     return {"start_s": part["start_s"], "end_s": part["end_s"]}
 
 
-def test_playing_a_part_shows_up_everywhere(api, sound_card) -> None:  # noqa: F811
+def test_playing_a_part_shows_up_everywhere(api, sound_card) -> None:
     before = api.home()
     assert before["continue"] is None
     assert before["last_recording"] is None
@@ -90,7 +91,7 @@ def test_playing_a_part_shows_up_everywhere(api, sound_card) -> None:  # noqa: F
     assert song["takes"][0]["name"] == "Part 1"
 
 
-def test_what_continue_gives_can_be_opened_as_it_is(api, sound_card) -> None:  # noqa: F811
+def test_what_continue_gives_can_be_opened_as_it_is(api, sound_card) -> None:
     practice_once(api)
     place = api.home()["continue"]
     assert place["name"] == "Whole song"
@@ -99,7 +100,7 @@ def test_what_continue_gives_can_be_opened_as_it_is(api, sound_card) -> None:  #
     assert len(api.song(SONG)["accuracy_by_day"]) == 1
 
 
-def test_a_damaged_history_does_not_hide_the_songs(api, store) -> None:  # noqa: F811
+def test_a_damaged_history_does_not_hide_the_songs(api, store) -> None:
     store.history_path(SONG).write_text("{half a fi")
     assert len(api.home()["songs"]) == 2
     assert api.song(SONG)["score_pct"] is None
@@ -136,7 +137,7 @@ def test_lessons(api) -> None:
     assert api.delete_lesson(SONG, 9) == {"error": "No lesson with id 9"}
 
 
-def test_the_chart_with_simpler_chords(api, store) -> None:  # noqa: F811
+def test_the_chart_with_simpler_chords(api, store) -> None:
     answer = api.get_chart(SONG, "roots")
     assert answer["chart"]["chord_mode"] == "roots"
     assert len(answer["chart"]["notes"]) == len(RIFF)
@@ -155,9 +156,7 @@ def test_a_song_that_is_not_ready_says_so(api) -> None:
     assert api.song("new")["parts"] == []
 
 
-def test_recordings_can_be_starred_heard_and_deleted(
-    api, store, sound_card  # noqa: F811
-) -> None:
+def test_recordings_can_be_starred_heard_and_deleted(api, store, sound_card) -> None:
     practice_once(api)
     assert api.star_take(SONG, 1, True)["takes"][0]["starred"]
     assert api.listen_open(SONG, 9) == {"error": "No recording with id 9"}
@@ -173,7 +172,7 @@ def test_recordings_can_be_starred_heard_and_deleted(
     assert not store.take_path(SONG, 1).exists()
 
 
-def test_only_one_thing_uses_the_mic(api, sound_card) -> None:  # noqa: F811
+def test_only_one_thing_uses_the_mic(api, sound_card) -> None:
     sound_card.hold_at_song_s = 2.5
     api.practice_open(SONG)
     wait_until(lambda: len(api.practice_status()["grades"]) >= 3)
@@ -188,7 +187,7 @@ def test_only_one_thing_uses_the_mic(api, sound_card) -> None:  # noqa: F811
     assert "action" in api.practice_do("jump")["error"]
 
 
-def test_closing_the_window_saves_the_run(api, store, sound_card) -> None:  # noqa: F811
+def test_closing_the_window_saves_the_run(api, store, sound_card) -> None:
     sound_card.hold_at_song_s = 2.5
     api.practice_open(SONG)
     wait_until(lambda: len(api.practice_status()["grades"]) >= 3)
@@ -197,7 +196,7 @@ def test_closing_the_window_saves_the_run(api, store, sound_card) -> None:  # no
     assert all(card.closed for card in sound_card.opened)
 
 
-def test_settings_are_saved_and_used(api, store, sound_card) -> None:  # noqa: F811
+def test_settings_are_saved_and_used(api, store, sound_card) -> None:
     assert not api.get_settings()["hands_free"]
     changed = api.save_settings(
         {"latency_ms": 9000, "record_practice": False, "hands_free": True}
@@ -226,3 +225,30 @@ def test_the_page_can_reach_every_method() -> None:
     assert len(names) > 25
     for name in names:
         assert inspect.isfunction(getattr(Api, name)), name
+
+
+def test_looping_a_stretch_and_going_back(api, sound_card) -> None:
+    assert api.practice_loop(1.2, 2.4) is None  # nothing is open
+    practice_once(api, **part_times(api))
+    whole = part_times(api)
+
+    status = api.practice_loop(1.2, 2.4)
+    drag = api.snap_section(SONG, 1.2, 2.4)
+    assert (status["start_s"], status["end_s"]) == (drag["start_s"], drag["end_s"])
+    assert status["came_from"] == whole
+    status = api.practice_loop()
+    assert (status["start_s"], status["end_s"]) == (whole["start_s"], whole["end_s"])
+    assert status["came_from"] is None
+
+
+def test_the_offer_to_slow_down_is_made_once_ever(api, sound_card, monkeypatch) -> None:
+    play_only(sound_card, monkeypatch, [0, 1])
+    api.practice_open(SONG, part_times(api))
+    wait_until(lambda: api.practice_status()["slower_speed_pct"] == 90)
+    assert api.get_settings()["slow_down_offered"]
+
+    api.practice_open(SONG, part_times(api))
+    wait_until(lambda: len(api.practice_status()["runs"]) >= 3)
+    assert api.practice_do("finish")["slower_speed_pct"] is None
+    api.save_settings({"slow_down_offered": False})  # to see it again
+    assert not api.get_settings()["slow_down_offered"]

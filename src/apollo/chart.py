@@ -1,3 +1,10 @@
+"""Turns the raw notes heard in a song into a guitar tab that can be played.
+
+It works in three stages: remove notes that nobody really played, pick the
+tuning, then choose a string and fret for every note without making the hand
+jump around the neck. build_chart runs all of it.
+"""
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -7,7 +14,7 @@ from apollo.tuning import STANDARD, detect_tuning
 
 _CAPO = 0
 _MIDI_MIN = STANDARD[0]  # lowest note in standard tuning (open low E)
-_MIDI_MAX = 86           # highest note kept after fret assignment
+_MIDI_MAX = 86  # highest note kept after fret assignment
 _FRET_MAX = 24
 
 # clean_notes thresholds
@@ -76,10 +83,14 @@ def build_chart(song_id: str, target: str, store: SongStore) -> None:
         if midi < tuning[0] or midi > _MIDI_MAX:
             continue
 
-        result = _assign_string_fret(midi, prev_fret, last_end, event["start_s"], tuning)
+        result = _assign_string_fret(
+            midi, prev_fret, last_end, event["start_s"], tuning
+        )
         if result is None:
             _stop_ringing_note(midi, last_note, last_end, event["start_s"], tuning)
-            result = _assign_string_fret(midi, prev_fret, last_end, event["start_s"], tuning)
+            result = _assign_string_fret(
+                midi, prev_fret, last_end, event["start_s"], tuning
+            )
         if result is None:
             continue
 
@@ -87,26 +98,32 @@ def build_chart(song_id: str, target: str, store: SongStore) -> None:
         last_end[assigned_string] = event["end_s"]
         prev_fret = assigned_fret
 
-        chart_notes.append({
-            "id": len(chart_notes),
-            "start_s": float(event["start_s"]),
-            "end_s": float(event["end_s"]),
-            "midi": midi,
-            "string": assigned_string,
-            "fret": assigned_fret,
-            "chord": None,
-            "octave_shift_applied": event["octave_shift_applied"],
-            "source_midi": event["source_midi"],
-        })
+        chart_notes.append(
+            {
+                "id": len(chart_notes),
+                "start_s": float(event["start_s"]),
+                "end_s": float(event["end_s"]),
+                "midi": midi,
+                "string": assigned_string,
+                "fret": assigned_fret,
+                "chord": None,
+                "octave_shift_applied": event["octave_shift_applied"],
+                "source_midi": event["source_midi"],
+            }
+        )
         last_note[assigned_string] = chart_notes[-1]
 
-    store.write_chart(song_id, target, {
-        "schema_version": 1,
-        "instrument": target,
-        "tuning": tuning,
-        "capo": _CAPO,
-        "notes": chart_notes,
-    })
+    store.write_chart(
+        song_id,
+        target,
+        {
+            "schema_version": 1,
+            "instrument": target,
+            "tuning": tuning,
+            "capo": _CAPO,
+            "notes": chart_notes,
+        },
+    )
 
 
 def clean_notes(events: list[dict]) -> list[dict]:
@@ -132,9 +149,11 @@ def _apply_shifts(events: list[dict], low_note_mode: str) -> list[dict]:
     for e in events:
         e = dict(e)
         midi = int(e["midi"])
-        if (midi < _MIDI_MIN
-                and low_note_mode == "shift"
-                and e["amplitude"] >= _SHIFT_MIN_AMPLITUDE):
+        if (
+            midi < _MIDI_MIN
+            and low_note_mode == "shift"
+            and e["amplitude"] >= _SHIFT_MIN_AMPLITUDE
+        ):
             e["source_midi"] = midi
             e["octave_shift_applied"] = True
             e["midi"] = _shift_to_playable(midi)
@@ -196,7 +215,8 @@ def _drop_out_of_range(events: list[dict]) -> list[dict]:
 def _drop_short_or_quiet(events: list[dict]) -> list[dict]:
     """Drop notes shorter than _MIN_DURATION_S or quieter than _MIN_AMPLITUDE."""
     return [
-        e for e in events
+        e
+        for e in events
         if (e["end_s"] - e["start_s"]) >= _MIN_DURATION_S
         and e["amplitude"] >= _MIN_AMPLITUDE
     ]
@@ -237,13 +257,15 @@ def _drop_octave_doubles(events: list[dict]) -> list[dict]:
 
 
 def _start_together(a: dict, b: dict) -> bool:
+    """True when two notes start so close together that they count as one strum."""
     return abs(a["start_s"] - b["start_s"]) <= _ONSET_WINDOW_S
 
 
 def _has_fifth_above(lower: dict, events: list[dict]) -> bool:
     """Return True if the note a fifth above `lower` starts together with it."""
     return any(
-        e["midi"] - lower["midi"] == _FIFTH and _start_together(e, lower) for e in events
+        e["midi"] - lower["midi"] == _FIFTH and _start_together(e, lower)
+        for e in events
     )
 
 
@@ -297,13 +319,21 @@ def _is_ghost(note: dict, all_events: list[dict]) -> bool:
     for other in all_events:
         if other is note:
             continue
-        concurrent = note["start_s"] < other["end_s"] and other["start_s"] < note["end_s"]
+        concurrent = (
+            note["start_s"] < other["end_s"] and other["start_s"] < note["end_s"]
+        )
         if not concurrent:
             continue
         interval = note["midi"] - other["midi"]
-        if interval in _OCTAVE_INTERVALS and other["amplitude"] >= 2.0 * note["amplitude"]:
+        if (
+            interval in _OCTAVE_INTERVALS
+            and other["amplitude"] >= 2.0 * note["amplitude"]
+        ):
             return True
-        if interval in _WIDE_OCTAVE_INTERVALS and other["amplitude"] > note["amplitude"]:
+        if (
+            interval in _WIDE_OCTAVE_INTERVALS
+            and other["amplitude"] > note["amplitude"]
+        ):
             return True
     return False
 
@@ -321,7 +351,8 @@ def _stop_ringing_note(
     Notes that started just now are part of the same chord and are never cut.
     """
     ringing = [
-        string for string, note in last_note.items()
+        string
+        for string, note in last_note.items()
         if note["end_s"] > start_s
         and start_s - note["start_s"] > _ONSET_WINDOW_S
         and 0 <= midi - tuning[string] - _CAPO <= _FRET_MAX
