@@ -126,6 +126,7 @@ Fill in an owner and a reviewer before any real code is written. The reviewer is
 | ingest | P1 and P2 | | |
 | separate | P3 | | |
 | lead_track | Picks which separated track the chart is made from, for P3 and P4 | | |
+| held_notes | Joins a held note that was heard in pieces, for P4 | | |
 | transcribe | P4 | | |
 | chart | P5 | | |
 | tuning | Works out the guitar tuning for P5 | | |

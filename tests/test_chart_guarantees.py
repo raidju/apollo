@@ -10,6 +10,7 @@ from apollo.chart import (
     _drop_out_of_range,
     _drop_short_or_quiet,
     _drop_octave_doubles,
+    _drop_quiet_for_this_song,
     _is_ghost,
     _merge_same_pitch,
     _merge_shifted_duplicates,
@@ -107,6 +108,18 @@ def test_clean_drop_short_or_quiet():
     assert len(result) == 2
 
 
+def test_notes_much_quieter_than_the_rest_of_the_song_are_dropped():
+    loud_song = [_ev(start=i, end=i + 0.5, amplitude=0.8) for i in range(9)]
+    leak = _ev(start=9, end=9.5, amplitude=0.4)
+    assert _drop_quiet_for_this_song([*loud_song, leak]) == loud_song
+
+
+def test_notes_in_a_quiet_song_are_kept():
+    quiet_song = [_ev(start=i, end=i + 0.5, amplitude=0.4) for i in range(10)]
+    assert _drop_quiet_for_this_song(quiet_song) == quiet_song
+    assert _drop_quiet_for_this_song([]) == []
+
+
 def test_clean_drop_octave_doubles():
     louder = _ev(midi=40, start=0.0, amplitude=0.8)
     quieter = _ev(midi=52, start=0.02, amplitude=0.4)   # 12 semitones up, same onset
@@ -116,6 +129,18 @@ def test_clean_drop_octave_doubles():
     assert 40 in midis
     assert 52 not in midis
     assert 55 in midis
+
+
+def test_octave_played_together_is_kept():
+    low = _ev(midi=45, amplitude=0.6)
+    high = _ev(midi=57, start=0.01, amplitude=0.5)      # too loud to be an overtone
+    assert _drop_octave_doubles([low, high]) == [low, high]
+
+
+def test_quieter_note_under_a_louder_octave_is_dropped():
+    false_low = _ev(midi=45, amplitude=0.4)
+    real = _ev(midi=57, start=0.01, amplitude=0.6)
+    assert _drop_octave_doubles([false_low, real]) == [real]
 
 
 def test_ghost_two_octaves_above_louder_note_is_dropped():
