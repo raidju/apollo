@@ -126,7 +126,7 @@ def score_session(chart_notes: list[dict], played: list[PlayedEvent]) -> Session
             results.append(NoteResult(note_id, grade, timing_error_ms, played_midi))
 
     extra_notes = sum(1 for pluck in plucks if not used.intersection(pluck))
-    return _summarize(results, extra_notes)
+    return summarize(results, extra_notes)
 
 
 def usual_timing_error_ms(results: list[NoteResult]) -> float | None:
@@ -315,7 +315,7 @@ def _timing_grade(error_ms: float) -> str:
     return "early" if error_ms < 0 else "late"
 
 
-def _summarize(results: list[NoteResult], extra_notes: int) -> SessionScore:
+def summarize(results: list[NoteResult], extra_notes: int) -> SessionScore:
     """Work out the percentages and average timing from the per-note grades."""
     total = len(results)
     hits = [r for r in results if r.grade in HIT_GRADES]

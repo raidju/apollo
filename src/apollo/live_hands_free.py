@@ -1,0 +1,247 @@
+"""
+Runs hands-free practice live: hands_free.py decides, and this plays and listens.
+
+A screen calls start(), then status() a few times a second, then stop(). The
+player's keys call play(), pause(), restart(), go_back() and set_speed().
+Everything it gets back is plain data, so any GUI can use it.
+
+The mic stays on while the song waits. When the player plays the first note, the
+song comes in about a quarter of a second later, already in step with them.
+
+Slower versions of the song take a few seconds to make, so the next one down is
+made on another thread before it is needed.
+"""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Callable
+from typing import Any
+
+import numpy as np
+
+from apollo.audio_io import PlayOnCue
+from apollo.hands_free import FINISHED, PLAYING, HandsFree, HandsFreeSettings
+from apollo.playalong import listen
+from apollo.practice import Section, check_speed
+from apollo.scoring import SessionScore
+
+# Gives the backing track at a speed, as (audio, sample rate).
+LoadTrack = Callable[[int], tuple[np.ndarray, int]]
+
+
+class LiveHandsFree:
+    """One hands-free practice session. Make a new one for each section or loop."""
+
+    def __init__(
+        self,
+        chart: dict[str, Any],
+        section: Section,
+        load_track: LoadTrack,
+        speed_pct: int = 100,
+        latency_ms: float = 0.0,
+        settings: HandsFreeSettings | None = None,
+    ) -> None:
+        self._practice = HandsFree(chart, section, speed_pct, settings)
+        self._latency_s = latency_ms / 1000.0
+        self._load_track = load_track
+        self._tracks: dict[int, np.ndarray] = {}  # speed -> audio
+        self._audio: PlayOnCue | None = None
+        self._listener: threading.Thread | None = None
+        self._track_maker: threading.Thread | None = None
+        self._tracks_wanted = threading.Event()
+        self._ended = False
+        self._error: str | None = None
+        self._last_run = 0
+        self._last_speed_pct = speed_pct
+        # Guards everything above that more than one thread changes.
+        self._lock = threading.RLock()
+
+    # ── for the screen ───────────────────────────────────────────────────
+
+    def start(self) -> str | None:
+        """Turn on the mic and wait for the player. Return None, or what went wrong.
+
+        Loads the song first, so a speed that isn't saved yet takes a few seconds.
+        """
+        try:
+            track, sample_rate = self._load_track(self._practice.speed_pct)
+            self._tracks[self._practice.speed_pct] = track
+            self._audio = PlayOnCue(sample_rate, track.shape[1])
+            self._audio.start()
+        except Exception as problem:  # noqa: BLE001 - shown to the player instead
+            self._audio = None
+            self._ended = True
+            self._error = (
+                "Could not start the audio. Check that a mic or interface and "
+                f"headphones are connected and allowed. ({problem})"
+            )
+            return self._error
+
+        self._listener = threading.Thread(target=self._listen, daemon=True)
+        self._listener.start()
+        self._track_maker = threading.Thread(target=self._make_tracks, daemon=True)
+        self._track_maker.start()
+        if not self._practice.settings.start_on_first_note:
+            self.play()
+        return None
+
+    def play(self) -> None:
+        """Start without waiting for a note, after a 2 second lead-in."""
+        with self._lock:
+            if self._track_ready():
+                self._practice.play(self._now_s())
+                self._follow()
+
+    def pause(self) -> None:
+        """Go quiet until play() is called."""
+        self._do(self._practice.pause)
+
+    def restart(self) -> None:
+        """Back to the beginning, with a new score. Waits for the first note."""
+        self._do(self._practice.restart)
+
+    def go_back(self) -> None:
+        """Back one piece. Waits for the first note of it."""
+        self._do(self._practice.go_back)
+
+    def set_speed(self, speed_pct: int) -> None:
+        """Change the speed. Waits at the start of the current piece."""
+        check_speed(speed_pct)
+        self._do(lambda now_s: self._practice.set_speed(speed_pct, now_s))
+
+    def stop(self) -> dict[str, Any]:
+        """End practice and return the final status."""
+        self._ended = True
+        self._tracks_wanted.set()
+        if self._audio is not None:
+            self._audio.stop()
+        if self._listener is not None:
+            self._listener.join()
+        return self.status()
+
+    def status(self) -> dict[str, Any]:
+        """How practice is going. Call it as often as the screen redraws."""
+        with self._lock:
+            practice = self._practice
+            now_s = self._now_s()
+            return {
+                "state": practice.state,
+                "reason": None if practice.state == PLAYING else practice.reason,
+                "getting_ready": not self._ended and not self._track_ready(),
+                "song_time_s": practice.song_time_s(now_s),
+                "speed_pct": practice.speed_pct,
+                "piece": practice.piece_at(now_s),
+                "pieces": practice.pieces_so_far(),
+                "next_note_ids": [note["id"] for note in practice.next_notes()],
+                "stops": practice.stops,
+                "go_backs": practice.go_backs,
+                "finished": self._ended or practice.state == FINISHED,
+                "error": self._error,
+                # The latest try at every note, and how the first tries went.
+                "score": practice.score().to_dict(),
+                "first_try_hit_pct": practice.first_try_score().hit_pct,
+            }
+
+    @property
+    def score(self) -> SessionScore:
+        """The latest try at every note so far."""
+        with self._lock:
+            return self._practice.score()
+
+    @property
+    def first_try_score(self) -> SessionScore:
+        """The first try at every note so far. Save this one in the history."""
+        with self._lock:
+            return self._practice.first_try_score()
+
+    # ── listening ────────────────────────────────────────────────────────
+
+    def _listen(self) -> None:
+        """Runs on its own thread: hear the player and do what hands_free.py decides."""
+        audio = self._audio
+        try:
+            for mic_time_s, notes in listen(audio.frames(), audio.sample_rate):
+                with self._lock:
+                    self._practice.update(mic_time_s, notes, self._track_ready())
+                    self._follow()
+                    if self._practice.state == FINISHED:
+                        break
+            self._error = self._error or audio.error
+        except Exception as problem:  # noqa: BLE001 - shown to the player instead
+            self._error = f"Listening stopped unexpectedly. ({problem})"
+        finally:
+            self._ended = True
+            self._tracks_wanted.set()
+            audio.stop()
+
+    def _do(self, action: Callable[[float], None]) -> None:
+        """Do something the player asked for by hand."""
+        with self._lock:
+            if not self._ended:
+                action(self._now_s())
+                self._follow()
+
+    def _follow(self) -> None:
+        """Make the sound match what hands_free.py decided."""
+        practice = self._practice
+        if practice.speed_pct != self._last_speed_pct:
+            self._last_speed_pct = practice.speed_pct
+            self._tracks_wanted.set()
+        if practice.state != PLAYING:
+            if self._audio is not None:
+                self._audio.go_quiet()
+        elif practice.run_number != self._last_run:
+            self._last_run = practice.run_number
+            piece_start_s = practice.pieces[practice.piece].start_s
+            self._audio.play(
+                self._tracks[practice.speed_pct],
+                # A slowed track is longer, so the same moment comes later in it.
+                track_time_s=piece_start_s * 100 / practice.speed_pct,
+                at_mic_time_s=practice.first_note_at_s - self._latency_s,
+            )
+
+    def _now_s(self) -> float:
+        """The mic time that matches the sound the player is hearing now."""
+        return self._audio.now_s() + self._latency_s if self._audio else 0.0
+
+    # ── slower versions of the song ──────────────────────────────────────
+
+    def _track_ready(self) -> bool:
+        return self._practice.speed_pct in self._tracks
+
+    def _make_tracks(self) -> None:
+        """Runs on its own thread: get the current speed and the next one down."""
+        while not self._ended:
+            self._tracks_wanted.clear()
+            for speed_pct in self._speeds_to_have():
+                if speed_pct in self._tracks or self._ended:
+                    continue
+                try:
+                    track, _sample_rate = self._load_track(speed_pct)
+                except Exception as problem:  # noqa: BLE001 - shown to the player instead
+                    if speed_pct != self._practice.speed_pct:
+                        continue  # not needed yet, so try again when it is
+                    self._error = f"Could not change the speed. ({problem})"
+                    self._audio.stop()
+                    return
+                with self._lock:
+                    self._tracks[speed_pct] = track
+                    self._forget_other_speeds()
+            self._tracks_wanted.wait()
+
+    def _speeds_to_have(self) -> list[int]:
+        """The current speed first, then the ones it could change to by itself."""
+        with self._lock:
+            speeds = [self._practice.speed_pct, self._practice.chosen_speed_pct]
+            settings = self._practice.settings
+            if settings.slow_down and settings.go_back_on_misses:
+                speeds.append(self._practice.next_speed_down())
+            return speeds
+
+    def _forget_other_speeds(self) -> None:
+        """Each track is about 60 MB, so only keep the ones that may be needed."""
+        keep = self._speeds_to_have()
+        for speed_pct in list(self._tracks):
+            if speed_pct not in keep:
+                del self._tracks[speed_pct]

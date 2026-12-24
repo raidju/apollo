@@ -92,6 +92,14 @@ def slowed_backing(store: SongStore, song_id: str, target: str, speed_pct: int) 
     return slowed
 
 
+def read_backing(
+    store: SongStore, song_id: str, target: str, speed_pct: int
+) -> tuple[np.ndarray, int]:
+    """The backing track at this speed, as (audio, sample rate). For hands-free practice."""
+    path = slowed_backing(store, song_id, target, speed_pct)
+    return soundfile.read(str(path), dtype="float32", always_2d=True)
+
+
 def prepare_clip(
     store: SongStore,
     song_id: str,
