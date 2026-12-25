@@ -75,6 +75,11 @@ def test_playing_a_part_shows_up_everywhere(api, sound_card) -> None:
     riff = next(song for song in home["songs"] if song["id"] == SONG)
     assert riff["score_pct"] == 100
     assert riff["next_up"]["name"] == "Part 1"
+    assert riff["next_up"]["best_hit_pct"] == 100
+    assert riff["parts"] == api.song(SONG)["parts"]
+    # The song that isn't ready has nothing to practice, so it is not in the plan
+    assert [place["song_id"] for place in home["tonight"]["parts"]] == [SONG]
+    assert home["tonight"]["minutes"] == 6
     assert home["continue"]["song_id"] == SONG
     assert home["continue"]["title"] == "The Riff"
     assert (home["continue"]["name"], home["continue"]["chord_mode"]) == (

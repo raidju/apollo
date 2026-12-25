@@ -19,6 +19,10 @@ GOOD_ENOUGH_PCT = 80.0
 
 WHOLE_SONG = "Whole song"
 
+# Tonight's plan: how many parts it has, and about how long to spend on each.
+PLAN_PARTS = 3
+PLAN_MINUTES_PER_PART = 6
+
 
 def place_name(parts: list[dict], start_s: float, end_s: float) -> str:
     """What to call a stretch of the song: a part's name, or its times."""
@@ -82,7 +86,26 @@ def next_up(parts: list[dict], data: dict) -> dict | None:
     newest = history.last_run(
         {"runs": history.section_runs(data, row["start_s"], row["end_s"])}
     )
-    return _place(row["name"], row["start_s"], row["end_s"], newest)
+    place = _place(row["name"], row["start_s"], row["end_s"], newest)
+    return {**place, "best_hit_pct": row["best_hit_pct"]}
+
+
+def tonight(songs: list[dict]) -> dict:
+    """Tonight's plan: what is next in up to three songs, and about how long it takes.
+
+    The songs played last come first. Songs that were never played fill the rest,
+    in the order they are given.
+    """
+    to_practice = [song for song in songs if song["next_up"] is not None]
+    # Sorting keeps the order of songs that are equal, so the never played ones stay put.
+    to_practice.sort(
+        key=lambda song: _when(song["last_played_at"]) if song["last_played_at"] else 0,
+        reverse=True,
+    )
+    chosen = [
+        {"song_id": song["id"], **song["next_up"]} for song in to_practice[:PLAN_PARTS]
+    ]
+    return {"parts": chosen, "minutes": PLAN_MINUTES_PER_PART * len(chosen)}
 
 
 def continue_at(parts: list[dict], data: dict) -> dict | None:

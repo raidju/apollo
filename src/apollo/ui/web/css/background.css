@@ -1,47 +1,42 @@
 /* =====================================================================
-   The moving background and the header (approved Dec 20).
+   The moving background and the header.
    Diagonal lines at 35 degrees with rows of repeating words. The words
-   scroll up the diagonal; the lines drift right like a barber pole.
+   scroll along the diagonal; the lines shift sideways like a barber pole.
+   "Soft and muted" (approved Dec 24): dim, slightly blurred words, no lines.
    js/background.js moves them; this file only says how they look.
    ===================================================================== */
 
 /* ---------- The diagonal field, behind everything ---------- */
-.diag-field { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: var(--ground); }
+.diag-field { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #0a0818; }
 .diag-drift { position: absolute; inset: 0; will-change: transform; }
 .diag-rotor {
   position: absolute; left: 50%; top: 50%;
   /* size set by background.js to fit the screen */
 }
-.diag-row {
-  height: 46px;
-  border-top: 1px solid rgba(244, 236, 220, 0.16);
-  overflow: hidden;
-  display: flex; align-items: center;
-}
+.diag-row { height: 46px; overflow: hidden; display: flex; align-items: center; }
+/* The words themselves are clear: only their blurred shadow shows, which is what makes them soft */
 .diag-track {
+  --word: rgba(125, 119, 156, 0.6);
   display: flex; white-space: nowrap;
   font-family: "Dot JP2", var(--font-pixel); font-size: 18px; letter-spacing: 2px;
-  color: rgba(244, 236, 220, 0.22);
+  color: transparent; text-shadow: 0 0 3px var(--word);
   will-change: transform;
 }
 .diag-track span { padding-right: 28px; }
-.diag-track .dot { color: rgba(255, 61, 139, 0.55); }
-.diag-row.accent-m .diag-track { color: rgba(255, 106, 166, 0.38); }
-.diag-row.accent-b .diag-track { color: rgba(124, 147, 255, 0.38); }
-.diag-row.accent-l .diag-track { color: rgba(198, 255, 61, 0.32); }
+.diag-row.accent-m .diag-track { --word: rgba(176, 86, 127, 0.69); }
+.diag-row.accent-b .diag-track { --word: rgba(96, 115, 204, 0.69); }
 
-/* Soft colour wash and CRT scanlines over the lines */
-.diag-wash {
-  position: absolute; inset: 0; pointer-events: none;
-  background:
-    radial-gradient(ellipse at 15% 70%, rgba(255, 61, 139, 0.22), transparent 55%),
-    radial-gradient(ellipse at 85% 15%, rgba(53, 80, 255, 0.28), transparent 55%),
-    radial-gradient(ellipse at 55% 110%, rgba(138, 92, 255, 0.25), transparent 50%);
+/* Soft lights and CRT scanlines over the lines. Gradients, not blurs, so they cost almost nothing */
+.diag-wash { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.diag-wash i {
+  position: absolute; border-radius: 50%;
+  animation: float-light 18s ease-in-out infinite alternate;
 }
+.diag-wash i:nth-child(1) { width: 58vw; height: 58vw; left: -14vw; top: 2vh; background: radial-gradient(closest-side, rgba(176, 42, 102, 0.36), transparent); }
+.diag-wash i:nth-child(2) { width: 66vw; height: 66vw; right: -18vw; top: -32vh; background: radial-gradient(closest-side, rgba(44, 63, 192, 0.38), transparent); animation-duration: 22s; }
+.diag-wash i:nth-child(3) { width: 52vw; height: 52vw; left: 36%; bottom: -44vh; background: radial-gradient(closest-side, rgba(106, 72, 192, 0.38), transparent); animation-duration: 26s; }
+@keyframes float-light { to { transform: translate(80px, -60px) scale(1.15); } }
 .scanlines { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 4px); }
-
-/* Ordinary speed-ups only brighten the text a little (never green) */
-.diag-field.busy .diag-track { color: rgba(244, 236, 220, 0.32); }
 
 /* Launch: lime text and lines, and the field pushes toward what was clicked */
 /* No colour fades on the pole: fading thousands of characters repaints every row on every frame.
@@ -49,50 +44,33 @@
 .diag-field .diag-drift { transition: transform 800ms cubic-bezier(0.22, 1, 0.36, 1); }
 .diag-field.launch .diag-drift { transform: scale(1.12); transition: transform 900ms cubic-bezier(0.5, 0, 0.75, 0); }
 /* No text-shadow glow here: glowing thousands of characters made the launch stutter */
-.diag-field.launch .diag-track { color: rgba(198, 255, 61, 0.7); }
-.diag-field.launch .diag-row { border-top-color: rgba(198, 255, 61, 0.35); }
+.diag-field.launch .diag-track { color: rgba(198, 255, 61, 0.7); text-shadow: none; }
 /* After the green fades the pole stays zoomed in until you go back (Tiernan picked version B) */
 .diag-field.zoom-hold .diag-drift { transform: scale(1.12); }
 
-/* ---------- Header: logo pill, katakana, scrolling tagline ---------- */
+/* ---------- Header: logo, katakana, scrolling tagline ---------- */
 .app-head {
   position: fixed; z-index: 3; left: 0; right: 0; top: 0;
-  height: 84px;
-  display: flex; align-items: center; gap: var(--space-4);
-  padding: 0 var(--space-6);
-  background: linear-gradient(180deg, rgba(13, 11, 30, 0.92), rgba(13, 11, 30, 0.6));
+  height: calc(84 * var(--u));
+  display: flex; align-items: center; gap: calc(18 * var(--u));
+  padding: 0 calc(28 * var(--u));
+  background: linear-gradient(rgba(13, 11, 30, 0.95) 60%, rgba(13, 11, 30, 0));
 }
-.pill {
-  font-family: var(--font-display); font-size: 24px;
-  padding: 4px 18px;
-  border: 2px solid var(--ink); border-radius: var(--radius-pill);
-  background: none; color: var(--ink); cursor: pointer;
-  text-shadow: -1.5px 0 rgba(255, 40, 90, 0.7), 1.5px 0 rgba(40, 200, 255, 0.7);
-  filter: drop-shadow(0 0 6px rgba(53, 80, 255, 0.9)) blur(0.3px);   /* the soft CRT glow Tiernan likes */
-}
-.katakana { font-family: "Dot JP", var(--font-pixel); font-size: 26px; color: var(--magenta-text); letter-spacing: 4px; text-shadow: 0 0 12px rgba(255, 61, 139, 0.6); }
+.logo { padding: 0; border: 0; background: none; cursor: pointer; }
+.logo img { display: block; height: calc(32 * var(--u)); }
+.katakana { font-family: "Dot JP", var(--font-pixel); font-size: calc(27 * var(--u)); color: #d9648f; letter-spacing: 4px; text-shadow: 0 0 10px rgba(201, 48, 111, 0.4); }
 .tagline {
   flex: 1; min-width: 0; height: 40px; overflow: hidden;
   display: flex; align-items: center;
-  font-family: "Dela JP", var(--font-display); font-size: 22px; color: var(--ink);
+  font-family: "Dela JP", var(--font-display); font-size: calc(21 * var(--u)); color: var(--ink);
   mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
   transition: color 700ms, text-shadow 700ms;
 }
 .tagline-track { display: flex; white-space: nowrap; will-change: transform; }
 /* Space inside each item, not a flex gap, so half the track is exactly one loop (no jump) */
-.tagline-track span { padding-right: 48px; }
-.tagline.fast { color: #fff; }
+.tagline-track span { padding-right: calc(8 * var(--u)); }
 .tagline.launch { color: var(--lime); text-shadow: 0 0 16px rgba(198, 255, 61, 0.85); transition: color 200ms, text-shadow 200ms; }
-.head-tools { display: flex; align-items: center; gap: var(--space-2); }
-.icon-btn {
-  height: 36px; padding: 0 var(--space-3);
-  display: inline-flex; align-items: center; gap: 6px;
-  background: rgba(13, 11, 30, 0.5); color: var(--ink);
-  border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
-  font: 500 var(--text-sm) var(--font-body); cursor: pointer;
-}
-.icon-btn:hover, .icon-btn[aria-pressed="true"] { border-color: var(--blue-text); }
-
 @media (prefers-reduced-motion: reduce) {
   .diag-field.launch .diag-drift { transform: none; filter: none; }
+  .diag-wash i { animation: none; }
 }

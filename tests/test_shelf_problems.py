@@ -1,4 +1,4 @@
-"""What the Shelf and the tuner do when something goes wrong."""
+"""What the home menu and the tuner do when something goes wrong."""
 
 import pathlib
 import shutil
@@ -89,7 +89,7 @@ def test_songs_are_prepped_one_at_a_time(tmp_path, two_songs, preps) -> None:
     assert "Waiting" in waiting["status_text"]
 
     preps[first].exitcode = 1
-    api.list_songs()  # the Shelf asks every second
+    api.list_songs()  # the home menu asks every second
     assert list(preps) == [first, waiting["id"]]
 
 

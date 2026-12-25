@@ -86,10 +86,10 @@ class Api:
         self._waiting: list[str] = []  # songs to prep next, in order
         self._jobs_lock = threading.RLock()  # the page's calls run on several threads
 
-    # ── Shelf ────────────────────────────────────────────────────────
+    # ── Songs ────────────────────────────────────────────────────────
 
     def list_songs(self) -> list[dict[str, Any]]:
-        """Every imported song, newest first, as Shelf sleeves."""
+        """Every imported song, newest first, in short."""
         root = self._store.root
         if not root.exists():
             return []
@@ -105,7 +105,7 @@ class Api:
         return [self._sleeve(song) for _changed_at, song in songs]
 
     def song_status(self, song_id: str) -> dict[str, Any]:
-        """One song's sleeve, for polling while it preps."""
+        """One song in short, for polling while it preps."""
         self._update_jobs()
         return self._sleeve(self._store.read_song(song_id))
 
@@ -165,10 +165,10 @@ class Api:
             sleeve |= {"status": "prepping", "status_text": "Waiting for another song"}
         return {**sleeve, "in_hand": waiting or sleeve["id"] in self._jobs}
 
-    # ── Songs screen ─────────────────────────────────────────────────
+    # ── Home menu ────────────────────────────────────────────────────
 
     def home(self) -> dict[str, Any]:
-        """Every song with its progress, and what Continue opens."""
+        """Every song with its parts and progress, tonight's plan, and what Continue opens."""
         songs = []
         left_off: list[dict[str, Any]] = []
         recordings: list[dict[str, Any]] = []
@@ -176,7 +176,8 @@ class Api:
         for sleeve in self.list_songs():
             files = self._practice_files(sleeve)
             progress = overview.song_progress(files["parts"], files["history"])
-            songs.append({**sleeve, **progress})
+            rows = overview.part_rows(files["parts"], files["history"])
+            songs.append({**sleeve, **progress, "parts": rows})
             all_runs += files["history"]["runs"]
             here = {"song_id": sleeve["id"], "title": sleeve["title"]}
             place = overview.continue_at(files["parts"], files["history"])
@@ -187,6 +188,7 @@ class Api:
             recordings += [{**here, **take} for take in self._named_takes(files)]
         return {
             "songs": songs,
+            "tonight": overview.tonight(songs),
             "continue": overview.latest(left_off),
             "last_recording": overview.latest(recordings),
             "accuracy_by_day": history.accuracy_by_day(all_runs),

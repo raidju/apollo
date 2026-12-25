@@ -18,6 +18,9 @@ from typing import Any
 PAGE_TIMEOUT_S = 40
 FRAME_TEST_S = 3
 
+# home.js says so once it has drawn the songs, even when there are none.
+HOME_IS_DRAWN = "document.getElementById('home').dataset.drawn === 'yes'"
+
 # Ask the page which data it is using, and count the frames it draws.
 START_PAGE_CHECKS = """
 window.selfCheck = { frames: 0 };
@@ -38,7 +41,7 @@ def run(window: Any, report_path: str) -> None:
         report["practice"] = _check_practice()
         report["ok"] = (
             report["page"]["data"] == "python"
-            and report["page"]["sleeves"] > 0
+            and report["page"]["home_drawn"]
             and report["page"]["fonts"] > 0
         )
     except Exception as exc:  # noqa: BLE001
@@ -49,18 +52,19 @@ def run(window: Any, report_path: str) -> None:
 
 
 def _check_page(window: Any) -> dict[str, Any]:
-    """Wait for the Shelf to draw, then read what the page is showing."""
+    """Wait for the home menu to draw, then read what the page is showing."""
     deadline = time.monotonic() + PAGE_TIMEOUT_S
-    while not window.evaluate_js("document.querySelectorAll('.sleeve').length"):
+    while not window.evaluate_js(HOME_IS_DRAWN):
         if time.monotonic() > deadline:
-            raise TimeoutError("the Shelf never appeared")
+            raise TimeoutError("the home menu never appeared")
         time.sleep(0.2)
     window.evaluate_js(START_PAGE_CHECKS)
     time.sleep(FRAME_TEST_S)
     return {
         "title": window.evaluate_js("document.title"),
         "data": window.evaluate_js("window.selfCheck.mode"),
-        "sleeves": window.evaluate_js("document.querySelectorAll('.sleeve').length"),
+        "home_drawn": window.evaluate_js(HOME_IS_DRAWN),
+        "songs": window.evaluate_js("document.querySelectorAll('.song-row').length"),
         "fonts": window.evaluate_js(
             "[...document.fonts].filter((f) => f.status === 'loaded').length"
         ),

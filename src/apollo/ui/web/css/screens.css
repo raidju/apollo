@@ -1,6 +1,6 @@
 /* =====================================================================
    The opened screen: grows out of whatever you clicked (the launch zoom).
-   For the test build it shows the Workbench's prep steps as a flowchart.
+   So far it only shows a song's prep steps as a flowchart.
    ===================================================================== */
 
 .opened {

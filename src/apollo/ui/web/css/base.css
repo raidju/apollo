@@ -15,7 +15,7 @@ body {
 }
 h1, h2, h3 { font-family: var(--font-display); font-weight: 400; margin: 0; }
 
-/* Buttons: blue fill = the main action, outline = everything else */
+/* Buttons: lighter glass = the main action, outline = everything else */
 .btn {
   height: 36px; padding: 0 var(--space-4);
   display: inline-flex; align-items: center; gap: var(--space-2);
@@ -28,8 +28,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; margin: 0; }
   transition: background var(--fast), border-color var(--fast);
 }
 .btn:hover { border-color: var(--blue-text); }
-.btn-primary { background: var(--blue); border-color: var(--blue); }
-.btn-primary:hover { background: #4a62ff; }
+.btn-primary { background: linear-gradient(150deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.08)); border-color: rgba(244, 236, 220, 0.45); }
+.btn-primary:hover { background: rgba(244, 236, 220, 0.25); border-color: var(--ink); }
 
 /* Keyboard focus is always visible (accessibility rule from the plan) */
 :focus-visible { outline: 2px solid var(--blue-text); outline-offset: 3px; }
@@ -42,5 +42,15 @@ kbd {
   color: var(--ink-muted);
 }
 
-.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--lime); margin-right: 6px; }
-.live-dot.off { background: var(--ink-faint); }
+/* A short message at the bottom (errors, "not built yet" notes) */
+.toast {
+  position: fixed; z-index: 6; left: 50%; bottom: 48px;
+  transform: translate(-50%, 12px);
+  padding: var(--space-3) var(--space-5);
+  background: var(--ground-raised); border: 1px solid var(--line-strong); border-radius: var(--radius);
+  font-size: var(--text-sm);
+  opacity: 0; pointer-events: none;
+  transition: opacity var(--medium), transform var(--medium) var(--ease-out);
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.error { border-color: var(--miss); }

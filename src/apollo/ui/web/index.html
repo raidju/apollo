@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/background.css">
-<link rel="stylesheet" href="css/shelf.css">
+<link rel="stylesheet" href="css/home.css">
 <link rel="stylesheet" href="css/screens.css">
 <link rel="stylesheet" href="css/tuner.css">
 </head>
@@ -16,35 +16,43 @@
 <!-- The moving diagonal background (js/background.js) -->
 <div class="diag-field" id="field" aria-hidden="true">
   <div class="diag-drift" id="drift"><div class="diag-rotor" id="rotor"></div></div>
-  <div class="diag-wash"></div>
+  <div class="diag-wash"><i></i><i></i><i></i></div>
   <div class="scanlines"></div>
 </div>
 
-<!-- Header: logo pill (always goes home), katakana, scrolling tagline -->
+<!-- Header: the logo (always goes home), katakana, scrolling tagline -->
 <header class="app-head">
-  <button class="pill" id="homePill" title="Home">Apollo</button>
+  <button class="logo" id="homePill" title="Home"><img src="img/logo.svg" alt="Apollo"></button>
   <div class="katakana" aria-hidden="true">アポロ</div>
   <div class="tagline" id="tagline" aria-hidden="true"><div class="tagline-track" id="tagTrack"></div></div>
-  <div class="head-tools">
-    <button class="icon-btn" id="tunerBtn" aria-pressed="false">Tuner <kbd>T</kbd></button>
-  </div>
 </header>
 
-<!-- The frosted body. The Shelf lives here. -->
-<main class="body" id="body">
-  <section class="shelf" id="shelf">
-    <div class="shelf-head">
-      <h2>Your songs</h2>
-      <span class="shelf-note">Click a song to open it</span>
-    </div>
-    <div class="sleeves" id="sleeves"></div>
-    <footer class="shelf-foot">
-      <span><kbd>T</kbd> Tuner</span>
-      <span><kbd>Esc</kbd> Back</span>
-      <span class="right"><span class="live-dot"></span><span id="modeNote">Offline</span></span>
-    </footer>
-  </section>
+<!-- The home menu (js/home.js fills it, js/edges.js draws the glass) -->
+<main class="home" id="home">
+  <i class="unit" aria-hidden="true"></i>
+  <div class="home-glow" aria-hidden="true"></div>
+  <div class="edge" id="songsEdge" aria-hidden="true"><div class="glass"></div><svg><polyline/></svg></div>
+  <div class="edge" id="tonightEdge" aria-hidden="true"><div class="glass"></div><svg><polyline/></svg></div>
+
+  <nav class="nav" id="nav" aria-label="Menu">
+    <button id="songsBtn" aria-current="page">Songs</button>
+    <button id="planBtn">Lesson plan</button>
+    <button id="tunerBtn" aria-pressed="false" title="T opens the tuner from anywhere">Tuner</button>
+    <button id="searchBtn">Search</button>
+    <input id="searchBox" type="text" placeholder="Find a song" aria-label="Find a song">
+    <button id="settingsBtn">Settings</button>
+  </nav>
+  <button class="btn-glass add-songs" id="addBtn">Add songs</button>
+
+  <h2 class="edge-title songs-title">Your songs</h2>
+  <div class="song-list" id="songList"></div>
+
+  <h2 class="edge-title tonight-title">Tonight</h2>
+  <div class="tonight" id="tonight"></div>
+
+  <section class="song-bar" id="songBar" aria-label="The chosen song"></section>
 </main>
+<div class="open-area" id="openArea"></div>
 
 <!-- The screen you open grows out of what you clicked (js/places.js) -->
 <div class="opened" id="opened"><div class="opened-inner" id="openedInner"></div></div>
@@ -72,10 +80,13 @@
 <!-- Hides the startup rehearsal of the launch zoom (js/places.js) -->
 <div class="start-cover" id="startCover" aria-hidden="true"></div>
 
+<script src="js/look.js"></script>
 <script src="js/bridge.js"></script>
 <script src="js/background.js"></script>
 <script src="js/places.js"></script>
-<script src="js/shelf.js"></script>
+<script src="js/prep.js"></script>
+<script src="js/edges.js"></script>
+<script src="js/home.js"></script>
 <script src="js/tuner.js"></script>
 <script src="js/main.js"></script>
 </body>

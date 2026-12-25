@@ -155,7 +155,7 @@ The owner looks after a module and can explain how it works. The reviewer checks
 | session | One practice session for the ui: starts each loop, saves its score and recording, and offers a faster speed | _name_ | _name_ |
 | take_player | Plays a recorded run for the Listen back screen | _name_ | _name_ |
 | overview | Works out what the Songs and Song screens show from the saved files: part names, best scores, what's next, where to continue. Plain Python | _name_ | _name_ |
-| library | The short summary of a song that the Shelf shows. Plain Python | _name_ | _name_ |
+| library | The short summary of a song that the home menu shows. Plain Python | _name_ | _name_ |
 | settings | L1 and saved device settings | _name_ | _name_ |
 | paths | Where songs and settings are kept, from source or as a packaged app | _name_ | _name_ |
 | ui | Every screen | _name_ | _name_ |
@@ -354,7 +354,7 @@ Each one is `await pywebview.api.NAME(...)` in the page. Times are song time. If
 
 | Call | Gives back |
 | --- | --- |
-| `home()` | `songs` (each Shelf summary plus `score_pct`, `last_played_at`, and `next_up`), `continue`, `last_recording`, and `accuracy_by_day` for all songs |
+| `home()` | `songs` (each summary plus `score_pct`, `last_played_at`, `next_up`, and `parts` with best scores), `tonight` (`parts`: the next part of up to three songs, the ones played last first, and `minutes`), `continue`, `last_recording`, and `accuracy_by_day` for all songs |
 | `song(song_id)` | The same summary, plus `parts` with best scores, `lessons`, `takes` (newest first), and `accuracy_by_day` for this song |
 | `get_chart(song_id, chord_mode)` | `chart`, and `retune`: how to tune the guitar, empty for standard tuning |
 | `snap_section(song_id, from_s, to_s)` | `start_s` and `end_s` of a rough drag, moved so no note is cut |

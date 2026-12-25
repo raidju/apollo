@@ -110,3 +110,33 @@ def test_looping_a_hard_bit_never_changes_the_songs_score() -> None:
 
     whole_song = run(0.0, 72.5, 70.0)
     assert overview.song_progress(PARTS, history(whole_song))["score_pct"] == 70.0
+
+
+def song(song_id: str, last_played_at: str | None, **changes) -> dict:
+    """A song on the home menu, with only what the plan looks at."""
+    return {
+        "id": song_id,
+        "last_played_at": last_played_at,
+        "next_up": {"name": "Part 1", "start_s": 0.5, "end_s": 20.0},
+        **changes,
+    }
+
+
+def test_tonight_starts_with_the_songs_played_last() -> None:
+    plan = overview.tonight(
+        [
+            song("new", None),
+            song("monday", "2026-12-21T20:00:00-07:00"),
+            song("not ready", None, next_up=None),
+            song("newer", None),
+            # Earlier than it looks: this is 19:00 in Denver
+            song("abroad", "2026-12-22T03:00:00+01:00"),
+        ]
+    )
+    assert [place["song_id"] for place in plan["parts"]] == ["monday", "abroad", "new"]
+    assert plan["parts"][0]["name"] == "Part 1"
+    assert plan["minutes"] == 18
+
+
+def test_tonight_is_empty_without_songs() -> None:
+    assert overview.tonight([]) == {"parts": [], "minutes": 0}

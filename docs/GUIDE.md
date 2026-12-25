@@ -54,7 +54,7 @@ After that, song prep never goes online, so it works with no internet. If you sk
 
 ## Running the app
 
-There are two windows for now. The **preview window** has every step: tuner, songs, and chart. The **new GUI** will replace it, and so far has the song shelf and the tuner.
+There are two windows for now. The **preview window** has every step: tuner, songs, and chart. The **new GUI** will replace it, and so far has the home menu and the tuner.
 
 ### Preview window
 
@@ -114,9 +114,9 @@ uv sync --locked
 uv run python -m apollo ui
 ```
 
-Opens the new pywebview window: the Shelf with your imported songs, the moving background, the launch zoom, and the Tuner panel (press `T`). The screens are plain HTML, CSS and JavaScript in `src/apollo/ui/web/`; the only Python they can call is `src/apollo/ui/api.py`.
+Opens the new pywebview window: the home menu, the moving background, the launch zoom, and the Tuner panel (press `T`). The home menu has your songs on the left, the chosen song along the bottom, and tonight's plan on the right. The arrow keys choose a song and `Space` plays it, but the practice and song screens it opens are not built yet. The screens are plain HTML, CSS and JavaScript in `src/apollo/ui/web/`; the only Python they can call is `src/apollo/ui/api.py`.
 
-To work on the look without Python or a mic, open `src/apollo/ui/web/index.html` in Chrome or Edge. It shows fake songs and a fake tuner. On Linux, pywebview also needs GTK or Qt installed (see the pywebview docs).
+To work on the look without Python or a mic, open `src/apollo/ui/web/index.html` in Chrome or Edge. It shows fake songs and a fake tuner. Add `#no-songs` to the address to see it before the first song. Look choices that are still open, such as which way the background shifts, are in `js/look.js`. On Linux, pywebview also needs GTK or Qt installed (see the pywebview docs).
 
 #### Package the new GUI (Windows and Mac)
 
@@ -130,7 +130,7 @@ uv run pyinstaller apollo-gui.spec --distpath launch --noconfirm
 - **Windows:** open `launch/ApolloPreview/ApolloPreview.exe`. Keep the whole `ApolloPreview` folder together.
 - **Mac:** open `launch/ApolloPreview.app` and allow the microphone when it asks.
 
-While the app stays inside the project folder, it uses the project's `songs/` folder and the ML extras you installed. If you move it out, the Shelf, importing and the tuner still work, but prep stops at the Split step because the ML extras are not bundled. Its songs then go in your user folder (`%LOCALAPPDATA%\Apollo` on Windows, `~/Library/Application Support/Apollo` on Mac).
+While the app stays inside the project folder, it uses the project's `songs/` folder and the ML extras you installed. If you move it out, the home menu, importing and the tuner still work, but prep stops at the Split step because the ML extras are not bundled. Its songs then go in your user folder (`%LOCALAPPDATA%\Apollo` on Windows, `~/Library/Application Support/Apollo` on Mac).
 
 GitHub also builds both versions after a change to the app: open the latest "Build app" run on the Actions tab and download the one you need. The apps are not signed, so unblock a download before opening it:
 

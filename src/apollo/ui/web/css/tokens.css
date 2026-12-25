@@ -2,7 +2,7 @@
    Apollo design tokens (Night theme)
    Every color, font, size, and timing in the app comes from this file.
    To restyle the whole app (for example from new concept art),
-   change the values here, not in app.css.
+   change the values here, not in the other files.
    ===================================================================== */
 
 @font-face { font-family: "Dela Gothic One"; src: url("../fonts/DelaGothicOne-Regular.woff2") format("woff2"); font-display: block; }
@@ -22,6 +22,8 @@
   --ground-sunk: #08071a;     /* title bar, status bar */
   --line: #3a3466;            /* 1px dividers and outlines (no cards, no shadows) */
   --line-strong: #5a5296;
+
+  --glass: rgba(20, 17, 44, 0.68);   /* the see-through edges of the home menu */
 
   /* ---- Text ---- */
   --ink: #f4ecdc;             /* main text */
@@ -68,17 +70,19 @@
   --space-5: 24px;
   --space-6: 32px;
 
+  /* ---- One unit: 1px in a 1400 x 800 window. It grows with the window, within limits ---- */
+  --u: clamp(0.85px, min(100vw / 1400, 100vh / 800), 1.6px);
+
   /* ---- Shape: rounded corners (team decision, Dec 20) ---- */
   --radius-lg: 20px;          /* the frosted body and opened screens */
   --radius: 12px;             /* panels and drawers */
   --radius-sm: 8px;           /* buttons, song covers, chips */
-  --radius-pill: 999px;       /* the Apollo logo pill */
   --border: 1px solid var(--line);
 
   /* ---- Motion (ms) ---- */
   --fast: 120ms;              /* button press, hover, toggle */
   --medium: 180ms;            /* panel slide, popover, toast */
-  --slow: 260ms;              /* changing places (Shelf to Workbench) */
+  --slow: 260ms;              /* changing places */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
