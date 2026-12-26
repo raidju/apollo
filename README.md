@@ -1,11 +1,23 @@
 # Apollo
 
+**Practice guitar with the songs you already love, and see which notes to work on.**
 
 ![Apollo's home menu, with your songs on the left, the chosen song along the bottom, and tonight's plan on the right](docs/images/home.jpg)
 
 ![Practicing in Apollo: the tab scrolls past the line, and each note you hit turns green](docs/images/practice.jpg)
 
-*The new window, shown with sample songs.*
+*Shown with sample songs.*
+
+
+## Who it helps
+
+Apollo is for people learning guitar who want to practice their own songs, not only the ones a lesson app offers.
+
+**The problem:** when you practice alone, nobody tells you which notes you missed, or if you played them early or late. Many songs also have no good tab, or are too fast to learn at full speed.
+
+**What Apollo does:** it turns a recording you already have into a lesson. You get the tab, the band without the guitar, and a score for every note you play. You can slow down a hard part, loop it, and watch your accuracy change over time.
+
+After setup it works with no internet, and your songs and playing stay on your computer.
 
 
 ## How it works
@@ -26,10 +38,16 @@ Steps 1 to 3 happen once per song and take a few minutes. [docs/ARCHITECTURE.md]
 | Import a song, split it, and get a tab | Works |
 | Tabs for songs played in a lower tuning | Works |
 | Backing track with the tab moving along | Works |
-| Playing along and getting a score | Works, not yet tried with a real guitar |
+| Playing along and getting a score | Works on recordings of real guitarists. Not yet tried live with a guitar |
+| Scoring strummed chords | Works, but less reliably than single notes. One heard note counts for the whole chord |
 | Slowing down and looping a section | Works |
+| Easier chords: root notes or power chords | Works |
+| Best scores, accuracy over time, and a lesson plan | Works |
+| Recording your practice and listening back | Works, and is off until you say yes. Not yet tried with a guitar |
 | Adjusting for a laptop's audio delay | Set by hand in Settings; an automatic test is planned |
-| Scoring chords, fixing a tab by hand, piano, MIDI keyboards | Planned |
+| Fixing a tab by hand, piano, MIDI keyboards | Planned |
+
+We checked the scoring on 120 recordings of real guitarists. It counted 96.3% of correctly played solo notes and 78.5% of correctly strummed notes. The recordings were made close to the guitar, with no song playing.
 
 [docs/STATUS.md](docs/STATUS.md) has the details and known issues.
 
@@ -43,7 +61,7 @@ Steps 1 to 3 happen once per song and take a few minutes. [docs/ARCHITECTURE.md]
 | Tab writer | Cleans up the notes and picks a playable string and fret | [chart.py](src/apollo/chart.py) |
 | Scoring | Matches what you played to the tab and grades each note | [scoring.py](src/apollo/scoring.py) |
 | Steady tuner | Turns readings into a needle you can follow | [tuner.py](src/apollo/tuner.py) |
-| Screens | The new window, in HTML, CSS, and JavaScript | [ui/web/](src/apollo/ui/web) |
+| Screens | Everything you see in the window, in HTML, CSS, and JavaScript | [ui/web/](src/apollo/ui/web) |
 
 ### Libraries we use
 
@@ -59,13 +77,13 @@ Demucs and Basic Pitch are trained models made by other people. [CREDITS.md](CRE
 | [sounddevice](https://python-sounddevice.readthedocs.io/) | Plays the backing track and records the mic |
 | [soundfile](https://python-soundfile.readthedocs.io/) | Reads and writes WAV files |
 | [numpy](https://numpy.org/) | Math for the pitch detector |
-| [pywebview](https://pywebview.flowrl.com/) | Shows the new GUI, built from HTML and CSS, in a desktop window |
+| [pywebview](https://pywebview.flowrl.com/) | Shows the screens, built from HTML and CSS, in a desktop window |
 | [python-stretch](https://pypi.org/project/python-stretch/) | Slows a song down without changing its pitch |
 
 
 ## Try it
 
-**See the look in 10 seconds:** download this repo and open `src/apollo/ui/web/index.html` in Chrome or Edge. Nothing to install. It uses sample songs and a pretend tuner.
+**See the look in 10 seconds:** download this repo and open `src/apollo/ui/web/index.html` in Chrome or Edge. Nothing to install. It uses sample songs and pretend playing.
 
 **Run the real app:** install [uv](https://docs.astral.sh/uv/) 0.12.19 or newer, then run:
 
@@ -74,10 +92,10 @@ git clone https://github.com/raidju/apollo.git
 cd apollo
 uv sync --locked --extra ml
 uv run python -m apollo.separate --download
-uv run python -m apollo
+uv run python -m apollo ui
 ```
 
-The third line installs everything. The fourth downloads the model that splits songs (about 55 MB, once). The last opens the preview window, which has a tuner, your songs, and the tab. To open the new window instead, add `ui` to the last line.
+The third line installs everything. The fourth downloads the model that splits songs (about 55 MB, once). The last opens Apollo. An older preview window is still there too: leave `ui` off the last line to open it.
 
 The [user guide](docs/GUIDE.md) covers each step, the double-click versions, and what to do if something goes wrong.
 
