@@ -22,7 +22,7 @@ const Practice = (() => {
   const JUMP_S = 0.35;         // further off than this, the tab glides back instead of catching up
   const GLIDE_MS = 380;
   const QUIET_LOAD_MS = 700;   // loading shorter than this isn't worth a message
-  const HEARD_MS = 2500;       // "Hearing you play" stays this long after a hit
+  const HEARD_MS = 2500;       // "Guitar detected" stays this long after a hit
 
   let run = null;              // everything about the practice that is open, or null
 
@@ -34,7 +34,7 @@ const Practice = (() => {
       song, fromPlan,
       place: place || { name: "Whole song" },
       options: {}, notes: [], status: null, time_s: 0, glide: null, frameAt: performance.now(),
-      heardAt: -HEARD_MS, hits: 0, loadingSince: performance.now(), isEnding: false, waitKey: null,
+      heardAt: -HEARD_MS, hits: 0, loadingSince: performance.now(), isEnding: false,
     };
     for (const name of ["start_s", "end_s", "speed_pct", "chord_mode"]) {
       if (place && place[name] !== undefined) me.options[name] = place[name];
@@ -100,7 +100,7 @@ const Practice = (() => {
       me.leaveQuestion = () => resolve(false);
       const yes = button("btn-glass main", "Yes, record my practice", answer(true));
       showWait("record", "Record your practice?",
-        "Then you can listen back to your last 5 runs of each song. They stay on this computer. The mic can also pick up other people in the room, so let them know.",
+        "You can listen back to your last 5 runs of each song. Recordings stay on this computer. The microphone can also pick up other people in the room, so let them know.",
         [yes, button("btn-glass", "No, don’t record", answer(false))]);
       yes.focus({ preventScroll: true });
     });
@@ -154,7 +154,7 @@ const Practice = (() => {
     if (status.error) return showProblem(status.error);
     drawWait(status);
     const heard = performance.now() - run.heardAt < HEARD_MS;
-    setText($("hearing"), status.state === "waiting" ? "Listening for your guitar" : status.state === "playing" && heard ? "Hearing you play" : "");
+    setText($("hearing"), status.state === "waiting" ? "Listening for your guitar" : status.state === "playing" && heard ? "Guitar detected" : "");
   }
 
   function setText(element, text) {
@@ -189,35 +189,40 @@ const Practice = (() => {
   // ---------------- The message over the tab ----------------
 
   const WAITS = {
-    first_note: ["Play when you’re ready", "It starts on your first note."],
-    stopped: ["Waiting for you", "You stopped, so it went back a bit. Play to go again."],
-    missed: ["Let’s get that part", "It went back a bit. Play to go again."],
-    slowed: ["Let’s slow that part down", "Same spot twice, so it dropped the speed. Play it clean and the speed comes back."],
-    by_hand: ["Ready", "Play to go from here."],
+    first_note: ["Start playing to begin", "The song starts on your first note."],
+    stopped: ["Waiting for you to play", "The song went back a few seconds. Play to continue."],
+    missed: ["Let’s try that again", "The song went back a few seconds. Play to continue."],
+    slowed: ["Slowed down for this section", "Play it cleanly and your speed comes back."],
+    by_hand: ["Ready", "Play to start from here."],
   };
 
   function drawWait(status) {
     if (run.loadingSince !== null) {
       if (performance.now() - run.loadingSince < QUIET_LOAD_MS) return;
       const slowed = status.speed_pct !== 100;
-      return showWait("loading", "Getting the song ready", slowed ? `Making it play at ${status.speed_pct}% speed. This can take a few seconds.` : "");
+      return showWait("loading", "Preparing the song", slowed ? `Setting it to ${status.speed_pct}% speed. This can take a few seconds.` : "");
     }
-    if (status.state === "paused") return showWait("paused", "Paused", "Press Space to carry on, or drag over the tab to loop a few seconds.");
+    if (status.state === "paused") return showWait("paused", "Paused", "Press Space to resume, or drag across the tab to loop a section.");
     // Without hands-free it only waits for a moment, and then starts by itself
     if (status.state === "waiting" && status.hands_free) return showWait(status.reason, ...(WAITS[status.reason] || WAITS.by_hand));
     showWait(null);
   }
 
-  // Only changes when the message does, so a screen reader says each one once
+  const BUSY = ["loading", "saving"];     // these show a turning ring
+
+  // Only changes when the message does, so a screen reader says each one once.
+  // It compares with what is on the screen, so an old message can never stay behind.
   function showWait(key, title, text, buttons = []) {
     const box = $("wait");
-    const words = key && `${key} ${title} ${text}`;
-    if (run.waitKey === words) return;
-    run.waitKey = words;
+    const words = key ? `${key} ${title} ${text}` : "";
+    if ((box.dataset.words || "") === words) return;
+    box.dataset.words = words;
     box.hidden = !key;
-    box.classList.toggle("asks", buttons.length > 0);
+    box.classList.toggle("busy", BUSY.includes(key));
     if (!key) return box.replaceChildren();
-    box.replaceChildren(make("b", "", title), make("span", "", text), ...(buttons.length ? [make("div", "wait-buttons", buttons)] : []));
+    box.replaceChildren(...[
+      make("b", "", title), text ? make("span", "", text) : null, buttons.length ? make("div", "wait-buttons", buttons) : null,
+    ].filter(Boolean));
   }
 
   function showProblem(message) {
@@ -253,7 +258,7 @@ const Practice = (() => {
     if (offered && !run.isAsking) {
       run.isAsking = true;
       b.classList.add("asks");
-      $("slowText").textContent = "Tricky part? You can slow it down.";
+      $("slowText").textContent = "Having trouble? Try a slower speed.";
       setTimeout(() => b.classList.remove("asks"), 6000);
     }
   }
@@ -357,18 +362,19 @@ const Practice = (() => {
     let best = null;
     let status = me.status;
     if (status) {
-      const saving = setTimeout(() => showWait("saving", "Saving how it went", ""), 300);
+      const saving = setTimeout(() => showWait("saving", "Saving your results", ""), 300);
       status = (await Bridge.call("practice_do", "finish").catch(() => null)) || status;
       best = await Bridge.call("practice_results").catch(() => null);
       clearTimeout(saving);
     }
-    const fresh = best ? await newAchievement() : null;
+    const fresh = best ? await newAchievement().catch(() => null) : null;   // it shows up under Achievements later
     await Home.refresh();
+    showWait(null);
     run = null;
     stage.classList.remove("show");
     Places.leaveStage();
     if (!best) {
-      if (me.status) App.toast("Nothing was saved, because no notes went by.");
+      if (me.status) App.toast("No notes were played, so nothing was saved.");
       return SongScreen.open(me.song.id);
     }
     const { start_s, end_s, speed_pct, chord_mode } = best.run;

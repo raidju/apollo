@@ -115,7 +115,7 @@ const Home = (() => {
       row.dataset.id = song.id;
       row.style.setProperty("--c", colorOf(song));
       row.title = song.title;
-      const words = { failed: "needs a look", prepping: "getting ready" }[song.status]
+      const words = { failed: "needs attention", prepping: "getting ready" }[song.status]
         || (song.score_pct === null ? "new" : `average best ${percent(song.score_pct)}`);
       Dom.named(row, `${song.title}, ${words}`);
       return row;
@@ -159,7 +159,7 @@ const Home = (() => {
     }
     const about = make("div", "chosen-song", [songName(song.title), make("p", "", nextText(song))]);
     if (!isReady(song)) {
-      const see = button("btn-glass main", ["See what’s happening ", kbd("Space")], () => SongScreen.open(song.id));
+      const see = button("btn-glass main", ["View progress ", kbd("Space")], () => SongScreen.open(song.id));
       return redraw(bar, () => [about, actions(keyed(see, "open"))]);
     }
     const playButton = keyed(button("btn-glass main", ["Play ", kbd("Space")], (b) => play(song, song.next_up, b)), "play");
@@ -203,7 +203,7 @@ const Home = (() => {
   }
 
   function nextText(song) {
-    if (song.status === "failed") return "This one didn’t finish";
+    if (song.status === "failed") return "This song could not be prepared";
     if (!isReady(song)) {
       // "Prepping · 25% · Separating guitar", or "Waiting for another song"
       const pieces = song.status_text.split(" · ");
@@ -293,7 +293,7 @@ const Home = (() => {
       if (!result) return;                 // the file picker was closed
       if (result.error && !result.id) return App.toast(result.error, true);
       if (result.status === "ready") App.toast(`“${result.title}” is already in your songs.`);
-      else App.toast(`Added “${result.title}”. Apollo is getting it ready.`);
+      else App.toast(`Added “${result.title}”. Preparing it now.`);
       endSearch();
       chosenId = result.id;
       await refresh();
