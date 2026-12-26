@@ -77,6 +77,86 @@ def mix_take(
     return _turn_down_if_too_loud(mix), sample_rate
 
 
+def take_layers(
+    store: SongStore, song_id: str, take_id: int, way_to_listen: str
+) -> tuple[np.ndarray, np.ndarray | None, int]:
+    """The two sounds of a take, as (player, song, sample rate).
+
+    Added together they are the same as mix_take. Apart, the player's volume can
+    change while it plays. The song is None when only the player is heard.
+    """
+    player, sample_rate = mix_take(store, song_id, take_id, JUST_ME)
+    if way_to_listen == JUST_ME:
+        return player, None, sample_rate
+    take = find_take(store.read_takes(song_id), take_id)
+    song = _song_under(store, song_id, take, way_to_listen, len(player), sample_rate)
+    # Loud enough to crackle with the player at full volume, or without them.
+    peak = max(
+        1.0,
+        float(np.abs(player + song).max(initial=0.0)),
+        float(np.abs(song).max(initial=0.0)),
+    )
+    return player / peak, song / peak, sample_rate
+
+
+def loudness_bars(
+    store: SongStore, song_id: str, take_id: int, count: int = 90
+) -> dict[str, list[float]]:
+    """How loud the band, the song's guitar and the player are, to draw as bars.
+
+    Each is a list of numbers from 0 to 1, spread evenly over the take. The song is
+    read at its own speed, so this is quick even for a slowed take.
+    """
+    take = find_take(store.read_takes(song_id), take_id)
+    guitar, sample_rate = soundfile.read(
+        str(store.take_path(song_id, take_id)), dtype="float32", always_2d=True
+    )
+    bar_s = len(guitar) / sample_rate / count
+    player = [_loudness(part) for part in np.array_split(guitar, count)]
+    band = _song_loudness(
+        store.backing_path(song_id, take["target"]), take, bar_s, count
+    )
+    everything = _song_loudness(store.mix_path(song_id), take, bar_s, count)
+    # The full song is the band plus the guitar, so what is left over is the guitar.
+    song_guitar = [max(0.0, a**2 - b**2) ** 0.5 for a, b in zip(everything, band)]
+    return {
+        "band": _from_0_to_1(band),
+        "song_guitar": _from_0_to_1(song_guitar),
+        "player": _from_0_to_1(player),
+    }
+
+
+def _song_loudness(path: Path, take: dict, bar_s: float, count: int) -> list[float]:
+    """How loud a file of the song is during each bar. Silent while it waited."""
+    sample_rate = soundfile.info(str(path)).samplerate
+    bars = []
+    for i in range(count):
+        at_s = i * bar_s
+        middle_s = at_s + bar_s / 2
+        loudness = 0.0
+        for piece in take["pieces"]:
+            if piece["at_s"] <= middle_s < piece["at_s"] + piece["length_s"]:
+                speed = piece["speed_pct"] / 100
+                song_s = piece["song_s"] + (at_s - piece["at_s"]) * speed
+                samples = max(1, round(bar_s * speed * sample_rate))
+                loudness = _loudness(
+                    _read_padded(path, round(song_s * sample_rate), samples)
+                )
+        bars.append(loudness)
+    return bars
+
+
+def _loudness(audio: np.ndarray) -> float:
+    """The average loudness of some sound."""
+    return float(np.sqrt(np.mean(np.square(audio)))) if audio.size else 0.0
+
+
+def _from_0_to_1(bars: list[float]) -> list[float]:
+    """The bars with the loudest one at 1."""
+    loudest = max(bars, default=0.0)
+    return [round(bar / loudest, 3) if loudest > 0 else 0.0 for bar in bars]
+
+
 def _even_out(guitar: np.ndarray) -> np.ndarray:
     """Bring the player to the same level, whatever mic or cable was used."""
     if not guitar.size:

@@ -15,24 +15,62 @@ body {
 }
 h1, h2, h3 { font-family: var(--font-display); font-weight: 400; margin: 0; }
 
-/* Buttons: lighter glass = the main action, outline = everything else */
-.btn {
-  height: 36px; padding: 0 var(--space-4);
-  display: inline-flex; align-items: center; gap: var(--space-2);
-  font: 500 var(--text-sm) var(--font-body);
-  color: var(--ink);
-  background: transparent;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: background var(--fast), border-color var(--fast);
+button { color: var(--ink); background: none; border: 0; cursor: pointer; font-family: inherit; }
+button:disabled { cursor: default; }
+[hidden] { display: none !important; }
+
+/* ---------- Glass buttons: no bright fills ---------- */
+.btn-glass {
+  padding: calc(13 * var(--u)) calc(20 * var(--u));
+  border: 1px solid rgba(244, 236, 220, 0.5); border-radius: calc(13 * var(--u));
+  background: rgba(13, 11, 30, 0.6);
+  font-weight: 700; font-size: calc(17 * var(--u)); line-height: 1.45; white-space: nowrap;
 }
-.btn:hover { border-color: var(--blue-text); }
-.btn-primary { background: linear-gradient(150deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.08)); border-color: rgba(244, 236, 220, 0.45); }
-.btn-primary:hover { background: rgba(244, 236, 220, 0.25); border-color: var(--ink); }
+.btn-glass:hover { border-color: var(--ink); background: rgba(244, 236, 220, 0.12); }
+.btn-glass.main {
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.08));
+  border-color: rgba(244, 236, 220, 0.45);
+  box-shadow: inset 0 1px 0 rgba(244, 236, 220, 0.25);
+}
+.btn-glass.main:hover { background: rgba(244, 236, 220, 0.25); border-color: var(--ink); }
+.btn-glass kbd {
+  margin-left: calc(8 * var(--u)); padding: calc(3 * var(--u)) calc(7 * var(--u));
+  border-color: rgba(244, 236, 220, 0.5); border-radius: calc(6 * var(--u));
+  color: var(--ink); font: 500 calc(13 * var(--u)) var(--font-body);
+}
+.btn-glass.small { padding: calc(6 * var(--u)) calc(12 * var(--u)); border-radius: calc(9 * var(--u)); font-size: calc(15 * var(--u)); }
+.btn-glass.square { width: calc(42 * var(--u)); height: calc(42 * var(--u)); padding: 0; border-radius: calc(9 * var(--u)); }
+.btn-glass:disabled { opacity: 0.4; }
+.btn-glass:disabled:hover { border-color: rgba(244, 236, 220, 0.5); background: rgba(13, 11, 30, 0.6); }
+
+/* A bar that fills up to --p percent */
+.track { display: block; height: calc(8 * var(--u)); border-radius: calc(8 * var(--u)); background: rgba(244, 236, 220, 0.16); overflow: hidden; }
+.track i { display: block; height: 100%; width: calc(var(--p) * 1%); border-radius: inherit; background: color-mix(in srgb, var(--c) 80%, #fff); }
+
+/* On or off */
+.toggle {
+  flex: none; position: relative; width: calc(54 * var(--u)); height: calc(30 * var(--u));
+  border: 1px solid rgba(244, 236, 220, 0.6); border-radius: calc(30 * var(--u)); background: rgba(13, 11, 30, 0.6);
+}
+.toggle::after {
+  content: ""; position: absolute; left: calc(4 * var(--u)); top: 50%; width: calc(20 * var(--u)); height: calc(20 * var(--u));
+  border-radius: 50%; background: var(--ink); transform: translateY(-50%); transition: left var(--fast);
+}
+.toggle[aria-checked="true"] { background: #7b6cb8; }
+.toggle[aria-checked="true"]::after { left: calc(28 * var(--u)); }
+
+/* A strip of choices, where one is picked */
+.choices { display: inline-flex; border: 1px solid rgba(244, 236, 220, 0.5); border-radius: calc(11 * var(--u)); background: rgba(13, 11, 30, 0.6); }
+.choices button { padding: calc(10 * var(--u)) calc(16 * var(--u)); border-radius: calc(10 * var(--u)); font-weight: 700; font-size: calc(16 * var(--u)); white-space: nowrap; }
+.choices button:hover { background: rgba(244, 236, 220, 0.12); }
+.choices button[aria-pressed="true"] { background: var(--ink); color: var(--ground); }
+
+/* Only for screen readers */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Keyboard focus is always visible (accessibility rule from the plan) */
-:focus-visible { outline: 2px solid var(--blue-text); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+[tabindex="-1"]:focus-visible:not(button) { outline: none; }   /* a title or a stage, where the focus only starts */
 
 kbd {
   font-family: var(--font-pixel); font-size: var(--text-xs);
@@ -44,11 +82,11 @@ kbd {
 
 /* A short message at the bottom (errors, "not built yet" notes) */
 .toast {
-  position: fixed; z-index: 6; left: 50%; bottom: 48px;
+  position: fixed; z-index: 8; left: 50%; bottom: 48px;
   transform: translate(-50%, 12px);
   padding: var(--space-3) var(--space-5);
   background: var(--ground-raised); border: 1px solid var(--line-strong); border-radius: var(--radius);
-  font-size: var(--text-sm);
+  font-size: calc(16 * var(--u));
   opacity: 0; pointer-events: none;
   transition: opacity var(--medium), transform var(--medium) var(--ease-out);
 }

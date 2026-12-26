@@ -299,6 +299,7 @@ def _record_command(args: argparse.Namespace) -> int:
     """Turn recording practice on or off."""
     settings = load_settings(SETTINGS_FILE)
     settings.record_practice = args.switch == "on"
+    settings.recording_asked = True
     save_settings(settings, SETTINGS_FILE)
     print(f"Recording practice is {args.switch}")
     return 0

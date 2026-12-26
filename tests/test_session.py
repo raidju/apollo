@@ -113,13 +113,18 @@ def store(tmp_path) -> SongStore:
     return store
 
 
+RECORDING = Settings(record_practice=True, recording_asked=True)
+
+
 @pytest.fixture
 def open_session(store, sound_card):
     """Start sessions that are always closed again, even when a test fails."""
     opened = []
 
     def start(**options) -> PracticeSession:
-        session = PracticeSession(store, SONG, SECTION, **options)
+        session = PracticeSession(
+            store, SONG, SECTION, **{"settings": RECORDING, **options}
+        )
         opened.append(session)
         session.start()
         return session
@@ -296,6 +301,13 @@ def test_hands_free_waits_for_the_player_and_by_hand_does_not(
     wait_until(lambda: session.status()["state"] == "playing")
 
 
+def test_hands_free_can_leave_out_one_automatic_part(open_session, sound_card) -> None:
+    sound_card.playing_along = False
+    settings = Settings(start_on_first_note=False, wait_when_stopped=False)
+    session = open_session(hands_free=True, settings=settings)
+    wait_until(lambda: session.status()["state"] == "playing")
+
+
 def test_a_silent_run_is_not_saved(open_session, store, sound_card) -> None:
     sound_card.playing_along = False
     session = open_session(loop=False)
@@ -306,7 +318,7 @@ def test_a_silent_run_is_not_saved(open_session, store, sound_card) -> None:
 
 
 def test_recording_can_be_off(open_session, store) -> None:
-    session = open_session(loop=False, settings=Settings(record_practice=False))
+    session = open_session(loop=False, settings=Settings())
     wait_until(lambda: finished(session))
     assert session.status()["runs"][0]["take_id"] is None
     assert not store.takes_path(SONG).exists()

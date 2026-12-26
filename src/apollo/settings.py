@@ -5,23 +5,32 @@ latency_ms is the extra audio delay of this computer that the player sets by
 hand. If notes played on the beat keep scoring as late, raise it. If they keep
 scoring as early, lower it.
 
-record_practice says whether practice runs are recorded for listening back.
+record_practice says whether practice runs are recorded for listening back. It starts
+off, and stays off until the player says yes. recording_asked says whether the
+practice screen has asked them yet. It asks once, before the first practice.
 
 hands_free says whether practice waits for the player by itself. It starts off,
 until it has been tried with a real guitar.
+
+start_on_first_note, wait_when_stopped, go_back_on_misses and slow_down are the four
+things hands-free practice does by itself. They only matter while hands_free is on.
 
 slow_down_offered says whether practice has offered to slow down yet. It only ever
 offers once. After that the player uses the Slow down button.
 
 launch is the animation that plays when a song starts. launch_turns says whether a
-different one plays each time instead.
+different one plays each time instead, and skip_launch that none plays at all.
+
+still_background stops the moving background. letter_keys says whether single letters
+(T, R and S) are shortcuts. Someone who controls the computer by voice needs them off,
+because spoken words can arrive as letters.
 """
 
 from __future__ import annotations
 
 import json
 import os
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
 SCHEMA_VERSION = 1
@@ -55,37 +64,51 @@ class Settings:
     """Everything the app remembers about this computer."""
 
     latency_ms: float = 0.0
-    record_practice: bool = True
+    record_practice: bool = False
+    recording_asked: bool = False
     hands_free: bool = False
+    start_on_first_note: bool = True
+    wait_when_stopped: bool = True
+    go_back_on_misses: bool = True
+    slow_down: bool = True
     slow_down_offered: bool = False
     launch: str = LAUNCHES[0]
     launch_turns: bool = False
+    skip_launch: bool = False
+    still_background: bool = False
+    letter_keys: bool = True
+
+
+# The settings that are only on or off, and what each one is until it is changed.
+SWITCHES = {
+    field.name: field.default
+    for field in fields(Settings)
+    if isinstance(field.default, bool)
+}
 
 
 def load_settings(path: Path) -> Settings:
     """Read the saved settings. A missing file gives the defaults.
 
-    A damaged file does too, except that recording is off, because the player may
-    have turned it off.
+    A damaged file does too.
     """
     if not path.exists():
         return Settings()
-    unreadable = Settings(record_practice=False)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         if data["schema_version"] != SCHEMA_VERSION:
-            return unreadable
-        return Settings(
+            return Settings()
+        settings = Settings(
             latency_ms=clamp_latency(float(data["latency_ms"])),
             # Files saved before these settings existed don't have them.
-            record_practice=data.get("record_practice", True) is True,
-            hands_free=data.get("hands_free", False) is True,
-            slow_down_offered=data.get("slow_down_offered", False) is True,
             launch=known_launch(data.get("launch")),
-            launch_turns=data.get("launch_turns", False) is True,
+            **{name: data.get(name, usual) is True for name, usual in SWITCHES.items()},
         )
+        # Recording used to be on without asking, and that isn't a yes.
+        settings.record_practice = settings.record_practice and settings.recording_asked
+        return settings
     except (OSError, ValueError, KeyError, TypeError):
-        return unreadable
+        return Settings()
 
 
 def save_settings(settings: Settings, path: Path) -> None:

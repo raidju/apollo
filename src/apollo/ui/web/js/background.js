@@ -6,6 +6,7 @@
 //   Background.setActivity({ prepping: true })   a little faster
 //   Background.launch(seconds)                   rush behind a launch (js/launch.js)
 //   Background.settle()                          the launch is over
+//   Background.holdStill(true)                   stop moving, from the settings
 // =====================================================================
 
 const Background = (() => {
@@ -150,6 +151,15 @@ const Background = (() => {
     if (rush) rush.seconds = Math.min(rush.seconds, (performance.now() - rush.start) / 1000);
   }
 
+  // ---------------- Holding still ----------------
+  // A setting, for anyone the movement bothers. A launch still moves it.
+  let isStill = false;
+
+  function holdStill(on) {
+    isStill = Boolean(on);
+    field.classList.toggle("still", isStill);
+  }
+
   // ---------------- Animation loop ----------------
   let speed = BOOSTS.idle;        // header and characters
   let driftSpeed = BOOSTS.idle;   // the lines' own speed: drops to 0 during a launch
@@ -158,7 +168,7 @@ const Background = (() => {
   let last = performance.now();
 
   function tick(now) {
-    const dt = reduceMotion.matches ? 0 : Math.min(0.05, (now - last) / 1000);
+    const dt = reduceMotion.matches || (isStill && !rush) ? 0 : Math.min(0.05, (now - last) / 1000);
     last = now;
     speed += (targetSpeed() - speed) * Math.min(1, dt * 4);   // ease toward the target
     let times = rush ? rushSpeed(now) : 1;
@@ -215,6 +225,7 @@ const Background = (() => {
     start,
     launch,
     settle,
+    holdStill,
     setActivity: (a) => Object.assign(activity, a),
     setBpm: (value) => { bpm = value; },
     reduceMotion,

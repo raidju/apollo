@@ -351,17 +351,18 @@ def test_a_silent_recording_does_not_crash(store) -> None:
 # ── the switch and the commands ──────────────────────────────────────────
 
 
-def test_recording_switch_is_remembered(tmp_path) -> None:
+def test_recording_is_off_until_the_player_says_yes(tmp_path) -> None:
     path = tmp_path / "settings.json"
-    assert load_settings(path).record_practice  # on until it is turned off
-    save_settings(Settings(latency_ms=40, record_practice=False), path)
     assert not load_settings(path).record_practice
+    save_settings(Settings(record_practice=True, recording_asked=True), path)
+    assert load_settings(path).record_practice
 
 
-def test_older_settings_file_keeps_its_latency(tmp_path) -> None:
+def test_an_older_settings_file_keeps_its_latency_and_asks_again(tmp_path) -> None:
+    """Recording used to be on without asking, so a yes from then doesn't count."""
     path = tmp_path / "settings.json"
-    path.write_text('{"schema_version": 1, "latency_ms": 40}')
-    assert load_settings(path) == Settings(latency_ms=40, record_practice=True)
+    path.write_text('{"schema_version": 1, "latency_ms": 40, "record_practice": true}')
+    assert load_settings(path) == Settings(latency_ms=40)
 
 
 @pytest.mark.parametrize(
@@ -375,7 +376,7 @@ def test_damaged_settings_never_turn_recording_on(tmp_path, text: str) -> None:
 
 
 @pytest.mark.parametrize("extra", [[], ["--hands-free"]])
-def test_practice_is_recorded_unless_turned_off(
+def test_practice_is_recorded_once_turned_on(
     sound_card, patient_sound_card, backing, store, tmp_path, monkeypatch, capsys, extra
 ) -> None:
     monkeypatch.chdir(tmp_path)
@@ -386,6 +387,7 @@ def test_practice_is_recorded_unless_turned_off(
     band.parent.mkdir(parents=True)
     backing.rename(band)
 
+    assert cli_main(["record", "on"]) == 0
     assert cli_main(["practice", SONG, *extra]) == 0
     assert "Recorded as number 1" in capsys.readouterr().out
     assert saved_ids(store) == [1]
@@ -404,6 +406,7 @@ def test_a_run_with_nothing_played_is_not_kept(
     sound_card, backing, store, tmp_path, monkeypatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
+    assert cli_main(["record", "on"]) == 0
     monkeypatch.setattr(sound_card, "player", np.zeros(1000, dtype=np.float32))
     store.write_chart(SONG, "guitar", make_chart(RIFF))
     band = store.backing_path(SONG, "guitar")
@@ -412,6 +415,17 @@ def test_a_run_with_nothing_played_is_not_kept(
     assert cli_main(["practice", SONG]) == 0
     assert saved_ids(store) == []
     assert not store.new_take_path(SONG).exists()
+
+
+def test_every_recording_can_be_deleted_at_once(store) -> None:
+    write_song(store, 3)
+    add_take(store, noise(1, 9, 1))
+    add_take(store, noise(1, 9, 1))
+    store.new_take_path(SONG).write_bytes(b"half a recording, after a crash")
+    assert store.delete_every_take() == 2
+    assert saved_ids(store) == []
+    assert not list(store.root.glob("*/takes/*.wav"))
+    assert store.delete_every_take() == 0
 
 
 def test_listen_back_command(store, tmp_path, capsys) -> None:

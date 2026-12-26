@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import shutil
 import tempfile
 import threading
 import time
@@ -111,6 +112,10 @@ class SongStore:
         """What the player has earned, over all songs."""
         return self.root / "achievements.json"
 
+    def plan_path(self) -> pathlib.Path:
+        """The lesson plan the player put together, over all songs."""
+        return self.root / "plan.json"
+
     # ── JSON read/write ────────────────────────────────────────────────
 
     def read_song(self, song_id: str) -> dict[str, Any]:
@@ -188,6 +193,29 @@ class SongStore:
         """Save everything the player has earned."""
         self._atomic_write(self.achievements_path(), data)
 
+    def read_plan(self) -> dict[str, Any] | None:
+        """The player's own lesson plan, or None while Apollo picks it."""
+        path = self.plan_path()
+        return self._read_json(path) if path.exists() else None
+
+    def write_plan(self, parts: list[dict[str, Any]]) -> None:
+        """Save the whole lesson plan, in order."""
+        self._atomic_write(
+            self.plan_path(), {"schema_version": SCHEMA_VERSION, "parts": parts}
+        )
+
+    def forget_plan(self) -> None:
+        """Delete the player's plan, so Apollo picks one again."""
+        self.plan_path().unlink(missing_ok=True)
+
+    def delete_song(self, song_id: str) -> None:
+        """Delete everything about one song. The file it was imported from stays."""
+        folder = self.song_dir(song_id)
+        # The id becomes a folder to delete, so it must be one song and nothing else.
+        if folder.parent != self.root or not self.song_path(song_id).is_file():
+            raise KeyError("There is no song with that id.")
+        _when_not_busy(lambda: shutil.rmtree(folder))
+
     def read_takes(self, song_id: str) -> dict[str, Any]:
         """The song's saved recordings. A song without any gives an empty list."""
         path = self.takes_path(song_id)
@@ -221,6 +249,19 @@ class SongStore:
         with self.lock:
             data = takes.delete_take(self.read_takes(song_id), take_id)
             self._write_takes(song_id, data)
+
+    def delete_every_take(self) -> int:
+        """Delete every recording of every song, starred ones too. Returns how many."""
+        deleted = 0
+        with self.lock:
+            for path in list(self.root.glob("*/takes.json")):
+                song_id = path.parent.name
+                data = self.read_takes(song_id)
+                deleted += len(data["takes"])
+                self._write_takes(song_id, {**data, "takes": []})
+            for unfinished in self.root.glob("*/takes/new.wav"):
+                unfinished.unlink(missing_ok=True)
+        return deleted
 
     # ── internals ─────────────────────────────────────────────────────
 

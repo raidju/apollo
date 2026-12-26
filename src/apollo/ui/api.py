@@ -35,14 +35,22 @@ from apollo import (
     history,
     jobs,
     library,
+    listen_back,
     overview,
     parts,
+    plan,
     practice,
 )
 from apollo.live_tuner import LiveTuner
 from apollo.practice import Section
 from apollo.session import FINISHED, TARGET, PracticeSession
-from apollo.settings import LAUNCHES, clamp_latency, load_settings, save_settings
+from apollo.settings import (
+    LAUNCHES,
+    SWITCHES,
+    clamp_latency,
+    load_settings,
+    save_settings,
+)
 from apollo.store import SCHEMA_VERSION, SchemaError, SongStore
 from apollo.take_player import TakePlayer
 from apollo.tuning import retune_message
@@ -67,6 +75,8 @@ def _explain_problems(method: Callable) -> Callable:
             return {"error": "This song isn't ready to practice yet."}
         except (json.JSONDecodeError, SchemaError):
             return {"error": "One of this song's files is damaged."}
+        except soundfile.LibsndfileError:
+            return {"error": "One of this song's sound files is missing or damaged."}
         except KeyError as problem:
             return {"error": str(problem.args[0])}
         except (OSError, ValueError) as problem:
@@ -146,6 +156,24 @@ class Api:
                 self._waiting.append(song_id)
         return self.song_status(song_id)
 
+    @_explain_problems
+    def remove_song(self, song_id: str) -> None:
+        """Delete a song with its tab, scores and recordings, and stop prepping it.
+
+        The file it was imported from is never touched. What the player earned stays.
+        """
+        with self._sound_lock, self._jobs_lock:
+            if self._is_practicing():
+                raise ValueError("Finish practicing before you remove a song.")
+            self._close_player()
+            if song_id in self._waiting:
+                self._waiting.remove(song_id)
+            job = self._jobs.pop(song_id, None)
+            if job is not None:
+                job.terminate()
+                job.join()
+            self._store.delete_song(song_id)
+
     def _update_jobs(self) -> None:
         """Clear finished preps, and start the next one.
 
@@ -197,7 +225,7 @@ class Api:
             recordings += [{**here, **take} for take in self._named_takes(files)]
         return {
             "songs": songs,
-            "tonight": overview.tonight(songs),
+            **self._lesson_plan(songs),
             "continue": overview.latest(left_off),
             "last_recording": overview.latest(recordings),
             "accuracy_by_day": history.accuracy_by_day(all_runs),
@@ -237,6 +265,75 @@ class Api:
             }
             for take in reversed(files["takes"])
         ]
+
+    # ── Lesson plan ──────────────────────────────────────────────────
+
+    def _lesson_plan(self, songs: list[dict[str, Any]]) -> dict[str, Any]:
+        """The player's plan, or the one Apollo picks, and what else to add to it."""
+        saved = self._saved_plan()
+        if saved is None:
+            tonight = overview.tonight(songs)
+        else:
+            tonight = overview.players_plan(songs, saved)
+        return {
+            "tonight": tonight,
+            "worth_adding": overview.worth_adding(songs, tonight["parts"]),
+        }
+
+    def _saved_plan(self) -> list[dict[str, Any]] | None:
+        """The plan the player made. None if there is none, or if it is damaged."""
+        try:
+            data = self._store.read_plan()
+        except (OSError, ValueError):
+            return None
+        return data["parts"] if data is not None and plan.is_valid(data) else None
+
+    @_explain_problems
+    def plan_add(self, song_id: str, start_s: float, end_s: float) -> dict[str, Any]:
+        """Put a part at the end of the plan. These four give back home()."""
+        self._checked_section(song_id, start_s, end_s)
+        return self._change_plan(plan.add, song_id, start_s, end_s)
+
+    @_explain_problems
+    def plan_remove(self, song_id: str, start_s: float, end_s: float) -> dict[str, Any]:
+        """Take a part out of the plan."""
+        return self._change_plan(plan.remove, song_id, start_s, end_s)
+
+    @_explain_problems
+    def plan_move(
+        self, song_id: str, start_s: float, end_s: float, by: int
+    ) -> dict[str, Any]:
+        """Move a part of the plan earlier (by -1) or later (by 1)."""
+        return self._change_plan(
+            lambda entries, place: plan.move(entries, place, by),
+            song_id,
+            start_s,
+            end_s,
+        )
+
+    @_explain_problems
+    def plan_reset(self) -> dict[str, Any]:
+        """Forget the player's plan, so Apollo picks one again."""
+        self._store.forget_plan()
+        return self.home()
+
+    def _change_plan(
+        self,
+        change: Callable[[list[dict], dict], list[dict]],
+        song_id: str,
+        start_s: float,
+        end_s: float,
+    ) -> dict[str, Any]:
+        """Change the plan and save it. The first change starts from Apollo's pick."""
+        place = {"song_id": song_id, "start_s": start_s, "end_s": end_s}
+        with self._store.lock:
+            entries = self._saved_plan()
+            if entries is None:
+                entries = []
+                for part in self.home()["tonight"]["parts"]:
+                    entries = plan.add(entries, part)
+            self._store.write_plan(change(entries, place))
+        return self.home()
 
     # ── Song screen ──────────────────────────────────────────────────
 
@@ -420,6 +517,10 @@ class Api:
             self._practice.do(action, speed_pct)
         return self.practice_status()
 
+    def practice_results(self) -> dict[str, Any] | None:
+        """The best run of the last practice, for the results. None if there is none."""
+        return self._practice.results() if self._practice else None
+
     def _is_practicing(self) -> bool:
         """True while practice is open and has not finished."""
         return (
@@ -445,6 +546,15 @@ class Api:
         return self.song(song_id)
 
     @_explain_problems
+    def delete_every_take(self) -> dict[str, int]:
+        """Delete the recordings of every song. Gives back how many there were."""
+        with self._sound_lock:
+            if self._is_practicing():
+                raise ValueError("Finish practicing before you delete recordings.")
+            self._close_player()
+            return {"deleted": self._store.delete_every_take()}
+
+    @_explain_problems
     def listen_open(
         self, song_id: str, take_id: int, way_to_listen: str = "band"
     ) -> dict[str, Any]:
@@ -467,10 +577,15 @@ class Api:
     def listen_do(
         self, action: str, value: float | str | None = None
     ) -> dict[str, Any] | None:
-        """play, pause, seek (to a second) or listen_to (another way)."""
+        """play, pause, seek (to a second), listen_to (another way) or volume (0 to 100)."""
         if self._player is not None:
             self._player.do(action, value)
         return self.listen_status()
+
+    @_explain_problems
+    def listen_bars(self, song_id: str, take_id: int) -> dict[str, list[float]]:
+        """How loud the band, the song's guitar and the player are, to draw."""
+        return listen_back.loudness_bars(self._store, song_id, take_id)
 
     def listen_close(self) -> None:
         """Stop the recording and let go of the speakers."""
@@ -557,6 +672,7 @@ class Api:
             "speeds_pct": list(practice.SPEEDS_PCT),
             "chord_modes": list(chords.CHORD_MODES),
             "launches": achievements.unlocked_launches(self._read_achievements()),
+            "songs_folder": str(self._store.root.resolve()),
         }
 
     @_explain_problems
@@ -570,15 +686,11 @@ class Api:
             settings = load_settings(self._settings_path)
             if "latency_ms" in changes:
                 settings.latency_ms = clamp_latency(float(changes["latency_ms"]))
-            switches = (
-                "record_practice",
-                "hands_free",
-                "slow_down_offered",
-                "launch_turns",
-            )
-            for name in switches:
+            for name in SWITCHES:
                 if name in changes:
                     setattr(settings, name, bool(changes[name]))
+            if "record_practice" in changes:
+                settings.recording_asked = True  # the player just answered
             if "launch" in changes:
                 if changes["launch"] not in LAUNCHES:
                     raise ValueError("There is no launch with that name.")

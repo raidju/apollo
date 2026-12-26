@@ -9,7 +9,7 @@ from test_live_practice import wait_until
 from test_playalong import SAMPLE_RATE
 from test_takes import SONG, add_take, store, write_song  # noqa: F401
 
-from apollo.listen_back import mix_take
+from apollo.listen_back import loudness_bars, mix_take
 from apollo.take_player import TakePlayer
 
 LENGTH_S = 2.0
@@ -104,6 +104,26 @@ def test_pause_and_seek(player, store) -> None:
     np.testing.assert_array_equal(out.hear(800), mix[first : first + 800])
     player.do("seek", 99)
     assert player.status()["state"] == "finished"
+
+
+def test_the_players_volume_only_changes_the_player(player, store) -> None:
+    player.start()
+    out = speakers(player)
+    player.do("volume", 0)
+    assert player.status()["volume"] == 0
+    player.do("listen_to", "just_me")
+    wait_until(lambda: player.status()["state"] == "playing")
+    assert not out.hear(1000).any()
+    player.do("listen_to", "band")
+    wait_until(lambda: player.status()["state"] == "playing")
+    assert out.hear(1000).any()
+
+
+def test_the_bars_show_how_loud_each_layer_is(store, player) -> None:
+    bars = loudness_bars(store, SONG, 1)
+    assert set(bars) == {"band", "song_guitar", "player"}
+    assert all(0 <= level <= 1 for row in bars.values() for level in row)
+    assert len({len(row) for row in bars.values()}) == 1
 
 
 def test_closing_lets_go_of_the_speakers(player) -> None:

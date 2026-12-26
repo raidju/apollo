@@ -14,43 +14,26 @@ const Home = (() => {
   const bar = $("songBar");
   const tonight = $("tonight");
   const nav = $("nav");
+  const { make, button, keyed, kbd, redraw } = Dom;
+  const { colorOf, percent } = Words;
 
   const POLL_MS = 1000;
   const WHEEL_MS = 110;        // one song per notch, however fast the wheel spins
   const NAME_SIZE = 62;        // units (see edges.js): the song name's size, and how far
   const NAME_SIZE_MIN = 28;    // it may shrink so a long name still fits
   const NAME_WIDTH = 350;
-  // Soft on purpose: brighter ones were turned down
-  const COLORS = ["#dc5a8c", "#d89a5a", "#afc765", "#52b89b", "#6c8fdc", "#9279d4"];
 
   let songs = null;            // null until the first list arrives
-  let plan = { parts: [], minutes: 0 };
+  let plan = { parts: [], minutes: 0, made_by_player: false };
+  let worthAdding = [];        // parts the plan could use, for the lesson plan screen
   let chosenId = null;
   let searching = "";
   let pollTimer = null;
   let wheelAt = 0;
 
-  // ---------------- Small helpers ----------------
-
-  // Text goes in with textContent, so a song title can never inject HTML
-  function make(tag, className, text) {
-    const e = document.createElement(tag);
-    if (className) e.className = className;
-    if (text !== undefined) e.textContent = text;
-    return e;
-  }
-
-  function button(className, text, onClick) {
-    const b = make("button", className, text);
-    b.type = "button";
-    b.addEventListener("click", () => onClick(b));
-    return b;
-  }
-
-  const colorOf = (song) => COLORS[Math.floor((song.hue / 360) * COLORS.length) % COLORS.length];
-  const percent = (score) => (score === null || score === undefined ? "New" : `${Math.round(score)}%`);
   const isReady = (song) => song.status === "ready";
-  const chosen = () => songs.find((s) => s.id === chosenId);
+  const songById = (id) => songs.find((s) => s.id === id);
+  const chosen = () => songs?.find((s) => s.id === chosenId);
   const shown = () => songs.filter((s) => s.title.toLowerCase().includes(searching));
 
   // ---------------- Getting the songs ----------------
@@ -60,14 +43,7 @@ const Home = (() => {
     clearTimeout(pollTimer);
     let failed = false;
     try {
-      const latest = await Bridge.call("home");
-      if (songs === null || JSON.stringify([latest.songs, latest.tonight]) !== JSON.stringify([songs, plan])) {
-        const isFirst = songs === null;
-        songs = latest.songs;
-        plan = latest.tonight;
-        if (isFirst && latest.continue) chosenId = latest.continue.song_id;
-        draw();
-      }
+      take(await Bridge.call("home"));
     } catch {
       failed = true;           // keep what is on screen, and ask again
       if (songs === null) {
@@ -76,6 +52,18 @@ const Home = (() => {
       }
     }
     pollLater(failed ? refresh : pollStatus, failed);
+  }
+
+  // `latest` is what home() in api.py gives back
+  function take(latest) {
+    const isSame = JSON.stringify([latest.songs, latest.tonight, latest.worth_adding]) === JSON.stringify([songs, plan, worthAdding]);
+    if (isSame) return;
+    if (songs === null && latest.continue) chosenId = latest.continue.song_id;
+    songs = latest.songs;
+    plan = latest.tonight;
+    worthAdding = latest.worth_adding;
+    draw();
+    PlanScreen.update();
   }
 
   async function pollStatus() {
@@ -87,11 +75,17 @@ const Home = (() => {
     }
     const now = new Map(latest.map((s) => [s.id, s]));
     const same = now.size === songs.length && songs.every((s) => now.get(s.id)?.status === s.status);
-    if (!same) return refresh();           // a song was added or finished: get its parts too
+    if (!same) {                           // a song was added or finished: get its parts too
+      await refresh();
+      return SongScreen.reload();
+    }
     const updated = songs.map((s) => ({ ...s, ...now.get(s.id) }));
     if (JSON.stringify(updated) !== JSON.stringify(songs)) {
+      const open = SongScreen.openId();
+      const isOpenOne = open && JSON.stringify(songById(open)) !== JSON.stringify(updated.find((s) => s.id === open));
       songs = updated;
       draw();
+      if (isOpenOne) SongScreen.reload();
     }
     pollLater(pollStatus);
   }
@@ -110,28 +104,24 @@ const Home = (() => {
     drawList();
     drawTonight();
     drawBar();
+    drawFirstTime();
     home.dataset.drawn = "yes";            // the packaged app's self-check waits for this
-  }
-
-  // Redraw `box`, and put the keyboard focus back on the same button
-  function replace(box, ...children) {
-    const focused = [...box.querySelectorAll("button")].indexOf(document.activeElement);
-    box.replaceChildren(...children);
-    if (focused >= 0) box.querySelectorAll("button")[focused]?.focus();
   }
 
   function drawList() {
     const rows = shown().map((song) => {
-      const row = button("song-row", undefined, () => choose(song.id));
+      const marks = { ready: percent(song.score_pct).replace("%", ""), failed: "!" };
+      const row = keyed(button("song-row", [make("span", "", song.title), make("b", "", marks[song.status] || "…")], () => pick(song.id)), `song ${song.id}`);
       row.dataset.id = song.id;
       row.style.setProperty("--c", colorOf(song));
       row.title = song.title;
-      const marks = { ready: percent(song.score_pct).replace("%", ""), failed: "!" };
-      row.append(make("span", "", song.title), make("b", "", marks[song.status] || "…"));
+      const words = { failed: "needs a look", prepping: "getting ready" }[song.status]
+        || (song.score_pct === null ? "new" : `average best ${percent(song.score_pct)}`);
+      Dom.named(row, `${song.title}, ${words}`);
       return row;
     });
     if (!rows.length) rows.push(make("p", "no-songs", songs.length ? "No song with that name" : "No songs yet"));
-    replace(list, ...rows);
+    redraw(list, () => rows);
     markChosen();
   }
 
@@ -143,49 +133,62 @@ const Home = (() => {
       if (isChosen) row.scrollIntoView({ block: "nearest" });
     }
     const song = chosen();
-    home.style.setProperty("--c", song ? colorOf(song) : COLORS[0]);
+    home.style.setProperty("--c", colorOf(song || { hue: 0 }));
   }
 
   function drawTonight() {
     const rows = plan.parts.map((place) => {
       const song = songs.find((s) => s.id === place.song_id);
-      const row = button("tonight-row", undefined, (b) => play(song, place, b));
+      const name = make("span", "", [make("b", "", song.title), place.name]);
+      const row = button("tonight-row", [name, make("i", "", percent(place.best_hit_pct))], (b) => play(song, place, b, true));
+      keyed(row, `tonight ${song.id} ${place.start_s}`);
       row.style.setProperty("--c", colorOf(song));
-      const name = make("span");
-      name.append(make("b", "", song.title), place.name);
-      row.append(name, make("i", "", percent(place.best_hit_pct)));
       return row;
     });
-    const startAll = (b) => play(songs.find((s) => s.id === plan.parts[0].song_id), plan.parts[0], b);
+    const startAll = (b) => play(songs.find((s) => s.id === plan.parts[0].song_id), plan.parts[0], b, true);
     if (rows.length) rows.push(button("btn-glass start-all", `Start all, ${plan.minutes} min`, startAll));
     else rows.push(make("p", "no-plan", "Nothing planned yet"));
-    replace(tonight, ...rows);
+    redraw(tonight, () => rows);
   }
 
   function drawBar() {
     const song = chosen();
     if (!song) {
-      const welcome = make("div", "chosen-song");
-      welcome.append(songName("Add your first song"), make("p", "", "An MP3, WAV or video. Apollo writes the guitar tab."));
-      return replace(bar, welcome, actions(button("btn-glass main", "Add songs", addSong)));
+      const welcome = make("div", "chosen-song wide", [songName("Your first song goes here"), make("p", "", "Use music you own or have permission to use.")]);
+      return redraw(bar, () => welcome);
     }
-    const about = make("div", "chosen-song");
-    about.append(songName(song.title), make("p", "", nextText(song)));
+    const about = make("div", "chosen-song", [songName(song.title), make("p", "", nextText(song))]);
     if (!isReady(song)) {
-      return replace(bar, about, actions(button("btn-glass main", "See what’s happening", (b) => openPrep(song, b))));
+      const see = button("btn-glass main", ["See what’s happening ", kbd("Space")], () => SongScreen.open(song.id));
+      return redraw(bar, () => [about, actions(keyed(see, "open"))]);
     }
-    const playButton = button("btn-glass main", "Play ", (b) => play(song, song.next_up, b));
-    playButton.append(make("kbd", "", "Space"));
-    const allParts = button("btn-glass", "All parts", (b) => openSong(song, b));
-    replace(bar, about, partTiles(song), actions(playButton, allParts));
+    const playButton = keyed(button("btn-glass main", ["Play ", kbd("Space")], (b) => play(song, song.next_up, b)), "play");
+    const allParts = keyed(button("btn-glass", "All parts", () => SongScreen.open(song.id)), "open");
+    redraw(bar, () => [about, partTiles(song), actions(playButton, allParts)]);
     bar.querySelector(".next")?.scrollIntoView({ block: "nearest", inline: "center" });
   }
 
-  function actions(...buttons) {
-    const box = make("div", "bar-actions");
-    box.append(...buttons);
-    return box;
+  // Before the first song, the open space says how Apollo works
+  function drawFirstTime() {
+    const isFirst = songs.length === 0;
+    home.classList.toggle("first-time", isFirst);
+    redraw($("firstTime"), () => (isFirst ? firstTime() : []));
   }
+
+  function firstTime() {
+    const steps = [
+      ["Add any song", "An audio or video file you already have."],
+      ["Apollo finds the guitar", "It pulls the guitar out of the mix."],
+      ["It writes the tab", "Every note, with the string and fret."],
+      ["You play it", "The band plays. The guitar part is yours."],
+    ];
+    return [
+      button("add-first", [make("b", "", "Add songs"), "An MP3, WAV or video"], addSong),
+      make("ol", "", steps.map(([name, text]) => make("li", "", [make("b", "", name), text]))),
+    ];
+  }
+
+  const actions = (...buttons) => make("div", "bar-actions", buttons);
 
   // The song's name as big as fits. A very long one gets two smaller lines.
   function songName(title) {
@@ -216,15 +219,13 @@ const Home = (() => {
   function partTiles(song) {
     const tiles = make("div", "parts");
     for (const part of song.parts) {
-      const tile = button("part", part.name, (b) => play(song, part, b));
       const score = percent(part.best_hit_pct);
+      const tile = keyed(button("part", [part.name, make("b", "", score)], (b) => play(song, part, b)), `part ${part.part_id}`);
       tile.style.setProperty("--p", part.best_hit_pct || 0);
-      tile.classList.toggle("next", song.next_up?.start_s === part.start_s && song.next_up?.end_s === part.end_s);
-      tile.append(make("b", "", score));
-      // A best score can come from a slowed run, so say at what speed it was
-      tile.title = part.best_hit_pct === null
-        ? `${part.name}, not played yet`
-        : `${part.name}, best ${score} at ${part.best_speed_pct}% speed`;
+      tile.classList.toggle("next", Boolean(song.next_up) && Words.isSamePlace(song.next_up, part));
+      const easier = Words.easier(part);
+      tile.title = part.best_hit_pct === null ? `${part.name}, not played yet` : `${part.name}, best ${score}${easier && ` ${easier}`}`;
+      Dom.named(tile, `Play ${tile.title}`);
       tiles.append(tile);
     }
     return tiles;
@@ -239,6 +240,12 @@ const Home = (() => {
     drawBar();
   }
 
+  // With a screen open, a song in the list opens there
+  function pick(id) {
+    if (Places.isOpen()) SongScreen.open(id);
+    else choose(id);
+  }
+
   function step(by) {
     const rows = shown();
     if (!rows.length) return;
@@ -249,17 +256,12 @@ const Home = (() => {
   }
 
   home.addEventListener("wheel", (e) => {
-    if (songs === null || e.target.closest(".song-list, .parts, .tonight")) return;
+    if (songs === null || Places.isOpen() || e.target.closest(".song-list, .parts, .tonight")) return;
     const now = performance.now();
     if (now - wheelAt < WHEEL_MS || Math.abs(e.deltaY) < 4) return;
     wheelAt = now;
     step(Math.sign(e.deltaY));
   }, { passive: true });
-
-  // After a mouse click, the button lets go of the keyboard, so Space plays the song
-  home.addEventListener("click", (e) => {
-    if (e.detail > 0 && document.activeElement.matches("button")) document.activeElement.blur();
-  });
 
   // Keys on the home menu. Gives back true when it used the key.
   function onKey(e) {
@@ -279,40 +281,46 @@ const Home = (() => {
 
   // ---------------- Opening things ----------------
 
-  // The practice and song screens are not built yet, so these only open the place they go.
-  function play(song, place, source) {
-    openPlace(song, source, place ? place.name : "Whole song", "The practice screen isn’t built yet.", true);
-  }
-
-  function openSong(song, source) {
-    openPlace(song, source, "All parts", "The song screen isn’t built yet.");
-  }
-
-  function openPlace(song, source, kicker, note, launch = false) {
-    const render = (inner) => inner.append(make("p", "opened-note", note));
-    Places.open(source, { kicker, title: song.title, color: colorOf(song), render, launch });
-  }
-
-  function openPrep(song, source) {
-    const render = (inner) => Prep.render(inner, song);
-    Places.open(source, { kicker: "Getting ready", title: song.title, color: colorOf(song), render });
+  // place: a part, or null for the whole song
+  function play(song, place, source, fromPlan = false) {
+    Practice.start(song, place, source, { fromPlan });
   }
 
   async function addSong() {
     try {
       const result = await Bridge.call("import_song");
-      if (result && result.planned) return App.toast(result.planned);
+      if (result?.planned) return App.toast(result.planned);
       if (!result) return;                 // the file picker was closed
+      if (result.error && !result.id) return App.toast(result.error, true);
       if (result.status === "ready") App.toast(`“${result.title}” is already in your songs.`);
-      else App.toast(`Added “${result.title}”. Prepping has started.`);
+      else App.toast(`Added “${result.title}”. Apollo is getting it ready.`);
       endSearch();
       chosenId = result.id;
       await refresh();
       markChosen();
       drawBar();
+      if (Places.isOpen()) SongScreen.open(result.id);
     } catch (err) {
       App.toast("Could not add that file: " + err.message, true);
     }
+  }
+
+  // ---------------- The lesson plan ----------------
+
+  const isPlanned = (id, part) => plan.parts.some((p) => p.song_id === id && Words.isSamePlace(p, part));
+
+  // call: one of the plan_ calls in api.py
+  async function changePlan(call, ...args) {
+    const latest = await Bridge.call(call, ...args).catch((err) => ({ error: err.message }));
+    if (latest.error) return App.toast(latest.error, true);
+    take(latest);
+  }
+
+  // What comes after a part in the plan, as { song, place }, or null after the last one
+  function nextInPlan(id, place) {
+    const at = place.start_s === undefined ? -1 : plan.parts.findIndex((p) => p.song_id === id && Words.isSamePlace(p, place));
+    const next = at < 0 ? null : plan.parts[at + 1];
+    return next ? { song: songById(next.song_id), place: next } : null;
   }
 
   // ---------------- The menu ----------------
@@ -353,10 +361,19 @@ const Home = (() => {
   });
   $("searchBox").addEventListener("blur", () => { if (!searching) endSearch(); });
   $("searchBtn").addEventListener("click", startSearch);
-  $("songsBtn").addEventListener("click", endSearch);
+  $("songsBtn").addEventListener("click", () => {
+    endSearch();
+    Places.back();
+  });
   $("addBtn").addEventListener("click", addSong);
-  $("planBtn").addEventListener("click", () => App.toast("The lesson plan screen isn’t built yet."));
-  $("settingsBtn").addEventListener("click", () => App.toast("The settings screen isn’t built yet."));
+  $("planBtn").addEventListener("click", () => PlanScreen.open());
+  $("tunerBtn").addEventListener("click", () => TunerPanel.open());
+  $("achievementsBtn").addEventListener("click", () => Achievements.open());
+  $("settingsBtn").addEventListener("click", () => SettingsScreen.open());
 
-  return { refresh, onKey };
+  return {
+    refresh, onKey, songById, chosen, choose, isPlanned, changePlan, nextInPlan,
+    plan: () => plan,
+    worthAdding: () => worthAdding,
+  };
 })();

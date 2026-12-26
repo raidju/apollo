@@ -1,61 +1,127 @@
 // =====================================================================
 // places.js: opening something and going back.
 //
-//   Places.open(sourceElement, { kicker, title, color, render, launch })
-//   Places.back()
+//   Places.show({ id, title, ... })   a screen slides in from the right,
+//                                     and the song list stays where it is
+//   Places.launch(source, look, onCovered)
+//                                     the player's launch plays (js/launch.js)
+//                                     and the practice stage takes the window
+//   Places.back()                     close the screen that is open
 //
-// With launch: true, the player's launch plays first (js/launch.js).
-// Without it, the screen just slides in.
+// Keyboard: opening a screen moves the focus to its title, and closing it
+// puts the focus back on the button that opened it.
 // =====================================================================
 
 const Places = (() => {
-  const opened = document.getElementById("opened");
-  const inner = document.getElementById("openedInner");
+  const { make, button, kbd } = Dom;
+  const panel = document.getElementById("panel");
+  const body = document.body;
   const cover = document.getElementById("startCover");
 
-  // Put the title, the contents and the Back button on the opened screen
-  function fillScreen(kicker, title, render) {
-    inner.replaceChildren();
-    const k = document.createElement("span");
-    k.className = "kicker";
-    k.textContent = kicker;
-    const h = document.createElement("h2");
-    h.textContent = title;
-    inner.append(k, h);
-    if (render) render(inner);
-    const back = document.createElement("button");
-    back.className = "btn";
-    back.innerHTML = "← Back to your songs <kbd>Esc</kbd>";
-    back.addEventListener("click", Places.back);
-    inner.append(back);
-    return back;
+  let screen = null;           // what is open: the object given to show()
+  let parts = null;            // its elements that can change
+  let opener = null;           // the button that opened it
+
+  const isOpen = (id) => screen !== null && (id === undefined || screen.id === id);
+
+  // screen: {
+  //   id          "song", "plan", "tuner"...
+  //   title, note a line next to the title
+  //   color       a song's color, or left out
+  //   menu        id of the menu button that stays lit
+  //   draw()      the contents: an element, or a list of them
+  //   buttons     more buttons next to Close
+  //   onSpace()   what Space does, onClose() what to stop
+  // }
+  function show(next) {
+    const wasOpen = screen !== null;
+    if (wasOpen) screen.onClose?.();
+    else opener = document.activeElement !== body ? describe(document.activeElement) : null;
+    screen = next;
+
+    const title = make("h2", "panel-title");
+    title.tabIndex = -1;       // the focus lands here, but Tab doesn't stop on it
+    title.id = "panelTitle";
+    const note = make("span", "panel-note");
+    const close = button("btn-glass", ["Close ", kbd("Esc")], back);
+    const inside = make("div", "panel-body");
+    parts = { title, note, inside };
+    const head = make("header", "panel-head", [title, note, make("div", "panel-buttons", [...(next.buttons || []), close])]);
+    panel.replaceChildren(head, inside);
+    panel.dataset.screen = next.id;
+    update();
+
+    body.classList.add("open");
+    panel.classList.remove("slides", "swaps");
+    void panel.offsetWidth;    // so the animation starts again
+    panel.classList.add(wasOpen ? "swaps" : "slides");
+    Edges.draw();
+    markMenu();
+    title.focus({ preventScroll: true });
   }
 
-  const isOpen = () => document.body.classList.contains("away");
-
-  async function open(sourceEl, { kicker, title, color, render, launch = false }) {
-    if (isOpen()) return;
-    const from = sourceEl.getBoundingClientRect();
-    const back = fillScreen(kicker, title, render);
-    opened.style.setProperty("--c", color);
-    opened.classList.toggle("slides", !launch);
-    document.body.classList.add("away");     // the home menu fades out (see home.css)
-    const show = () => {
-      opened.classList.add("show");
-      back.focus({ preventScroll: true });
-    };
-    if (launch) await Launch.play({ title, color, from, onCovered: show });
-    else show();
+  // Draw the open screen again, for example after a score or a song changed
+  function update(changes = {}) {
+    Object.assign(screen, changes);
+    parts.title.textContent = screen.title;
+    parts.title.title = screen.title;
+    parts.note.textContent = screen.note || "";
+    panel.style.setProperty("--c", screen.color || "var(--ink)");
+    body.style.setProperty("--panel-c", screen.color || "#6c8fdc");
+    Dom.redraw(parts.inside, () => screen.draw());
   }
 
   function back() {
     if (Launch.isPlaying()) return Launch.skip();
-    if (!isOpen()) return;
-    opened.classList.remove("show");
-    document.body.classList.remove("away");
+    if (!screen) return;
+    const hadFocus = panel.contains(document.activeElement);
+    hide();
+    Home.refresh();
+    if (hadFocus) find(opener)?.focus({ preventScroll: true });
   }
 
-  // A click during a launch skips to the opened screen
+  function hide() {
+    screen?.onClose?.();
+    screen = null;
+    body.classList.remove("open");
+    Edges.draw();
+    markMenu();
+  }
+
+  // The home menu redraws its lists, so remember a button by its name and not the element
+  function describe(element) {
+    return { id: element.id, key: element.dataset.key };
+  }
+
+  function find(described) {
+    if (!described) return null;
+    if (described.id) return document.getElementById(described.id);
+    return described.key ? document.querySelector(`#home [data-key="${CSS.escape(described.key)}"]`) : null;
+  }
+
+  function markMenu() {
+    const lit = screen?.menu || "songsBtn";
+    for (const b of document.querySelectorAll("#nav button")) {
+      if (b.id === lit) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    }
+  }
+
+  // Ends when the stage is fully uncovered
+  async function launch(source, { title, color }, onCovered) {
+    const from = source.getBoundingClientRect();
+    hide();
+    body.classList.add("away");              // the home menu fades out (see home.css)
+    await Launch.play({ title, color, from, onCovered });
+  }
+
+  function leaveStage() {
+    body.classList.remove("away");
+  }
+
+  const isAway = () => body.classList.contains("away");
+
+  // A click during a launch skips to what it opens
   document.addEventListener("pointerdown", () => Launch.skip());
 
   // Get the launch ready while the start cover is still up, so the first one is smooth
@@ -63,7 +129,11 @@ const Places = (() => {
     if (!Background.reduceMotion.matches) await Launch.warmUp();
     cover.classList.add("gone");
     cover.addEventListener("transitionend", () => cover.remove(), { once: true });
+    setTimeout(() => cover.remove(), 600);   // with reduced motion there may be no transition
   }
 
-  return { open, back, isOpen, warmUp };
+  return {
+    show, update, back, isOpen, launch, leaveStage, isAway, warmUp,
+    pressSpace: () => screen?.onSpace?.(),
+  };
 })();

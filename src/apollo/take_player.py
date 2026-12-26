@@ -14,7 +14,7 @@ from typing import Any
 
 import numpy as np
 
-from apollo.listen_back import WAYS_TO_LISTEN, mix_take
+from apollo.listen_back import WAYS_TO_LISTEN, take_layers
 from apollo.store import SongStore
 from apollo.takes import find_take
 
@@ -24,7 +24,7 @@ PAUSED = "paused"
 FINISHED = "finished"  # reached the end, and play starts it again
 STOPPED = "stopped"  # closed, or something went wrong
 
-ACTIONS = ("play", "pause", "seek", "listen_to")
+ACTIONS = ("play", "pause", "seek", "listen_to", "volume")
 
 
 class TakePlayer:
@@ -39,7 +39,9 @@ class TakePlayer:
         self._take_id = take_id
         self._way = way_to_listen
         self._duration_s = find_take(store.read_takes(song_id), take_id)["duration_s"]
-        self._mixes: dict[str, tuple[np.ndarray, int]] = {}
+        # way to listen -> the player's sound, and the song's (None for just the player)
+        self._mixes: dict[str, tuple[np.ndarray, np.ndarray | None]] = {}
+        self._volume = 1.0  # how loud the player is next to the song
         self._sample_rate = 44100
         self._position = 0  # the next sample to play
         self._playing = True
@@ -55,7 +57,7 @@ class TakePlayer:
         threading.Thread(target=self._load, args=(self._way,), daemon=True).start()
 
     def do(self, action: str, value: float | str | None = None) -> None:
-        """play, pause, seek (value is seconds), or listen_to (value is the way)."""
+        """play, pause, seek (to a second), listen_to (a way), or volume (0 to 100)."""
         if action not in ACTIONS:
             raise ValueError(f"The action must be one of {ACTIONS}, got {action!r}")
         with self._lock:
@@ -68,6 +70,8 @@ class TakePlayer:
             elif action == "seek":
                 seconds = max(0.0, min(self._duration_s, float(value or 0.0)))
                 self._position = round(seconds * self._sample_rate)
+            elif action == "volume":
+                self._volume = max(0.0, min(1.0, float(value or 0.0) / 100))
             else:
                 self._listen_to(value)
 
@@ -89,6 +93,7 @@ class TakePlayer:
                 "state": state,
                 "time_s": min(self._duration_s, self._position / self._sample_rate),
                 "duration_s": self._duration_s,
+                "volume": round(self._volume * 100),
                 "error": self._error,
             }
 
@@ -114,14 +119,14 @@ class TakePlayer:
     def _load(self, way_to_listen: str) -> None:
         """Runs on its own thread: mix one way to listen, then make sure it plays."""
         try:
-            mix, sample_rate = mix_take(
+            player, song, sample_rate = take_layers(
                 self._store, self._song_id, self._take_id, way_to_listen
             )
             stream = None
             with self._lock:
-                self._mixes[way_to_listen] = (mix, sample_rate)
+                self._mixes[way_to_listen] = (player, song)
                 self._sample_rate = sample_rate
-                self._duration_s = len(mix) / sample_rate
+                self._duration_s = len(player) / sample_rate
                 if self._stream is None and not self._closed:
                     stream = self._stream = self._new_stream()
             # Outside the lock, because the audio thread needs it to get going.
@@ -149,17 +154,20 @@ class TakePlayer:
         """Hand over the next block. Runs on the audio thread, so it only copies."""
         to_play[:] = 0.0
         with self._lock:
-            mix, _sample_rate = self._mixes.get(self._way, (None, 0))
-            if mix is None or not self._playing:
+            player, song = self._mixes.get(self._way, (None, None))
+            if player is None or not self._playing:
                 return
-            block = mix[self._position : self._position + count]
+            here = slice(self._position, self._position + count)
+            block = player[here] * self._volume
             to_play[: len(block)] = block  # a mono block fills both sides
+            if song is not None:
+                to_play[: len(block)] += song[here]
             self._position += len(block)
 
     def _at_end(self) -> bool:
         """True when the current mix has played to its last sample."""
-        mix, _sample_rate = self._mixes.get(self._way, (None, 0))
-        return mix is not None and self._position >= len(mix)
+        player, _song = self._mixes.get(self._way, (None, None))
+        return player is not None and self._position >= len(player)
 
 
 def _check_way(way_to_listen: Any) -> None:

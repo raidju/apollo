@@ -139,4 +139,44 @@ def test_tonight_starts_with_the_songs_played_last() -> None:
 
 
 def test_tonight_is_empty_without_songs() -> None:
-    assert overview.tonight([]) == {"parts": [], "minutes": 0}
+    plan = overview.tonight([])
+    assert (plan["parts"], plan["minutes"]) == ([], 0)
+
+
+def ready_song(song_id: str, *scores: float | None) -> dict:
+    rows = overview.part_rows(
+        PARTS,
+        history(
+            *(
+                run(part["start_s"], part["end_s"], score)
+                for part, score in zip(PARTS, scores)
+                if score is not None
+            )
+        ),
+    )
+    return {"id": song_id, "status": "ready", "parts": rows}
+
+
+def test_the_players_plan_keeps_its_order_and_leaves_out_what_is_gone() -> None:
+    songs = [ready_song("a", 60), {**ready_song("b"), "status": "prepping"}]
+    entries = [
+        {"song_id": "a", "start_s": 46.0, "end_s": 70.0},
+        {"song_id": "a", "start_s": 0.5, "end_s": 20.0},
+        {"song_id": "a", "start_s": 1.0, "end_s": 2.0},
+        {"song_id": "b", "start_s": 0.5, "end_s": 20.0},
+        {"song_id": "gone", "start_s": 0.5, "end_s": 20.0},
+    ]
+    plan = overview.players_plan(songs, entries)
+    assert [part["name"] for part in plan["parts"]] == ["Part 3", "Part 1"]
+    assert plan["minutes"] == 12
+
+
+def test_worth_adding_is_the_weakest_part_of_each_song() -> None:
+    songs = [ready_song("a", 60, 40), ready_song("b", 95), ready_song("c", 30)]
+    both = overview.worth_adding(songs, [])
+    assert [(row["song_id"], row["name"]) for row in both] == [
+        ("c", "Part 1"),
+        ("a", "Part 2"),
+    ]
+    left = overview.worth_adding(songs, [both[0]])
+    assert [row["song_id"] for row in left] == ["a"]

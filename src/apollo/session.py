@@ -25,7 +25,7 @@ from typing import Any
 import numpy as np
 
 from apollo import chords, history
-from apollo.hands_free import PLAYING, HandsFreeSettings, next_speed_down
+from apollo.hands_free import BY_HAND, PLAYING, HandsFreeSettings, next_speed_down
 from apollo.live_hands_free import LiveHandsFree
 from apollo.practice import (
     SPEEDS_PCT,
@@ -122,8 +122,13 @@ class PracticeSession:
         self._save_problem: str | None = None
         self._interrupted = False  # the player paused, went back or changed speed
         self._runs: list[dict] = []
+        self._grades: list[dict[int, str]] = []  # note id -> grade, for each run
+        self._best_before_pct = self._best_score_pct()
         self._faster_speed_pct: int | None = None
-        self._may_offer_slow_down = not (hands_free or self._settings.slow_down_offered)
+        slows_by_itself = hands_free and self._settings.slow_down
+        self._may_offer_slow_down = not (
+            slows_by_itself or self._settings.slow_down_offered
+        )
         self._slower_speed_pct: int | None = None
         self._trouble_spot: Section | None = None
         self._restarted_late = False  # the player gave up well into the last try
@@ -228,11 +233,56 @@ class PracticeSession:
                 "trouble_spot": asdict(self._trouble_spot)
                 if self._trouble_spot
                 else None,
+                "recording": self._ready and self._live.recorder is not None,
                 "came_from": asdict(self._came_from) if self._came_from else None,
                 "suggested_latency_ms": self._suggested_latency_ms(),
                 "error": self._error,
                 "save_problem": self._save_problem,
             }
+
+    def results(self) -> dict[str, Any] | None:
+        """How the best run of this session went, or None if nothing was played.
+
+        A run that counts as a best score comes before one that doesn't.
+        """
+        with self._lock:
+            if not self._runs:
+                return None
+
+            def how_good(run: dict) -> tuple:
+                """Puts a run that counts first, then the one with the most hits."""
+                counts = run["finished"] and not run["waited"]
+                return counts, run["hit_pct"], run["speed_pct"]
+
+            best = max(range(len(self._runs)), key=lambda i: how_good(self._runs[i]))
+            return {
+                "song_id": self._song_id,
+                "run": self._runs[best],
+                "grades": self._grades[best],
+                "best_before_pct": self._best_before_pct,
+            }
+
+    def _best_score_pct(self) -> float | None:
+        """The best score of this section so far, from the saved history."""
+        try:
+            data = self._store.read_history(self._song_id)
+        except (OSError, ValueError):
+            return None
+        section = self._section
+        runs = history.section_runs(data, section.start_s, section.end_s)
+        best = history.best_run(runs)
+        return best["hit_pct"] if best else None
+
+    def _automatic_parts(self) -> HandsFreeSettings:
+        """What practice does by itself, from the player's settings."""
+        if not self._hands_free:
+            return BY_HAND_ONLY
+        return HandsFreeSettings(
+            start_on_first_note=self._settings.start_on_first_note,
+            wait_when_stopped=self._settings.wait_when_stopped,
+            go_back_on_misses=self._settings.go_back_on_misses,
+            slow_down=self._settings.slow_down,
+        )
 
     # ── what the player does by hand ─────────────────────────────────────
 
@@ -321,7 +371,7 @@ class PracticeSession:
             self._tracks.load,
             self._speed_pct,
             self._settings.latency_ms,
-            HandsFreeSettings() if self._hands_free else BY_HAND_ONLY,
+            self._automatic_parts(),
             record_to=self._store.new_take_path(self._song_id) if record else None,
         )
 
@@ -331,8 +381,19 @@ class PracticeSession:
             with self._lock:
                 if self._live.is_over:
                     return
-                if self._live.is_waiting and not self._hands_free:
+                if self._live.is_waiting and self._counts_in():
                     self._live.play()
+
+    def _counts_in(self) -> bool:
+        """True when the song should start by itself, without a note from the player.
+
+        Always without hands-free. With it, only when the player turned off starting
+        on the first note, and never after the song stopped or went back for them.
+        """
+        if not self._hands_free:
+            return True
+        by_hand = self._live.status()["reason"] == BY_HAND
+        return by_hand and not self._settings.start_on_first_note
 
     # ── saving ───────────────────────────────────────────────────────────
 
@@ -390,6 +451,7 @@ class PracticeSession:
             problem = problem or take_problem
         with self._lock:
             self._runs.append({**run, "take_id": take_id})
+            self._grades.append({r.note_id: r.grade for r in score.results})
             self._faster_speed_pct = faster_pct
             self._slower_speed_pct = slower_pct
             self._trouble_spot = trouble_spot

@@ -144,6 +144,7 @@ The owner looks after a module and can explain how it works. The reviewer checks
 | practice | Choosing a section, song time to clip time, saved lessons. Plain Python, no audio | _name_ | _name_ |
 | history | Remembers how every practice run went, and works out best scores, the last run, and accuracy by day. Plain Python | _name_ | _name_ |
 | achievements | What the player has done in practice, and which launch each one opens. Worked out from the history. Plain Python | _name_ | _name_ |
+| plan | Changing the lesson plan: add, remove and move a part. Plain Python | _name_ | _name_ |
 | trouble | Finds the few seconds of a run that went worst, ready to loop. Plain Python | _name_ | _name_ |
 | stretch | Slows the backing track with the pitch kept, and cuts practice clips from it | _name_ | _name_ |
 | live_practice | Runs L2 to L5 for one live run and gives the ui the song time and score | _name_ | _name_ |
@@ -152,7 +153,7 @@ The owner looks after a module and can explain how it works. The reviewer checks
 | live_hands_free | Runs a hands-free session: plays the backing track when `hands_free` says so, and listens the whole time | _name_ | _name_ |
 | takes | The list of recorded practice runs: which are kept, starred, or deleted. Plain Python | _name_ | _name_ |
 | take_recorder | Saves the player's own sound during a run, and which moment of the song goes with it | _name_ | _name_ |
-| listen_back | Mixes a recorded run with the song, for three ways to listen | _name_ | _name_ |
+| listen_back | Mixes a recorded run with the song, for three ways to listen, and measures how loud each layer is for the bars | _name_ | _name_ |
 | session | One practice session for the ui: starts each loop, saves its score and recording, and offers a faster speed | _name_ | _name_ |
 | take_player | Plays a recorded run for the Listen back screen | _name_ | _name_ |
 | overview | Works out what the Songs and Song screens show from the saved files: part names, best scores, what's next, where to continue. Plain Python | _name_ | _name_ |
@@ -182,6 +183,7 @@ These shapes are fixed. Change one only through a PR that updates this file and 
 
 ```
 songs/achievements.json  what the player has earned, over all songs
+songs/plan.json          the lesson plan, once the player has changed it
 songs/<song_id>/
   song.json              title, length, which prep steps are done
   mix.wav                full song, 44.1 kHz stereo
@@ -304,7 +306,7 @@ Each achievement opens one launch, the animation that plays when a song opens. `
 
 Each song keeps its 5 newest recordings, plus every starred one. Only the player's sound is saved, mono and 16-bit, about 5 MB a minute. A piece says that `at_s` seconds into the recording, the song was at `song_s`, and it went on for `length_s` at that speed. A normal run has one piece. A hands-free run has one for each time the song played, and the waiting in between isn't saved. `song_s` can be a little below 0, before the song begins.
 
-To record a run, pass `record_to=store.new_take_path(song_id)` to `LivePractice` or `LiveHandsFree`, unless `settings.record_practice` is off. After it ends, call `store.save_take(song_id, takes.make_take(run, recorder.pieces, recorder.duration_s))`, where `run` is from `history.make_run`, or `recorder.discard()`. Do this before starting the next run, which writes over the same file.
+To record a run, pass `record_to=store.new_take_path(song_id)` to `LivePractice` or `LiveHandsFree`, but only if `settings.record_practice` is on. It is off until the player says yes to the question before their first practice. After it ends, call `store.save_take(song_id, takes.make_take(run, recorder.pieces, recorder.duration_s))`, where `run` is from `history.make_run`, or `recorder.discard()`. Do this before starting the next run, which writes over the same file.
 
 `listen_back.mix_take(store, song_id, take_id, way_to_listen)` gives the sound to play. The ways are `full_song` (original guitar included), `just_me`, and `band` (original guitar taken out). All three have the same length, so the ui can switch between them at any moment.
 
@@ -343,6 +345,17 @@ One section of a song at one speed: a 2 second lead-in, the section, then a half
 
 Section times are song time. Speeds are 50, 60, 70, 75, 80, 90, or 100 percent. `chord_mode` is `as_played`, `roots`, or `power`.
 
+### Lesson plan (`plan` → `ui`)
+
+```json
+{
+  "schema_version": 1,
+  "parts": [{ "song_id": "3f2a9c", "start_s": 0.52, "end_s": 24.7 }]
+}
+```
+
+One file for all songs, `plan.json` in the songs folder. Without the file, Apollo picks a plan from what is next in each song. The player's first change saves what was on the screen, and from then on the plan is theirs until they press Let Apollo pick. A part whose song was removed or isn't ready is left out when the plan is shown.
+
 ### Played note (`onsets` and `strums` → `scoring`)
 
 ```
@@ -371,7 +384,9 @@ Each one is `await pywebview.api.NAME(...)` in the page. Times are song time. If
 
 | Call | Gives back |
 | --- | --- |
-| `home()` | `songs` (each summary plus `score_pct`, `last_played_at`, `next_up`, and `parts` with best scores), `tonight` (`parts`: the next part of up to three songs, the ones played last first, and `minutes`), `continue`, `last_recording`, and `accuracy_by_day` for all songs |
+| `home()` | `songs` (each summary plus `score_pct`, `last_played_at`, `next_up`, and `parts` with best scores), `tonight` (`parts`: the next part of up to three songs, the ones played last first, or the parts the player picked; `minutes`; and `made_by_player`), `worth_adding` (up to two weak parts that aren't in the plan), `continue`, `last_recording`, and `accuracy_by_day` for all songs |
+| `plan_add(song_id, start_s, end_s)`, `plan_remove(…)`, `plan_move(…, by)`, `plan_reset()` | The same as `home()`. `by` is -1 for earlier or 1 for later. Reset goes back to Apollo's pick |
+| `remove_song(song_id)` | Nothing. Deletes the song with its tab, scores and recordings |
 | `song(song_id)` | The same summary, plus `parts` with best scores, `lessons`, `takes` (newest first), and `accuracy_by_day` for this song |
 | `get_chart(song_id, chord_mode)` | `chart`, and `retune`: how to tune the guitar, empty for standard tuning |
 | `snap_section(song_id, from_s, to_s)` | `start_s` and `end_s` of a rough drag, moved so no note is cut |
@@ -381,12 +396,15 @@ Each one is `await pywebview.api.NAME(...)` in the page. Times are song time. If
 | `practice_loop(from_s, to_s)` | The status of a new practice of just that stretch, at the same speed, with the same chords. The times can be a rough drag over the tab. Without times, it goes back to the section practice was opened with |
 | `practice_status()` | How practice is going, below |
 | `practice_do(action, speed_pct)` | The new status. Actions: `play`, `pause`, `restart`, `go_back`, `slower`, `faster`, `set_speed`, `finish` |
+| `practice_results()` | The best run of the last practice: `run` (as in the history, with `take_id`), `grades`, and `best_before_pct`. `null` if nothing was played |
 | `star_take(song_id, take_id, starred)`, `delete_take(song_id, take_id)` | The updated song |
-| `listen_open(song_id, take_id, way_to_listen)`, `listen_status()` | `state` (`loading`, `playing`, `paused`, `finished`, or `stopped`), `time_s`, `duration_s`, `way_to_listen`, `error` |
-| `listen_do(action, value)`, `listen_close()` | Actions: `play`, `pause`, `seek` (to a second), `listen_to` (another way, from the same moment) |
+| `delete_every_take()` | `deleted`: how many recordings there were, in all songs |
+| `listen_bars(song_id, take_id)` | `band`, `song_guitar` and `player`: how loud each one is along the recording, from 0 to 1, to draw as bars |
+| `listen_open(song_id, take_id, way_to_listen)`, `listen_status()` | `state` (`loading`, `playing`, `paused`, `finished`, or `stopped`), `time_s`, `duration_s`, `way_to_listen`, `volume`, `error` |
+| `listen_do(action, value)`, `listen_close()` | Actions: `play`, `pause`, `seek` (to a second), `listen_to` (another way, from the same moment), `volume` (of the player, 0 to 100) |
 | `list_achievements()` | `achievements` and `launches`. An achievement has `name`, `how` (to earn it), `launch` and `launch_name`, `have` and `need` (3 of 5 days), `earned_at` or `null`, and `is_new`. A launch has `id`, `name`, `unlocked`, and `unlocked_by`, the name of its achievement |
 | `achievements_seen()` | Nothing. Call it once the new ones have been shown, on the results and never during practice |
-| `get_settings()`, `save_settings(changes)` | The settings, plus the speeds, chord settings and unlocked launches to pick from |
+| `get_settings()`, `save_settings(changes)` | The settings, plus the speeds, chord settings and unlocked launches to pick from, and `songs_folder` |
 
 `continue` and `next_up` can be passed to `practice_open` as the options, as they are. `next_up` is the first part with a best score under 80%. Show `best_speed_pct` and `best_chord_mode` next to a best score, because it can come from an easier run.
 
@@ -399,6 +417,7 @@ The practice status:
 - `faster_speed_pct`: the speed to offer after the last run, or `null`. To say yes, call `set_speed` and then `restart`, so the new speed starts with a fresh try
 - `slower_speed_pct`: the speed for the one-time message that offers to slow down, or `null`. It comes after two rough loops in a row, once ever, and stays until the next loop ends. Show the message and let it turn into the Slow down button. Yes works the same way as for the faster speed. To see it again while building the screen, call `save_settings({"slow_down_offered": false})`
 - `trouble_spot`: `start_s` and `end_s` of the few seconds that went worst, or `null`. Pass them to `practice_loop`. It is still there after practice ends, for the results
+- `recording`: whether this run is being recorded. The screen shows a sign while it is
 - `came_from`: the longer section this stretch was picked from, or `null`. While it is there, show a way back, which calls `practice_loop()`
 - `suggested_latency_ms`: the latency setting that would put the last run's timing in the middle. Only suggest it if the player felt on time
 - `error` (practice has ended) and `save_problem` (practice goes on, but a run was not saved)
@@ -418,7 +437,9 @@ Decided so far:
   - `pieces`: the section cut into pieces of about 2 to 4 seconds, each with `start_s`, `end_s`, `hit_pct`, and `state` (`new`, `clean`, or `missed`). `piece` is the current one, and `next_note_ids` are the notes that start it. Charts have no bars, so pieces are what the song goes back by
   - `stops`, `go_backs`, `score` (the latest try at every note), `first_try_hit_pct`, `finished`, and `error`
 - **Recorded guitar** (`recorded_guitar` → `live_practice`, `live_hands_free`): mono float32 samples at the backing track's rate, starting when the track does. `load_in_step` makes it from any audio file. The status of both kinds of run says `from_recording`, so a screen can show that the guitar isn't live.
-- **Settings file** (`settings`): `{"schema_version": 1, "latency_ms": 0.0, "record_practice": true, "hands_free": false, "slow_down_offered": false, "launch": "rows", "launch_turns": false}`. The caller says where it lives. `latency_ms` is extra delay on top of what the audio driver reports, from -500 to 500. `record_practice` is whether runs are recorded. `hands_free` is whether practice waits for the player by itself. `slow_down_offered` is whether practice has made its one offer to slow down. `launch` is the animation when a song starts: `rows`, `slice` or `roll`. `launch_turns` is whether a different one plays each time. If the file is damaged, recording is off.
+- **Settings file** (`settings`): `{"schema_version": 1, "latency_ms": 0.0, "record_practice": false, "recording_asked": false, "hands_free": false, "start_on_first_note": true, "wait_when_stopped": true, "go_back_on_misses": true, "slow_down": true, "slow_down_offered": false, "launch": "rows", "launch_turns": false, "skip_launch": false, "still_background": false, "letter_keys": true}`. The caller says where it lives. `latency_ms` is extra delay on top of what the audio driver reports, from -500 to 500. `record_practice` is whether runs are recorded, and only counts once `recording_asked` is true: the player was asked and answered. `hands_free` is whether practice waits for the player by itself, and the four after it are what it does: start on the first note, wait, go back, and slow down. `slow_down_offered` is whether practice has made its one offer to slow down. `launch` is the animation when a song starts: `rows`, `slice` or `roll`. `launch_turns` is whether a different one plays each time, and `skip_launch` turns them all off. `still_background` stops the moving words. `letter_keys` is whether T, R and S work as shortcuts. If the file is damaged, recording is off.
+
+- **Screens** (`ui/web/`): every screen opens through `places.js`. `Places.show()` slides a panel in next to the song list, and `Places.launch()` gives the whole window to practice. Build the contents with `dom.js`, so everything that can be clicked is a real button with a name. After a redraw, `Dom.redraw()` keeps the keyboard where it was. `fake.js` has pretend answers for every call, for working in a browser.
 
 Still open:
 
