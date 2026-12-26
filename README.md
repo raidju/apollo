@@ -1,84 +1,137 @@
 # Apollo
 
+Apollo is a desktop app for practicing guitar with your own songs. It turns a recording into a guitar tab and a backing track, listens while you play along, and scores each note for pitch and timing.
 
-![Apollo's home menu, with your songs on the left, the chosen song along the bottom, and tonight's plan on the right](docs/images/home.jpg)
+![Apollo's home menu, with the song list on the left, the chosen song along the bottom, and the lesson plan on the right](docs/images/home.jpg)
 
-![Practicing in Apollo: the tab scrolls past the line, and each note you hit turns green](docs/images/practice.jpg)
+![The practice screen, with the tab scrolling past the play line and correct notes turning green](docs/images/practice.jpg)
 
-*The new window, shown with sample songs.*
+*Shown with sample songs.*
+
+
+## Features
+
+- **Song import:** makes a tab and a backing track from an audio file or an MP4 video
+- **Scored practice:** grades each note as perfect, good, early, late, wrong, or missed
+- **Practice tools:** loops any section, slows it to as little as 50% speed without changing the pitch, and simplifies chords
+- **Hands-free mode:** starts when you play, waits when you stop, and goes back after repeated mistakes
+- **Progress:** keeps best scores, accuracy over time, a lesson plan, and optional recordings of your playing
+- **Tuner:** shows the nearest note and how sharp or flat it is
+- **Guitar setup:** helps you choose the right input and measures the computer's audio delay
+
+Songs and recordings stay on your computer. Once Apollo is installed, it works without an internet connection.
 
 
 ## How it works
 
-1. **Import.** Pick an MP3, WAV, or MP4 file.
-2. **Split.** Apollo separates the guitar from the rest of the band.
-3. **Write the tab.** It finds each guitar note, removes likely mistakes, and picks a string and fret for it.
-4. **Play.** Apollo plays the band and listens to you through the microphone. It compares each note you play with the tab.
+```mermaid
+flowchart LR
+  subgraph PREP["Preparing a song (once)"]
+    A["Import<br/>FFmpeg"] --> B["Separate instruments<br/>Demucs"] --> C["Find notes<br/>Basic Pitch"] --> D["Write the tab"]
+  end
+  subgraph LIVE["Practicing"]
+    E["Play and listen"] --> F["Detect notes"] --> G["Score"] --> H["Show results"]
+  end
+  B -- "backing track" --> E
+  D -- "tab" --> G
+```
 
-Steps 1 to 3 happen once per song and take a few minutes. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the full diagram.
+### Preparing a song
 
+This runs once per song, in a background process, and usually takes a few minutes.
 
-## What works today
+1. **Import.** FFmpeg converts the file to a standard WAV.
+2. **Separate.** Demucs splits the song into guitar, bass, drums, vocals, piano, and everything else. The backing track is the full mix without the guitar.
+3. **Find notes.** Basic Pitch lists the notes in the guitar track, with the start and end time of each one.
+4. **Write the tab.** Apollo removes likely false notes, works out the tuning, and gives each note a string and fret that keep the hand from jumping around the neck.
 
-| Feature | Status |
+If a song has no guitar, the tab is made from the track that carries the lead, such as a synth.
+
+### Practicing
+
+1. **Play and listen.** Apollo plays the backing track and records the guitar over one audio connection, so both share the same clock.
+2. **Detect notes.** The YIN algorithm finds the pitch of single notes about 86 times a second. A second detector finds the notes in strummed chords.
+3. **Score.** Each note is matched to the tab. A correct note within 50 ms is perfect, and within 100 ms is good. Hearing one correct note of a chord counts for the whole chord.
+4. **Show results.** Apollo shows the score, the notes that were missed, and the section that needs the most work.
+
+### Code layout
+
+| Part | Code |
 | --- | --- |
-| Tuner | Works |
-| Import a song, split it, and get a tab | Works |
-| Tabs for songs played in a lower tuning | Works |
-| Backing track with the tab moving along | Works |
-| Playing along and getting a score | Works, not yet tried with a real guitar |
-| Slowing down and looping a section | Works |
-| Adjusting for a laptop's audio delay | Set by hand in Settings; an automatic test is planned |
-| Scoring chords, fixing a tab by hand, piano, MIDI keyboards | Planned |
+| Song preparation | [ingest.py](src/apollo/ingest.py), [separate.py](src/apollo/separate.py), [transcribe.py](src/apollo/transcribe.py), [chart.py](src/apollo/chart.py) |
+| Playback and recording | [audio_io.py](src/apollo/audio_io.py) |
+| Pitch and note detection | [pitch.py](src/apollo/pitch.py), [onsets.py](src/apollo/onsets.py), [strums.py](src/apollo/strums.py) |
+| Scoring | [scoring.py](src/apollo/scoring.py) |
+| Practice sessions | [session.py](src/apollo/session.py), [hands_free.py](src/apollo/hands_free.py) |
+| Saved files | [store.py](src/apollo/store.py) |
+| Screens, in HTML, CSS, and JavaScript | [ui/web/](src/apollo/ui/web) |
 
-[docs/STATUS.md](docs/STATUS.md) has the details and known issues.
+The screens reach Python only through [ui/api.py](src/apollo/ui/api.py). [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes every module and file format.
 
 
-## What we built ourselves
+## Libraries
 
-| Part | What it does | Code |
-| --- | --- | --- |
-| Pitch detector | Works out which note is sounding, using a method called YIN. Ready-made versions don't install reliably on Windows | [pitch.py](src/apollo/pitch.py) |
-| Note starts | Tells one held note from two quick ones | [onsets.py](src/apollo/onsets.py) |
-| Tab writer | Cleans up the notes and picks a playable string and fret | [chart.py](src/apollo/chart.py) |
-| Scoring | Matches what you played to the tab and grades each note | [scoring.py](src/apollo/scoring.py) |
-| Steady tuner | Turns readings into a needle you can follow | [tuner.py](src/apollo/tuner.py) |
-| Screens | The new window, in HTML, CSS, and JavaScript | [ui/web/](src/apollo/ui/web) |
+Apollo is written in Python 3.12.
 
-### Libraries we use
-
-Demucs and Basic Pitch are trained models made by other people. [CREDITS.md](CREDITS.md) lists everything we use and its license.
-
-| Library | What it does |
+| Library | Used for |
 | --- | --- |
-| Python 3.12 | The language, pinned in `.python-version` |
-| [uv](https://docs.astral.sh/uv/) | Installs the same library versions on every computer |
-| [Demucs](https://github.com/adefossez/demucs) | Splits a song into one track per instrument |
-| [Basic Pitch](https://github.com/spotify/basic-pitch) | Lists the notes in the guitar track |
-| [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) | Decodes MP3, MP4, and other formats to WAV — includes its own ffmpeg binary |
-| [sounddevice](https://python-sounddevice.readthedocs.io/) | Plays the backing track and records the mic |
-| [soundfile](https://python-soundfile.readthedocs.io/) | Reads and writes WAV files |
-| [numpy](https://numpy.org/) | Math for the pitch detector |
-| [pywebview](https://pywebview.flowrl.com/) | Shows the new GUI, built from HTML and CSS, in a desktop window |
-| [python-stretch](https://pypi.org/project/python-stretch/) | Slows a song down without changing its pitch |
+| [Demucs](https://github.com/adefossez/demucs) | Separating a song into instruments, with a trained model |
+| [PyTorch](https://pytorch.org/) | Running the Demucs model |
+| [Basic Pitch](https://github.com/spotify/basic-pitch) | Finding the notes in the guitar track, with a trained model |
+| [ONNX Runtime](https://onnxruntime.ai/) | Running the Basic Pitch model |
+| [librosa](https://librosa.org/) | Resampling audio and measuring its loudness by frequency while finding notes |
+| [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) | Converting imported files, with its own copy of FFmpeg |
+| [sounddevice](https://python-sounddevice.readthedocs.io/) | Playing sound and recording the guitar |
+| [soundfile](https://python-soundfile.readthedocs.io/) | Reading and writing WAV files |
+| [python-stretch](https://pypi.org/project/python-stretch/) | Slowing songs down without changing the pitch |
+| [NumPy](https://numpy.org/) | Audio math, including pitch and chord detection |
+| [pywebview](https://pywebview.flowrl.com/) | Showing the HTML screens in a desktop window |
+
+Development tools: [uv](https://docs.astral.sh/uv/) installs the locked library versions, [pytest](https://docs.pytest.org/) and [Hypothesis](https://hypothesis.readthedocs.io/) run the tests, [Ruff](https://docs.astral.sh/ruff/) checks and formats the code, and [PyInstaller](https://pyinstaller.org/) packages the app.
+
+[CREDITS.md](CREDITS.md) lists authors and licenses.
 
 
-## Try it
+## Running Apollo
 
-**See the look in 10 seconds:** download this repo and open `src/apollo/ui/web/index.html` in Chrome or Edge. Nothing to install. It uses sample songs and a pretend tuner.
+### Requirements
 
-**Run the real app:** install [uv](https://docs.astral.sh/uv/) 0.12.19 or newer, then run:
+- Windows (64-bit Intel or AMD) or a Mac with Apple silicon
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.12.19 or newer, which also installs Python 3.12
+- [Git](https://git-scm.com/)
+- A microphone or an audio interface. Headphones are recommended, so the microphone doesn't pick up the song
+
+### Install
 
 ```bash
 git clone https://github.com/raidju/apollo.git
 cd apollo
 uv sync --locked --extra ml
 uv run python -m apollo.separate --download
-uv run python -m apollo
 ```
 
-The third line installs everything. The fourth downloads the model that splits songs (about 55 MB, once). The last opens the preview window, which has a tuner, your songs, and the tab. To open the new window instead, add `ui` to the last line.
+The last command downloads the separation model (about 55 MB). It is only needed once.
 
-The [user guide](docs/GUIDE.md) covers each step, the double-click versions, and what to do if something goes wrong.
+### Start
+
+```bash
+uv run python -m apollo ui
+```
+
+### Preview the screens without installing
+
+Download the repository and open `src/apollo/ui/web/index.html` in Chrome or Edge. The preview uses sample songs and simulated playing.
+
+### Run the tests
+
+```bash
+uv run pytest
+uv run ruff check
+```
 
 
+## Documentation
+
+- [User guide](docs/GUIDE.md): installation help, packaged builds, and troubleshooting
+- [Architecture](docs/ARCHITECTURE.md): modules, data flow, and file formats
+- [Status](docs/STATUS.md): test results and known issues. Scoring has been tested on recordings of real guitarists, but not yet with a live guitar
