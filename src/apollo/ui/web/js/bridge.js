@@ -80,6 +80,8 @@ const Bridge = (() => {
     ];
   }
 
+  const fakeSettings = { launch: "rows", launch_turns: false, launches: ["rows", "slice", "roll"] };
+
   const Fake = {
     home() {
       const songs = fakeSongs();
@@ -96,6 +98,8 @@ const Bridge = (() => {
     song_status(id) { return Fake.list_songs().find((s) => s.id === id); },
     import_song() { return { planned: "In the real app this opens the file picker" }; },
     retry_prep() { return { planned: "In the real app this preps the song again" }; },
+    get_settings() { return { ...fakeSettings }; },
+    save_settings(changes) { return { ...Object.assign(fakeSettings, changes) }; },
     tuner_start() { return { error: null }; },
     tuner_stop() { return null; },
     tuner_reading() {

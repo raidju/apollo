@@ -12,6 +12,9 @@ until it has been tried with a real guitar.
 
 slow_down_offered says whether practice has offered to slow down yet. It only ever
 offers once. After that the player uses the Slow down button.
+
+launch is the animation that plays when a song starts. launch_turns says whether a
+different one plays each time instead.
 """
 
 from __future__ import annotations
@@ -27,6 +30,10 @@ SCHEMA_VERSION = 1
 MIN_LATENCY_MS = -500.0
 MAX_LATENCY_MS = 500.0
 
+# The launches to choose from. The first is used until the player picks another.
+# ui/web/js/launch.js draws them.
+LAUNCHES = ("rows", "slice", "roll")
+
 
 @dataclass
 class Settings:
@@ -36,6 +43,8 @@ class Settings:
     record_practice: bool = True
     hands_free: bool = False
     slow_down_offered: bool = False
+    launch: str = LAUNCHES[0]
+    launch_turns: bool = False
 
 
 def load_settings(path: Path) -> Settings:
@@ -57,6 +66,8 @@ def load_settings(path: Path) -> Settings:
             record_practice=data.get("record_practice", True) is True,
             hands_free=data.get("hands_free", False) is True,
             slow_down_offered=data.get("slow_down_offered", False) is True,
+            launch=known_launch(data.get("launch")),
+            launch_turns=data.get("launch_turns", False) is True,
         )
     except (OSError, ValueError, KeyError, TypeError):
         return unreadable
@@ -74,3 +85,8 @@ def save_settings(settings: Settings, path: Path) -> None:
 def clamp_latency(latency_ms: float) -> float:
     """Keep a latency value inside the allowed range."""
     return max(MIN_LATENCY_MS, min(MAX_LATENCY_MS, latency_ms))
+
+
+def known_launch(name: object) -> str:
+    """The launch with this name, or the first one if there is none."""
+    return name if name in LAUNCHES else LAUNCHES[0]

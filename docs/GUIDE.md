@@ -114,9 +114,9 @@ uv sync --locked
 uv run python -m apollo ui
 ```
 
-Opens the new pywebview window: the home menu, the moving background, the launch zoom, and the Tuner panel (press `T`). The home menu has your songs on the left, the chosen song along the bottom, and tonight's plan on the right. The arrow keys choose a song and `Space` plays it, but the practice and song screens it opens are not built yet. The screens are plain HTML, CSS and JavaScript in `src/apollo/ui/web/`; the only Python they can call is `src/apollo/ui/api.py`.
+Opens the new pywebview window: the home menu, the moving background, the launch that plays when a song starts, and the Tuner panel (press `T`). The home menu has your songs on the left, the chosen song along the bottom, and tonight's plan on the right. The arrow keys choose a song and `Space` plays it, but the practice and song screens it opens are not built yet. The screens are plain HTML, CSS and JavaScript in `src/apollo/ui/web/`; the only Python they can call is `src/apollo/ui/api.py`.
 
-To work on the look without Python or a mic, open `src/apollo/ui/web/index.html` in Chrome or Edge. It shows fake songs and a fake tuner. Add `#no-songs` to the address to see it before the first song. Look choices that are still open, such as which way the background shifts, are in `js/look.js`. On Linux, pywebview also needs GTK or Qt installed (see the pywebview docs).
+To work on the look without Python or a mic, open `src/apollo/ui/web/index.html` in Chrome or Edge. It shows fake songs and a fake tuner. Add `#no-songs` to the address to see it before the first song. Which way the background shifts is set in `js/look.js`. There are three launches: `rows`, `slice` and `roll`. To see another one, type `Launch.choose("slice")` in the browser's console (F12). On Linux, pywebview also needs GTK or Qt installed (see the pywebview docs).
 
 #### Package the new GUI (Windows and Mac)
 

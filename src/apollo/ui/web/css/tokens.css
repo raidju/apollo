@@ -38,6 +38,8 @@
   --lime: #c6ff3d;            /* "live" things: playhead, hit line, recording */
   --violet: #8a5cff;          /* lessons and sections */
 
+  --rush: #e3ab1f;            /* the background behind a launch */
+
   /* ---- Practice feedback (quiet, not game-like) ---- */
   --ok: #7fe0a0;              /* on time, right note */
   --warn: #ffc65c;            /* a little early or late */

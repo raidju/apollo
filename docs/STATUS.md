@@ -48,7 +48,7 @@
 - **Hands-free practice with a real guitar** — tried on recordings only. It needs headphones or a cable: through speakers, the mic hears the song and may not notice the player stopping.
 - **Automatic calibration** — the latency setting is typed in by hand for now.
 - **Finish the new GUI** — built with pywebview: HTML and CSS screens in a desktop window (`src/apollo/ui/`). It has the home menu and the tuner so far. `python -m apollo` still opens the old tkinter window (`dev_gui.py`) until the new one can do everything.
-- **First-open warm-up (new GUI)**: the app plays one hidden launch zoom at startup, under a plain cover for about 1.3 s, so the first song should open without a freeze. Not yet confirmed on a real PC.
+- **First-open warm-up (new GUI)**: the app draws a few moments of a launch at startup, under a plain cover, so the first song should open without a freeze. Not yet confirmed on a real PC.
 
 ## Known issues
 

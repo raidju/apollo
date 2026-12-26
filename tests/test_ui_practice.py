@@ -216,6 +216,15 @@ def test_settings_are_saved_and_used(api, store, sound_card) -> None:
     assert "error" in api.save_settings({"latency_ms": "a lot"})
 
 
+def test_the_launch_can_be_switched(api) -> None:
+    assert api.get_settings()["launch"] == "rows"
+    assert api.get_settings()["launches"] == ["rows", "slice", "roll"]
+    assert api.save_settings({"launch": "slice"})["launch"] == "slice"
+    assert api.save_settings({"launch_turns": True})["launch_turns"] is True
+    assert "error" in api.save_settings({"launch": "zoom"})
+    assert api.get_settings()["launch"] == "slice"
+
+
 def test_nothing_is_open_at_first(api) -> None:
     assert api.practice_status() is None
     assert api.practice_do("pause") is None

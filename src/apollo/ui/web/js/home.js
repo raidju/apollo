@@ -281,21 +281,21 @@ const Home = (() => {
 
   // The practice and song screens are not built yet, so these only open the place they go.
   function play(song, place, source) {
-    openPlace(song, source, place ? place.name : "Whole song", "The practice screen isn’t built yet.");
+    openPlace(song, source, place ? place.name : "Whole song", "The practice screen isn’t built yet.", true);
   }
 
   function openSong(song, source) {
     openPlace(song, source, "All parts", "The song screen isn’t built yet.");
   }
 
-  function openPlace(song, source, kicker, note) {
+  function openPlace(song, source, kicker, note, launch = false) {
     const render = (inner) => inner.append(make("p", "opened-note", note));
-    Places.open(source, { kicker, title: song.title, hue: song.hue, render });
+    Places.open(source, { kicker, title: song.title, color: colorOf(song), render, launch });
   }
 
   function openPrep(song, source) {
     const render = (inner) => Prep.render(inner, song);
-    Places.open(source, { kicker: "Getting ready", title: song.title, hue: song.hue, render });
+    Places.open(source, { kicker: "Getting ready", title: song.title, color: colorOf(song), render });
   }
 
   async function addSong() {
@@ -358,11 +358,5 @@ const Home = (() => {
   $("planBtn").addEventListener("click", () => App.toast("The lesson plan screen isn’t built yet."));
   $("settingsBtn").addEventListener("click", () => App.toast("The settings screen isn’t built yet."));
 
-  // Warm up the launch while the start cover is still up (see places.js)
-  function rehearseLaunch() {
-    const steps = ["done", "running", "failed", "pending"].map((state) => ({ name: "File", state }));
-    return Places.rehearse(bar.querySelector(".main") || bar, (inner) => inner.append(Prep.flowchart(steps)));
-  }
-
-  return { refresh, rehearseLaunch, onKey };
+  return { refresh, onKey };
 })();

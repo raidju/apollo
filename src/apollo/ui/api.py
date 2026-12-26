@@ -33,7 +33,7 @@ from apollo import chords, history, jobs, library, overview, parts, practice
 from apollo.live_tuner import LiveTuner
 from apollo.practice import Section
 from apollo.session import FINISHED, TARGET, PracticeSession
-from apollo.settings import clamp_latency, load_settings, save_settings
+from apollo.settings import LAUNCHES, clamp_latency, load_settings, save_settings
 from apollo.store import SchemaError, SongStore
 from apollo.take_player import TakePlayer
 from apollo.tuning import retune_message
@@ -499,21 +499,33 @@ class Api:
             **asdict(load_settings(self._settings_path)),
             "speeds_pct": list(practice.SPEEDS_PCT),
             "chord_modes": list(chords.CHORD_MODES),
+            "launches": list(LAUNCHES),
         }
 
     @_explain_problems
     def save_settings(self, changes: dict[str, Any]) -> dict[str, Any]:
-        """Change latency_ms, record_practice, hands_free or slow_down_offered.
+        """Change any of the settings in settings.py.
 
-        Gives back the settings. They count from the next time practice is opened.
+        Gives back the settings. The ones about practice count from the next time it
+        is opened.
         """
         with self._settings_lock:
             settings = load_settings(self._settings_path)
             if "latency_ms" in changes:
                 settings.latency_ms = clamp_latency(float(changes["latency_ms"]))
-            for name in ("record_practice", "hands_free", "slow_down_offered"):
+            switches = (
+                "record_practice",
+                "hands_free",
+                "slow_down_offered",
+                "launch_turns",
+            )
+            for name in switches:
                 if name in changes:
                     setattr(settings, name, bool(changes[name]))
+            if "launch" in changes:
+                if changes["launch"] not in LAUNCHES:
+                    raise ValueError("There is no launch with that name.")
+                settings.launch = changes["launch"]
             save_settings(settings, self._settings_path)
         return self.get_settings()
 

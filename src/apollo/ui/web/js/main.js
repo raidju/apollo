@@ -19,7 +19,10 @@ const App = (() => {
 
   document.addEventListener("keydown", (e) => {
     if (e.target.matches("input, textarea")) return;
-    if (e.key === "Escape") {
+    if (Launch.isPlaying()) {
+      e.preventDefault();      // any key skips it
+      Launch.skip();
+    } else if (e.key === "Escape") {
       if (TunerPanel.isOpen()) TunerPanel.close();
       else Places.back();
     } else if (e.key === "t" || e.key === "T") {
@@ -39,7 +42,9 @@ const App = (() => {
     Background.start();
     Edges.draw();
     await Home.refresh().catch(() => {});   // the window must open even if the songs fail to load
-    Home.rehearseLaunch();
+    const settings = await Bridge.call("get_settings").catch(() => ({}));
+    Launch.use(settings);
+    Places.warmUp();
   });
 
   return { toast };

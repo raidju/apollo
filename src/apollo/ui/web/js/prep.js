@@ -62,5 +62,5 @@ const Prep = (() => {
     return flow;
   }
 
-  return { render, flowchart };
+  return { render };
 })();

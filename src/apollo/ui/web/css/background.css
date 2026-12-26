@@ -38,15 +38,10 @@
 @keyframes float-light { to { transform: translate(80px, -60px) scale(1.15); } }
 .scanlines { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 4px); }
 
-/* Launch: lime text and lines, and the field pushes toward what was clicked */
-/* No colour fades on the pole: fading thousands of characters repaints every row on every frame.
-   The pole switches to lime and back in one step; the header still fades. */
-.diag-field .diag-drift { transition: transform 800ms cubic-bezier(0.22, 1, 0.36, 1); }
-.diag-field.launch .diag-drift { transform: scale(1.12); transition: transform 900ms cubic-bezier(0.5, 0, 0.75, 0); }
-/* No text-shadow glow here: glowing thousands of characters made the launch stutter */
-.diag-field.launch .diag-track { color: rgba(198, 255, 61, 0.7); text-shadow: none; }
-/* After the green fades the pole stays zoomed in until you go back (Tiernan picked version B) */
-.diag-field.zoom-hold .diag-drift { transform: scale(1.12); }
+/* Behind a launch: the words glow and the lines show. No fades and no glow shadow here:
+   fading or blurring thousands of characters repaints every row on every frame. */
+.diag-field.launch .diag-track { color: var(--rush); text-shadow: none; }
+.diag-field.launch .diag-row { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rush) 40%, transparent); }
 
 /* ---------- Header: logo, katakana, scrolling tagline ---------- */
 .app-head {
@@ -64,13 +59,12 @@
   display: flex; align-items: center;
   font-family: "Dela JP", var(--font-display); font-size: calc(21 * var(--u)); color: var(--ink);
   mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-  transition: color 700ms, text-shadow 700ms;
+  transition: color 700ms;
 }
 .tagline-track { display: flex; white-space: nowrap; will-change: transform; }
 /* Space inside each item, not a flex gap, so half the track is exactly one loop (no jump) */
 .tagline-track span { padding-right: calc(8 * var(--u)); }
-.tagline.launch { color: var(--lime); text-shadow: 0 0 16px rgba(198, 255, 61, 0.85); transition: color 200ms, text-shadow 200ms; }
+.tagline.launch { color: var(--rush); transition: color 200ms; }
 @media (prefers-reduced-motion: reduce) {
-  .diag-field.launch .diag-drift { transform: none; filter: none; }
   .diag-wash i { animation: none; }
 }
