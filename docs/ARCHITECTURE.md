@@ -63,11 +63,11 @@ Removes notes that aren't really there, drops anything the instrument can't phys
 </details>
 
 <details>
-<summary><b>L1 · Calibrate once</b> · module <code>settings</code> · team code</summary>
+<summary><b>L1 · Calibrate once</b> · modules <code>guitar_input</code>, <code>timing_check</code> · team code</summary>
 
-The user plays along with a few clicks. Every laptop, mic, and headphone combination adds a slightly different delay, so the app measures this one and saves it. Run again only when the setup changes.
+The user strums, sees which input's bar jumps, and picks it. Then they play along with 8 clicks. Every laptop, mic, and headphone combination adds a slightly different delay, so the app measures this one and saves it. Run again only when the setup changes.
 
-**Hands off:** one saved delay value for this setup.
+**Hands off:** the chosen input, and one saved delay value for this setup.
 </details>
 
 <details>
@@ -158,7 +158,9 @@ The owner looks after a module and can explain how it works. The reviewer checks
 | take_player | Plays a recorded run for the Listen back screen | _name_ | _name_ |
 | overview | Works out what the Songs and Song screens show from the saved files: part names, best scores, what's next, where to continue. Plain Python | _name_ | _name_ |
 | library | The short summary of a song that the home menu shows. Plain Python | _name_ | _name_ |
-| settings | L1 and saved device settings | _name_ | _name_ |
+| guitar_input | L1: lists the inputs, shows how loud each one is, and finds the chosen one again by name | _name_ | _name_ |
+| timing_check | L1: plays 8 clicks and measures how late the player's notes arrive | _name_ | _name_ |
+| settings | Saved device settings | _name_ | _name_ |
 | paths | Where songs and settings are kept, from source or as a packaged app | _name_ | _name_ |
 | ui | Every screen | _name_ | _name_ |
 | dev_gui | The old preview window, until the new one can do everything | _name_ | _name_ |
@@ -402,6 +404,10 @@ Each one is `await pywebview.api.NAME(...)` in the page. Times are song time. If
 | `listen_bars(song_id, take_id)` | `band`, `song_guitar` and `player`: how loud each one is along the recording, from 0 to 1, to draw as bars |
 | `listen_open(song_id, take_id, way_to_listen)`, `listen_status()` | `state` (`loading`, `playing`, `paused`, `finished`, or `stopped`), `time_s`, `duration_s`, `way_to_listen`, `volume`, `error` |
 | `listen_do(action, value)`, `listen_close()` | Actions: `play`, `pause`, `seek` (to a second), `listen_to` (another way, from the same moment), `volume` (of the player, 0 to 100) |
+| `inputs_open()`, `inputs_levels()` | `inputs`: every input with its `name`, `level` (0 to 1), `channel` (the plug the guitar seems to be in, from 1), `is_default`, and `works` (false if it could not be turned on) |
+| `inputs_pick(name)`, `inputs_close()` | Pick saves the input and gives back the settings. Both stop listening |
+| `timing_start()`, `timing_status()` | `finished`, `clicks` (how many have sounded), `late_ms` (for each click, how late the note was, or `null`), `gap_ms` (between two clicks), `latency_ms` (the result, already saved), `problem` (why there is no result), and `error` |
+| `timing_stop()` | Nothing. If the check wasn't over, the timing stays as it was |
 | `list_achievements()` | `achievements` and `launches`. An achievement has `name`, `how` (to earn it), `launch` and `launch_name`, `have` and `need` (3 of 5 days), `earned_at` or `null`, and `is_new`. A launch has `id`, `name`, `unlocked`, and `unlocked_by`, the name of its achievement |
 | `achievements_seen()` | Nothing. Call it once the new ones have been shown, on the results and never during practice |
 | `get_settings()`, `save_settings(changes)` | The settings, plus the speeds, chord settings and unlocked launches to pick from, and `songs_folder` |
@@ -437,7 +443,7 @@ Decided so far:
   - `pieces`: the section cut into pieces of about 2 to 4 seconds, each with `start_s`, `end_s`, `hit_pct`, and `state` (`new`, `clean`, or `missed`). `piece` is the current one, and `next_note_ids` are the notes that start it. Charts have no bars, so pieces are what the song goes back by
   - `stops`, `go_backs`, `score` (the latest try at every note), `first_try_hit_pct`, `finished`, and `error`
 - **Recorded guitar** (`recorded_guitar` → `live_practice`, `live_hands_free`): mono float32 samples at the backing track's rate, starting when the track does. `load_in_step` makes it from any audio file. The status of both kinds of run says `from_recording`, so a screen can show that the guitar isn't live.
-- **Settings file** (`settings`): `{"schema_version": 1, "latency_ms": 0.0, "record_practice": false, "recording_asked": false, "hands_free": false, "start_on_first_note": true, "wait_when_stopped": true, "go_back_on_misses": true, "slow_down": true, "slow_down_offered": false, "launch": "rows", "launch_turns": false, "skip_launch": false, "still_background": false, "letter_keys": true}`. The caller says where it lives. `latency_ms` is extra delay on top of what the audio driver reports, from -500 to 500. `record_practice` is whether runs are recorded, and only counts once `recording_asked` is true: the player was asked and answered. `hands_free` is whether practice waits for the player by itself, and the four after it are what it does: start on the first note, wait, go back, and slow down. `slow_down_offered` is whether practice has made its one offer to slow down. `launch` is the animation when a song starts: `rows`, `slice` or `roll`. `launch_turns` is whether a different one plays each time, and `skip_launch` turns them all off. `still_background` stops the moving words. `letter_keys` is whether T, R and S work as shortcuts. If the file is damaged, recording is off.
+- **Settings file** (`settings`): `{"schema_version": 1, "latency_ms": 0.0, "guitar_input": "", "guitar_channel": 1, "guitar_asked": false, "record_practice": false, "recording_asked": false, "hands_free": false, "start_on_first_note": true, "wait_when_stopped": true, "go_back_on_misses": true, "slow_down": true, "slow_down_offered": false, "launch": "rows", "launch_turns": false, "skip_launch": false, "still_background": false, "letter_keys": true}`. The caller says where it lives. `latency_ms` is extra delay on top of what the audio driver reports, from -500 to 500. `guitar_input` is the name of the input, empty for the computer's default, and `guitar_channel` is the plug on it, from 1. `guitar_asked` is whether the guitar setup has been shown, which happens once before the first practice. `record_practice` is whether runs are recorded, and only counts once `recording_asked` is true: the player was asked and answered. `hands_free` is whether practice waits for the player by itself, and the four after it are what it does: start on the first note, wait, go back, and slow down. `slow_down_offered` is whether practice has made its one offer to slow down. `launch` is the animation when a song starts: `rows`, `slice` or `roll`. `launch_turns` is whether a different one plays each time, and `skip_launch` turns them all off. `still_background` stops the moving words. `letter_keys` is whether T, R and S work as shortcuts. If the file is damaged, recording is off.
 
 - **Screens** (`ui/web/`): every screen opens through `places.js`. `Places.show()` slides a panel in next to the song list, and `Places.launch()` gives the whole window to practice. Build the contents with `dom.js`, so everything that can be clicked is a real button with a name. After a redraw, `Dom.redraw()` keeps the keyboard where it was. `fake.js` has pretend answers for every call, for working in a browser.
 

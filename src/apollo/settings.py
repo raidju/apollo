@@ -5,6 +5,10 @@ latency_ms is the extra audio delay of this computer that the player sets by
 hand. If notes played on the beat keep scoring as late, raise it. If they keep
 scoring as early, lower it.
 
+guitar_input is the name of the input the guitar is plugged into, and guitar_channel
+which plug on it. No name means the computer's default. guitar_asked says whether the
+player has been shown the choice yet. It comes up once, before the first practice.
+
 record_practice says whether practice runs are recorded for listening back. It starts
 off, and stays off until the player says yes. recording_asked says whether the
 practice screen has asked them yet. It asks once, before the first practice.
@@ -32,6 +36,8 @@ import json
 import os
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
+
+from apollo.guitar_input import GuitarInput
 
 SCHEMA_VERSION = 1
 
@@ -64,6 +70,9 @@ class Settings:
     """Everything the app remembers about this computer."""
 
     latency_ms: float = 0.0
+    guitar_input: str = ""
+    guitar_channel: int = 1
+    guitar_asked: bool = False
     record_practice: bool = False
     recording_asked: bool = False
     hands_free: bool = False
@@ -77,6 +86,10 @@ class Settings:
     skip_launch: bool = False
     still_background: bool = False
     letter_keys: bool = True
+
+    def guitar(self) -> GuitarInput:
+        """The input to listen to."""
+        return GuitarInput(self.guitar_input, self.guitar_channel)
 
 
 # The settings that are only on or off, and what each one is until it is changed.
@@ -101,6 +114,8 @@ def load_settings(path: Path) -> Settings:
         settings = Settings(
             latency_ms=clamp_latency(float(data["latency_ms"])),
             # Files saved before these settings existed don't have them.
+            guitar_input=str(data.get("guitar_input", "")),
+            guitar_channel=max(1, int(data.get("guitar_channel", 1))),
             launch=known_launch(data.get("launch")),
             **{name: data.get(name, usual) is True for name, usual in SWITCHES.items()},
         )
