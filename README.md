@@ -1,9 +1,9 @@
 # Apollo
 
 
-![Apollo's new window, with a shelf of songs and a button to add one](docs/images/shelf.jpg)
+![Apollo's home menu, with your songs on the left, the chosen song along the bottom, and tonight's plan on the right](docs/images/home.jpg)
 
-*The new window, shown with sample songs. It has the song shelf and the tuner so far. The older preview window also shows the tab.*
+*The new window, shown with sample songs. It has the home menu and the tuner so far. The older preview window also shows the tab.*
 
 
 ## How it works

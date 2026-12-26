@@ -30,7 +30,7 @@ def test_a_file_with_no_sound_in_it_is_refused(tmp_path) -> None:
 
 
 def test_saving_waits_while_the_file_is_open_elsewhere(tmp_path, monkeypatch) -> None:
-    """Windows refuses to replace a file that is open, such as while the Shelf reads it."""
+    """Windows refuses to replace a file that is open, such as while the home menu reads it."""
     store = SongStore(tmp_path)
     really_replace = os.replace
     refusals = iter([True, True, False])

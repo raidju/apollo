@@ -1,0 +1,57 @@
+// =====================================================================
+// edges.js: draws the two glass edges of the home menu.
+// Their corners are cut at a slant, so each edge is a list of points.
+// The points are worked out here again whenever the window changes size.
+//
+// Sizes are in "units". One unit is 1 px in a 1400 x 800 window, and
+// grows with the window (--u in tokens.css).
+// =====================================================================
+
+const Edges = (() => {
+  const LIST_TOP = 86;        // where the song list starts, under the header
+  const LIST_WIDTH = 254;
+  const BAR_HEIGHT = 158;     // the bar along the bottom
+  const TONIGHT_TOP = 186;
+  const TONIGHT_WIDTH = 292;
+
+  const home = document.getElementById("home");
+
+  // Each edge is one line around the glass. The first and last points are on
+  // the window's border, and `border` closes the shape along it.
+  function shapes(w, h) {
+    const barTop = h - BAR_HEIGHT;
+    const tonightLeft = w - TONIGHT_WIDTH;
+    return {
+      songsEdge: {
+        line: [
+          [0, LIST_TOP], [196, LIST_TOP], [LIST_WIDTH, LIST_TOP + 58],
+          [LIST_WIDTH, barTop - 86], [378, barTop], [w, barTop],
+        ],
+        border: [[w, h], [0, h]],
+      },
+      tonightEdge: {
+        line: [
+          [w, TONIGHT_TOP], [tonightLeft + 60, TONIGHT_TOP],
+          [tonightLeft, TONIGHT_TOP + 60], [tonightLeft, barTop],
+        ],
+        border: [[w, barTop]],
+      },
+    };
+  }
+
+  function draw() {
+    const unit = home.querySelector(".unit").getBoundingClientRect().width / 100;
+    const w = window.innerWidth / unit;
+    const h = window.innerHeight / unit;
+    for (const [id, { line, border }] of Object.entries(shapes(w, h))) {
+      const edge = document.getElementById(id);
+      const inPx = (points) => points.map(([x, y]) => [x * unit, y * unit]);
+      const corners = inPx([...line, ...border]).map(([x, y]) => `${x}px ${y}px`);
+      edge.querySelector(".glass").style.clipPath = `polygon(${corners.join(", ")})`;
+      edge.querySelector("polyline").setAttribute("points", inPx(line).join(" "));
+    }
+  }
+
+  window.addEventListener("resize", draw);
+  return { draw };
+})();

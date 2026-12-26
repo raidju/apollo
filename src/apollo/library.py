@@ -1,5 +1,5 @@
 """
-library.py: turns a song.json into the short summary the Shelf shows.
+library.py: turns a song.json into the short summary the home menu shows.
 
 Pure Python with no GUI or audio code, so it is easy to test and can be
 carried to the iPhone version unchanged.
@@ -18,7 +18,7 @@ PREP_STEPS = [
     ("chart", "guitar", "Writing tab"),
 ]
 
-# Short names for each step, used in the Workbench flowchart.
+# Short names for each step, used in the flowchart of a song that is prepping.
 STEP_NAMES = ["File", "Split", "Notes", "Tab"]
 
 
@@ -35,7 +35,7 @@ def step_states(song: dict[str, Any]) -> list[str]:
 
 
 def summarize(song: dict[str, Any]) -> dict[str, Any]:
-    """Return what the Shelf needs to draw one song sleeve."""
+    """Return what the home menu needs to list one song."""
     states = step_states(song)
     done = states.count("done")
     percent = round(100 * done / len(PREP_STEPS))
@@ -46,7 +46,7 @@ def summarize(song: dict[str, Any]) -> dict[str, Any]:
         status_text = f"{STEP_NAMES[failed]} step failed · Retry"
     elif done == len(PREP_STEPS):
         status = "ready"
-        status_text = "Ready · 0 lessons"  # lessons arrive with the Workbench build
+        status_text = "Ready · 0 lessons"  # lessons arrive with the song screen
     else:
         # The first step that is not done is the one being worked on.
         current = next(i for i, s in enumerate(states) if s != "done")
@@ -66,5 +66,5 @@ def summarize(song: dict[str, Any]) -> dict[str, Any]:
 
 
 def cover_hue(song_id: str) -> int:
-    """Pick a stable cover colour (0-359) from the song id, so a song keeps its colour."""
+    """Pick a colour (0-359) from the song id, so a song keeps its colour."""
     return sum(ord(c) for c in song_id) * 37 % 360

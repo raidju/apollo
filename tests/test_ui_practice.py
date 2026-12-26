@@ -75,6 +75,11 @@ def test_playing_a_part_shows_up_everywhere(api, sound_card) -> None:
     riff = next(song for song in home["songs"] if song["id"] == SONG)
     assert riff["score_pct"] == 100
     assert riff["next_up"]["name"] == "Part 1"
+    assert riff["next_up"]["best_hit_pct"] == 100
+    assert riff["parts"] == api.song(SONG)["parts"]
+    # The song that isn't ready has nothing to practice, so it is not in the plan
+    assert [place["song_id"] for place in home["tonight"]["parts"]] == [SONG]
+    assert home["tonight"]["minutes"] == 6
     assert home["continue"]["song_id"] == SONG
     assert home["continue"]["title"] == "The Riff"
     assert (home["continue"]["name"], home["continue"]["chord_mode"]) == (
@@ -209,6 +214,15 @@ def test_settings_are_saved_and_used(api, store, sound_card) -> None:
     assert api.practice_open(SONG)["hands_free"]
     assert not api.practice_open(SONG, {"hands_free": False})["hands_free"]
     assert "error" in api.save_settings({"latency_ms": "a lot"})
+
+
+def test_the_launch_can_be_switched(api) -> None:
+    assert api.get_settings()["launch"] == "rows"
+    assert api.get_settings()["launches"] == ["rows", "slice", "roll"]
+    assert api.save_settings({"launch": "slice"})["launch"] == "slice"
+    assert api.save_settings({"launch_turns": True})["launch_turns"] is True
+    assert "error" in api.save_settings({"launch": "zoom"})
+    assert api.get_settings()["launch"] == "slice"
 
 
 def test_nothing_is_open_at_first(api) -> None:

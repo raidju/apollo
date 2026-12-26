@@ -1,23 +1,28 @@
 /* =====================================================================
-   The opened screen: grows out of whatever you clicked (the launch zoom).
-   For the test build it shows the Workbench's prep steps as a flowchart.
+   The opened screen. js/places.js shows it, after a launch or on its own.
+   So far it only shows a song's prep steps as a flowchart.
    ===================================================================== */
 
 .opened {
-  position: fixed; z-index: 4; display: none; overflow: hidden; will-change: transform;
+  position: fixed; z-index: 4; overflow: hidden; visibility: hidden; opacity: 0;
+  left: calc(28 * var(--u)); right: calc(28 * var(--u)); top: calc(92 * var(--u)); bottom: calc(28 * var(--u));
   border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, hsla(var(--hue, 230), 85%, 55%, 0.30), rgba(13, 11, 30, 0.95) 55%);
-  border: 1px solid var(--lime);
-  box-shadow: var(--glow-lime);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c) 30%, var(--ground)), var(--ground) 55%);
+  border: 1px solid rgba(244, 236, 220, 0.3);
+  transition: opacity 200ms, visibility 0s 200ms;
 }
-.opened.show { display: block; }
+.opened.show { visibility: visible; opacity: 1; transition: none; }
+.opened.show.slides { animation: slide-in 340ms var(--ease-out); }
+@keyframes slide-in { from { transform: translateX(80px); opacity: 0; } }
 .opened-inner {
   position: absolute; inset: 0; padding: 48px 56px;
   display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4);
-  opacity: 0; transition: opacity 250ms;
 }
-.opened.settled .opened-inner { opacity: 1; }
-.kicker { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.2em; text-transform: uppercase; color: var(--lime); }
+
+/* A launch is drawn over everything (js/launch.js) */
+.launch-canvas { position: fixed; inset: 0; z-index: 9; width: 100%; height: 100%; pointer-events: none; }
+
+.kicker { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.2em; text-transform: uppercase; color: color-mix(in srgb, var(--c) 62%, #fff); }
 .opened h2 { font-size: 56px; line-height: 1; }
 .opened-note { color: var(--ink-muted); max-width: 52ch; margin: 0; }
 
@@ -46,3 +51,7 @@
   transition: opacity 250ms;
 }
 .start-cover.gone { opacity: 0; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .opened.show.slides { animation: none; }
+}

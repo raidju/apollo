@@ -50,3 +50,19 @@ def test_the_offer_to_slow_down_is_remembered(tmp_path) -> None:
     assert not load_settings(path).slow_down_offered
     save_settings(Settings(slow_down_offered=True), path)
     assert load_settings(path).slow_down_offered
+
+
+def test_the_launch_is_remembered(tmp_path) -> None:
+    path = tmp_path / "settings.json"
+    # saved by an older Apollo
+    path.write_text('{"schema_version": 1, "latency_ms": 5}')
+    assert load_settings(path).launch == "rows"
+    assert not load_settings(path).launch_turns
+    save_settings(Settings(launch="roll", launch_turns=True), path)
+    assert load_settings(path) == Settings(launch="roll", launch_turns=True)
+
+
+def test_an_unknown_launch_becomes_the_first_one(tmp_path) -> None:
+    path = tmp_path / "settings.json"
+    path.write_text('{"schema_version": 1, "latency_ms": 5, "launch": ["zoom"]}')
+    assert load_settings(path) == Settings(latency_ms=5, launch="rows")

@@ -155,7 +155,7 @@ The owner looks after a module and can explain how it works. The reviewer checks
 | session | One practice session for the ui: starts each loop, saves its score and recording, and offers a faster speed | _name_ | _name_ |
 | take_player | Plays a recorded run for the Listen back screen | _name_ | _name_ |
 | overview | Works out what the Songs and Song screens show from the saved files: part names, best scores, what's next, where to continue. Plain Python | _name_ | _name_ |
-| library | The short summary of a song that the Shelf shows. Plain Python | _name_ | _name_ |
+| library | The short summary of a song that the home menu shows. Plain Python | _name_ | _name_ |
 | settings | L1 and saved device settings | _name_ | _name_ |
 | paths | Where songs and settings are kept, from source or as a packaged app | _name_ | _name_ |
 | ui | Every screen | _name_ | _name_ |
@@ -354,7 +354,7 @@ Each one is `await pywebview.api.NAME(...)` in the page. Times are song time. If
 
 | Call | Gives back |
 | --- | --- |
-| `home()` | `songs` (each Shelf summary plus `score_pct`, `last_played_at`, and `next_up`), `continue`, `last_recording`, and `accuracy_by_day` for all songs |
+| `home()` | `songs` (each summary plus `score_pct`, `last_played_at`, `next_up`, and `parts` with best scores), `tonight` (`parts`: the next part of up to three songs, the ones played last first, and `minutes`), `continue`, `last_recording`, and `accuracy_by_day` for all songs |
 | `song(song_id)` | The same summary, plus `parts` with best scores, `lessons`, `takes` (newest first), and `accuracy_by_day` for this song |
 | `get_chart(song_id, chord_mode)` | `chart`, and `retune`: how to tune the guitar, empty for standard tuning |
 | `snap_section(song_id, from_s, to_s)` | `start_s` and `end_s` of a rough drag, moved so no note is cut |
@@ -367,7 +367,7 @@ Each one is `await pywebview.api.NAME(...)` in the page. Times are song time. If
 | `star_take(song_id, take_id, starred)`, `delete_take(song_id, take_id)` | The updated song |
 | `listen_open(song_id, take_id, way_to_listen)`, `listen_status()` | `state` (`loading`, `playing`, `paused`, `finished`, or `stopped`), `time_s`, `duration_s`, `way_to_listen`, `error` |
 | `listen_do(action, value)`, `listen_close()` | Actions: `play`, `pause`, `seek` (to a second), `listen_to` (another way, from the same moment) |
-| `get_settings()`, `save_settings(changes)` | The settings, plus the speeds and chord settings to pick from |
+| `get_settings()`, `save_settings(changes)` | The settings, plus the speeds, chord settings and launches to pick from |
 
 `continue` and `next_up` can be passed to `practice_open` as the options, as they are. `next_up` is the first part with a best score under 80%. Show `best_speed_pct` and `best_chord_mode` next to a best score, because it can come from an easier run.
 
@@ -399,7 +399,7 @@ Decided so far:
   - `pieces`: the section cut into pieces of about 2 to 4 seconds, each with `start_s`, `end_s`, `hit_pct`, and `state` (`new`, `clean`, or `missed`). `piece` is the current one, and `next_note_ids` are the notes that start it. Charts have no bars, so pieces are what the song goes back by
   - `stops`, `go_backs`, `score` (the latest try at every note), `first_try_hit_pct`, `finished`, and `error`
 - **Recorded guitar** (`recorded_guitar` → `live_practice`, `live_hands_free`): mono float32 samples at the backing track's rate, starting when the track does. `load_in_step` makes it from any audio file. The status of both kinds of run says `from_recording`, so a screen can show that the guitar isn't live.
-- **Settings file** (`settings`): `{"schema_version": 1, "latency_ms": 0.0, "record_practice": true, "hands_free": false, "slow_down_offered": false}`. The caller says where it lives. `latency_ms` is extra delay on top of what the audio driver reports, from -500 to 500. `record_practice` is whether runs are recorded. `hands_free` is whether practice waits for the player by itself. `slow_down_offered` is whether practice has made its one offer to slow down. If the file is damaged, recording is off.
+- **Settings file** (`settings`): `{"schema_version": 1, "latency_ms": 0.0, "record_practice": true, "hands_free": false, "slow_down_offered": false, "launch": "rows", "launch_turns": false}`. The caller says where it lives. `latency_ms` is extra delay on top of what the audio driver reports, from -500 to 500. `record_practice` is whether runs are recorded. `hands_free` is whether practice waits for the player by itself. `slow_down_offered` is whether practice has made its one offer to slow down. `launch` is the animation when a song starts: `rows`, `slice` or `roll`. `launch_turns` is whether a different one plays each time. If the file is damaged, recording is off.
 
 Still open:
 

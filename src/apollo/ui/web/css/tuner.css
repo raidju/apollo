@@ -3,7 +3,7 @@
    ===================================================================== */
 
 .tuner {
-  position: fixed; z-index: 5; top: 92px; left: 50%;
+  position: fixed; z-index: 5; top: calc(152 * var(--u)); left: 50%;
   width: 520px; margin-left: -260px;
   padding: var(--space-5) var(--space-6);
   background: rgba(26, 22, 54, 0.96);

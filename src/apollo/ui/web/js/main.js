@@ -1,6 +1,7 @@
 // =====================================================================
 // main.js: starts everything and handles the keyboard.
-//   Esc  go back or close a panel     T  tuner
+//   Esc    go back or close a panel     T  tuner
+//   Space  play the chosen song         arrows  choose another song
 // =====================================================================
 
 const App = (() => {
@@ -18,15 +19,20 @@ const App = (() => {
 
   document.addEventListener("keydown", (e) => {
     if (e.target.matches("input, textarea")) return;
-    if (e.key === "Escape") {
+    if (Launch.isPlaying()) {
+      e.preventDefault();      // any key skips it
+      Launch.skip();
+    } else if (e.key === "Escape") {
       if (TunerPanel.isOpen()) TunerPanel.close();
       else Places.back();
     } else if (e.key === "t" || e.key === "T") {
       TunerPanel.toggle();
+    } else if (!Places.isOpen() && !e.ctrlKey && !e.metaKey && !e.altKey && Home.onKey(e)) {
+      e.preventDefault();
     }
   });
 
-  // The Apollo pill always goes home
+  // The Apollo logo always goes home
   document.getElementById("homePill").addEventListener("click", () => {
     TunerPanel.close();
     Places.back();
@@ -34,11 +40,11 @@ const App = (() => {
 
   document.fonts.ready.then(async () => {
     Background.start();
-    const mode = await Bridge.ready;
-    document.getElementById("modeNote").textContent =
-      mode === "python" ? "Offline" : "Browser preview · fake songs";
-    await Shelf.refresh().catch(() => {});   // the window must open even if the songs fail to load
-    Shelf.rehearseZoom();
+    Edges.draw();
+    await Home.refresh().catch(() => {});   // the window must open even if the songs fail to load
+    const settings = await Bridge.call("get_settings").catch(() => ({}));
+    Launch.use(settings);
+    Places.warmUp();
   });
 
   return { toast };

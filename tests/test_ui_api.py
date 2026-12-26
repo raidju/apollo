@@ -32,7 +32,7 @@ def test_list_songs_empty_when_no_folder(tmp_path) -> None:
     assert Api(tmp_path / "missing").list_songs() == []
 
 
-def test_list_songs_returns_sleeves(tmp_path) -> None:
+def test_list_songs_returns_a_summary(tmp_path) -> None:
     write_song(tmp_path, "aaa", "First")
     songs = Api(tmp_path).list_songs()
     assert [s["title"] for s in songs] == ["First"]
