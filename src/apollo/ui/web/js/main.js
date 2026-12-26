@@ -68,8 +68,8 @@ const App = (() => {
   Promise.allSettled([...document.fonts].map((font) => font.load())).then(async () => {
     Background.start();
     Edges.draw();
-    await Home.refresh().catch(() => {});   // the window must open even if the songs fail to load
     use(await Bridge.call("get_settings").catch(() => ({})));
+    await Home.refresh().catch(() => {});   // the window must open even if the songs fail to load
     Places.warmUp();
   });
 

@@ -1,0 +1,235 @@
+// =====================================================================
+// setup.js: setting up the guitar, in two steps.
+//
+//   Setup.open()                 which input is the guitar, then the timing
+//   Setup.open({ step: "timing" })   only the timing check
+//
+// It opens from Settings, and once by itself before the first practice.
+// Python does the listening (guitar_input.py) and the measuring
+// (timing_check.py). This asks how it is going and moves the bars.
+// =====================================================================
+
+const Setup = (() => {
+  const { make, button, keyed } = Dom;
+  const POLL_MS = 50;
+  const CLICKS = 8;
+  const QUIET_MS = 8000;       // this long without a sound, and it says what to check
+  const HEARD = 0.35;          // a bar this full is a note, not the noise of the room
+  const HEADPHONES = "Wear headphones if you can, so the mic hears your guitar and not the song.";
+
+  let now = null;              // everything about the setup that is open, or null
+
+  // then(source) is what to do after the last step, with the button that was pressed.
+  // thenName is what that button says.
+  function open({ step = "input", then = Places.back, thenName = "Done" } = {}) {
+    const me = { step: null, then, thenName, timer: null };
+    Places.show({ id: "setup", title: "", menu: "settingsBtn", draw: () => (me.draw ? me.draw() : []), onClose: () => close(me) });
+    now = me;                  // after show(), which closes a setup that was open before
+    if (!App.settings().guitar_asked) change("save_settings", { guitar_asked: true });
+    if (step === "timing") goToTiming(me);
+    else goToInputs(me);
+  }
+
+  function close(me) {
+    clearTimeout(me.timer);
+    if (now === me) now = null;
+    Bridge.call(me.step === "timing" ? "timing_stop" : "inputs_close");
+  }
+
+  // The first practice ever goes through here. True if it opened instead.
+  function askFirst(play) {
+    if (App.settings().guitar_asked !== false) return false;
+    open({ then: play, thenName: "Start playing" });
+    return true;
+  }
+
+  const ask = (name, ...args) => Bridge.call(name, ...args).catch((err) => ({ error: err.message }));
+
+  // Calls that give back the settings. False if it went wrong.
+  async function change(name, ...args) {
+    const latest = await ask(name, ...args);
+    if (latest.error) App.toast(latest.error, true);
+    else App.use(latest);
+    return !latest.error;
+  }
+
+  // ---------------- Which one is your guitar? ----------------
+
+  async function goToInputs(me) {
+    Object.assign(me, { step: "input", inputs: null, error: null, rows: [], draw: () => drawInputs(me) });
+    clearTimeout(me.timer);
+    Places.update({ title: "Which one is your guitar?" });
+    const answer = await ask("inputs_open");
+    if (now !== me) return Bridge.call("inputs_close");      // closed while the inputs were starting
+    me.error = answer.error || null;
+    me.inputs = answer.inputs || [];
+    me.quietSince = performance.now();
+    const saved = App.settings().guitar_input;
+    const usable = me.inputs.filter((input) => input.works);
+    const start = usable.find((i) => i.name === (me.picked ?? saved)) || usable.find((i) => i.is_default) || usable[0];
+    me.picked = start?.name ?? null;
+    Places.update();
+    if (!me.error) pollLevels(me);
+  }
+
+  function drawInputs(me) {
+    const lookAgain = keyed(button("btn-glass", "Look again", () => goToInputs(me)), "look again");
+    if (me.error) return [make("p", "lead", me.error), make("div", "row", lookAgain)];
+    if (!me.inputs) return make("p", "lead", "Looking for your inputs…");
+
+    me.heard = make("p", "sr-only");
+    me.quiet = make("p", "setup-note", HEADPHONES);
+    for (const status of [me.heard, me.quiet]) status.setAttribute("role", "status");
+    me.rows = me.inputs.map((input) => inputRow(me, input));
+    const list = make("div", "inputs", me.rows.map((row) => row.button));
+    list.setAttribute("role", "group");
+    list.setAttribute("aria-label", "Guitar input");
+    const use = button("btn-glass main", "That’s my guitar", () => pick(me));
+    use.disabled = me.picked === null;
+    return [
+      make("p", "lead", "Play a few notes. The bar that jumps is your guitar."),
+      list, me.quiet, me.heard,
+      make("div", "setup-buttons push-down", [use, lookAgain]),
+    ];
+  }
+
+  function inputRow(me, input) {
+    const hint = make("small");
+    const level = make("i");
+    const b = keyed(button("input-row", [
+      make("i", "input-dot"), make("span", "input-name", [make("b", "", input.name), hint]), make("span", "input-level", level),
+    ], () => {
+      me.picked = input.name;
+      for (const row of me.rows) row.button.setAttribute("aria-pressed", row.button === b);
+    }), `input ${input.name}`);
+    b.setAttribute("aria-pressed", input.name === me.picked);
+    b.disabled = !input.works;
+    const row = { button: b, hint, level };
+    showLevel(row, input);
+    return row;
+  }
+
+  function showLevel(row, input) {
+    row.level.style.transform = `scaleX(${Math.max(0.03, input.level)})`;
+    const words = [];
+    if (!input.works) words.push("Could not be turned on. Another program may be using it.");
+    if (input.is_default) words.push("This computer’s default");
+    if (input.channel > 1) words.push(`Your guitar is in input ${input.channel}`);
+    const text = words.join(". ");
+    if (row.hint.textContent !== text) row.hint.textContent = text;
+  }
+
+  async function pollLevels(me) {
+    const answer = await ask("inputs_levels");
+    if (now !== me || me.step !== "input") return;
+    const inputs = answer.inputs || [];
+    if (inputs.length === me.rows.length) inputs.forEach((input, i) => showLevel(me.rows[i], input));
+    sayWhatIsHeard(me, inputs);
+    me.timer = setTimeout(pollLevels, POLL_MS, me);
+  }
+
+  // The bars are only for the eyes, so a screen reader gets the name of the loudest one
+  function sayWhatIsHeard(me, inputs) {
+    const loudest = inputs.reduce((a, b) => (b.level > a.level ? b : a), { level: 0 });
+    if (loudest.level > HEARD) {
+      const text = `Hearing ${loudest.name}`;
+      if (me.heard.textContent !== text) me.heard.textContent = text;
+      if (me.quiet.textContent !== HEADPHONES) me.quiet.textContent = HEADPHONES;
+      me.quietSince = performance.now();
+    } else if (performance.now() - me.quietSince > QUIET_MS && me.quiet.textContent === HEADPHONES) {
+      me.quiet.textContent = "Apollo can’t hear a guitar yet. Check the cable and turn it up, and check that this computer lets Apollo use the mic.";
+    }
+  }
+
+  async function pick(me) {
+    const isSaved = await change("inputs_pick", me.picked);
+    if (isSaved && now === me) goToTiming(me);
+  }
+
+  // ---------------- Check your timing ----------------
+
+  function goToTiming(me) {
+    clearTimeout(me.timer);
+    Object.assign(me, { step: "timing", check: null, isRunning: false, draw: () => drawTiming(me) });
+    Places.update({ title: "Check your timing" });
+    document.getElementById("panelTitle").focus({ preventScroll: true });   // a new step, so it is read out
+  }
+
+  function drawTiming(me) {
+    const { check, isRunning } = me;
+    const words = make("p", "lead", timingWords(me));
+    words.setAttribute("role", "status");
+    me.beats = Array.from({ length: CLICKS }, () => make("i"));
+    const beats = make("div", "beats", me.beats);
+    beats.setAttribute("aria-hidden", "true");
+    if (check) showBeats(me);
+
+    const isDone = typeof check?.latency_ms === "number";
+    const start = (style, name) => keyed(button(style, name, () => startClicks(me)), "start");
+    const leave = (style, name) => keyed(button(style, name, (b) => me.then(b)), "leave");
+    let buttons = [start("btn-glass main", check ? "Try again" : "Start the clicks"), leave("btn-glass", "Skip this")];
+    if (isRunning) buttons = [button("btn-glass main", "Stop", () => stopClicks(me))];
+    else if (isDone) buttons = [leave("btn-glass main", me.thenName), start("btn-glass", "Do it again")];
+    return [
+      words, beats,
+      make("p", "setup-note", "Each box is one click. The thin line is the click, and the thick one is you."),
+      make("div", "setup-buttons push-down", buttons),
+    ];
+  }
+
+  function timingWords({ check, isRunning }) {
+    const failed = check?.error || check?.problem;
+    if (failed && !isRunning) return failed;
+    if (typeof check?.latency_ms !== "number") return `You’ll hear ${CLICKS} clicks. Play any note on each one.`;
+    const ms = check.latency_ms;
+    if (ms === 0) return "Your notes reach Apollo right on time, so there is nothing to correct.";
+    if (ms < 0) return `Your notes reach Apollo ${-ms} ms early. Apollo now corrects for it.`;
+    return `Your notes reach Apollo ${ms} ms late. That’s your computer, not you, and Apollo now corrects for it.`;
+  }
+
+  // late_ms is counted from the click, and a box is as wide as the time between two clicks
+  function showBeats({ beats, check }) {
+    beats.forEach((beat, i) => {
+      const late = check.late_ms?.[i] ?? null;
+      beat.classList.toggle("sounded", i < check.clicks);
+      beat.classList.toggle("hit", late !== null);
+      if (late !== null) beat.style.setProperty("--at", `${50 + (100 * late) / check.gap_ms}%`);
+    });
+  }
+
+  async function startClicks(me) {
+    Object.assign(me, { check: null, isRunning: true });
+    Places.update();
+    const check = await ask("timing_start");
+    if (now !== me) return Bridge.call("timing_stop");       // closed while the sound was starting
+    take(me, check);
+  }
+
+  async function pollClicks(me) {
+    const check = await ask("timing_status");
+    if (now === me && me.isRunning) take(me, check);
+  }
+
+  async function take(me, check) {
+    if (!me.isRunning) return Bridge.call("timing_stop");    // Stop was pressed while the sound was starting
+    if (!check) return stopClicks(me);
+    me.check = check;
+    if (!check.finished && !check.error) {
+      showBeats(me);
+      me.timer = setTimeout(pollClicks, POLL_MS, me);
+      return;
+    }
+    me.isRunning = false;
+    Places.update();
+    if (typeof check.latency_ms === "number") App.use(await ask("get_settings"));
+  }
+
+  function stopClicks(me) {
+    clearTimeout(me.timer);
+    Object.assign(me, { check: null, isRunning: false });
+    Bridge.call("timing_stop");
+    Places.update();
+  }
+
+  return { open, askFirst };
+})();

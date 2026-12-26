@@ -373,6 +373,7 @@ class PracticeSession:
             self._settings.latency_ms,
             self._automatic_parts(),
             record_to=self._store.new_take_path(self._song_id) if record else None,
+            guitar_input=self._settings.guitar(),
         )
 
     def _wait_for_the_end(self) -> None:

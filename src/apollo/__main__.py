@@ -23,6 +23,7 @@ from datetime import datetime
 from functools import partial
 from pathlib import Path
 
+from apollo.guitar_input import GuitarInput
 from apollo.history import is_worth_saving, make_run
 from apollo.paths import settings_file
 from apollo.practice import SPEEDS_PCT, PracticeClock, Section, practice_chart
@@ -80,7 +81,13 @@ def _practice_command(args: argparse.Namespace) -> int:
 
     if args.hands_free:
         return _practice_hands_free(
-            store, args.song_id, latency_ms, args.speed, args.recording, record_to
+            store,
+            args.song_id,
+            latency_ms,
+            args.speed,
+            args.recording,
+            record_to,
+            settings.guitar(),
         )
 
     recording = None
@@ -102,6 +109,7 @@ def _practice_command(args: argparse.Namespace) -> int:
         latency_ms,
         recording,
         record_to,
+        guitar_input=settings.guitar(),
     )
     error = practice.start()
     if error:
@@ -154,6 +162,7 @@ def _practice_hands_free(
     speed_pct: int,
     recording: Path | None,
     record_to: Path | None,
+    guitar_input: GuitarInput,
 ) -> int:
     """Practice a whole song without touching the computer, and print the score."""
     import soundfile
@@ -173,6 +182,7 @@ def _practice_hands_free(
         latency_ms,
         load_recording=partial(load_guitar, recording) if recording else None,
         record_to=record_to,
+        guitar_input=guitar_input,
     )
     error = practice.start()
     if error:

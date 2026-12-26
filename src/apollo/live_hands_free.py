@@ -21,7 +21,8 @@ from typing import Any
 
 import numpy as np
 
-from apollo.audio_io import PlayOnCue
+from apollo.audio_io import PlayOnCue, why_no_sound
+from apollo.guitar_input import GuitarInput
 from apollo.hands_free import (
     FINISHED,
     PLAYING,
@@ -49,6 +50,7 @@ class LiveHandsFree:
     the song is waiting once the recording is over.
 
     record_to is a file to save the player's own guitar in, without the waiting.
+    guitar_input is the input to listen to, or None for the computer's default.
     """
 
     def __init__(
@@ -61,10 +63,12 @@ class LiveHandsFree:
         settings: HandsFreeSettings | None = None,
         load_recording: Callable[[int], np.ndarray] | None = None,
         record_to: Path | None = None,
+        guitar_input: GuitarInput | None = None,
     ) -> None:
         section = fit_section(chart["notes"], section)
         self._practice = HandsFree(chart, section, speed_pct, settings)
         self._load_recording = load_recording
+        self._guitar_input = guitar_input
         self._recording_ends_s = float("inf")  # in mic time
         # A recorded guitar isn't the player, so it is never saved as a take.
         self._record_to = record_to if load_recording is None else None
@@ -106,15 +110,14 @@ class LiveHandsFree:
             return self._error
 
         try:
-            self._audio = PlayOnCue(sample_rate, track.shape[1], recording)
+            self._audio = PlayOnCue(
+                sample_rate, track.shape[1], recording, self._guitar_input
+            )
             self._audio.start()
         except Exception as problem:  # noqa: BLE001 - shown to the player instead
             self._audio = None
             self._ended = True
-            self._error = (
-                "Could not start the audio. Check that a mic or interface and "
-                f"headphones are connected and allowed. ({problem})"
-            )
+            self._error = why_no_sound(problem)
             return self._error
 
         if self._record_to is not None:

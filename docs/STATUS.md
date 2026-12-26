@@ -35,6 +35,8 @@
 - **Everything the new screens need from Python** — `src/apollo/ui/api.py` connects song parts, best scores, Continue, looped and hands-free practice, all seven speeds, simpler chords, the faster speed offer, recordings, lessons, and settings to the new window. `src/apollo/session.py` runs a practice session and saves each loop. Tested against a pretend sound card, not with a real guitar, in `tests/test_session.py`, `tests/test_take_player.py`, `tests/test_overview.py`, and `tests/test_ui_practice.py`.
 - **The new window's screens** — an open song, practice with the scrolling tab, results, listening back, the lesson plan, the tuner, Settings, Appearance, Achievements, Privacy, songs being prepped, and the first opening. They are in `src/apollo/ui/web/`. Every button can be reached with the keyboard, and the axe accessibility check (WCAG 2.2 AA) finds nothing on any of them. Tried in Chromium with the real Python side and a pretend sound card, not with a real guitar, a Mac, or a screen reader.
 - **Asking before recording** — recording is off until the player says yes to a question before their first practice. A sign shows while it records. One recording, all of them, or a whole song can be deleted.
+- **Choosing the guitar input** — "Which one is your guitar?" shows a bar for every input, and the one that jumps is the guitar. It also finds which plug of an interface the guitar is in. It opens once before the first practice, and from Settings. Practice and the tuner use the choice, found by name each time (`src/apollo/guitar_input.py`). Tested in `tests/test_guitar_input.py`.
+- **Automatic timing check** — the player plays a note on each of 8 clicks, and Apollo measures the delay and saves it (`src/apollo/timing_check.py`). It needs 5 notes that are about equally late, or it changes nothing. On made-up guitar sounds it was within 15 ms of the real delay, also when the mic heard the clicks. Tested in `tests/test_timing_check.py`.
 - **Latency setting** — `uv run python -m apollo latency 40` saves this computer's extra audio delay in `settings.json`. Tested in `tests/test_settings.py`.
 - **Songs without a guitar** — when the guitar track is nearly silent, the chart is made from the track that holds the lead, such as a synth (`src/apollo/lead_track.py`).
 - **Low tunings** — a song that keeps going below low E gets a chart in the matching tuning, from Eb standard down to Drop A (`src/apollo/tuning.py`). Setting `low_note_mode` to `shift` keeps standard tuning and moves the low notes up an octave instead.
@@ -45,12 +47,11 @@
 
 ## What's next
 
-- **Choosing the guitar input** — Apollo uses the computer's default mic. The screen to pick another one is not built.
 - **Saved lessons in the new window** — `save_lesson` works, but no screen uses it. The lesson plan does the same job with parts.
 - **Real-guitar check** — scoring has been checked on recordings of real guitars, but live play-along has not been tried with a guitar, a mic, and headphones.
 - **Hands-free practice with a real guitar** — tried on recordings only. It needs headphones or a cable: through speakers, the mic hears the song and may not notice the player stopping.
-- **Automatic calibration** — the timing is set by hand in Settings, which can also suggest a number from the last practice.
-- **Finish the new GUI** — built with pywebview: HTML and CSS screens in a desktop window (`src/apollo/ui/`). It has every screen except choosing the guitar input. `python -m apollo` still opens the old tkinter window (`dev_gui.py`) until the new one has been tried with a real guitar.
+- **Guitar setup on real hardware** — the input list and the timing check have only been tried with pretend devices. They still need a real interface and guitar, on Windows and on a Mac.
+- **Finish the new GUI** — built with pywebview: HTML and CSS screens in a desktop window (`src/apollo/ui/`). It has every screen. `python -m apollo` still opens the old tkinter window (`dev_gui.py`) until the new one has been tried with a real guitar.
 - **First-open warm-up (new GUI)**: the app draws a few moments of a launch at startup, under a plain cover, so the first song should open without a freeze. Not yet confirmed on a real PC.
 
 ## Known issues
