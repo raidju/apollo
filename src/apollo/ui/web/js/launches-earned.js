@@ -50,7 +50,7 @@ function makeEarnedLaunches(tools) {
     pen.drawImage(
       picture,
       (from + half + MARGIN) * sharpness, 0, width * sharpness, picture.height,
-      -width / 2, -name.size, width, name.size * 2,
+      -width / 2, -name.above, width, name.height,
     );
     pen.restore();
   }

@@ -51,12 +51,13 @@ const Background = (() => {
   ];
   const ACCENTS = ["", "accent-m", "", "accent-b", ""];
   const rows = [];
-  let rowShift = 0;            // how many whole rows the lines have shifted (negative: left)
 
   const wrap = (i, n) => ((i % n) + n) % n;
 
-  // Each row's text must cover the full width of the rotor
-  const MIN_HALF = ROTOR_W;
+  // The rows repeat after this many, so the lines can shift that far and start over.
+  // Nothing is ever added, removed or drawn again, which would make the window stutter.
+  const REPEAT = ROW_PHRASES.length;
+  const REPEAT_H = REPEAT * ROW_H;
 
   function addWords(track, words) {
     words.forEach((w) => {
@@ -69,37 +70,33 @@ const Background = (() => {
     });
   }
 
-  function fillRow(row, contentIndex) {
-    const words = ROW_PHRASES[wrap(contentIndex, ROW_PHRASES.length)];
-    const accent = ACCENTS[wrap(contentIndex, ACCENTS.length)];
-    row.el.className = "diag-row" + (accent ? " " + accent : "");
-    row.contentIndex = contentIndex;
-    row.track.replaceChildren();
-    // Measure one set of words, then repeat just enough of them. Two identical
-    // halves make the loop seamless; keeping it short keeps the page fast.
-    addWords(row.track, words);
-    const last = row.track.lastElementChild;
-    const setWidth = last.offsetLeft + last.offsetWidth - row.track.firstElementChild.offsetLeft;
-    const sets = Math.ceil(MIN_HALF / setWidth);
-    for (let i = 1; i < sets * 2; i++) addWords(row.track, words);
-    row.half = setWidth * sets;
+  function addRow(index) {
+    const accent = ACCENTS[wrap(index, REPEAT)];
+    const el = document.createElement("div");
+    el.className = "diag-row" + (accent ? " " + accent : "");
+    const track = document.createElement("div");
+    track.className = "diag-track";
+    el.append(track);
+    rotor.append(el);
+    // Measure one set of words, then repeat it enough to fill the row with one set to
+    // spare. The row slides by one set and starts over, which can't be seen.
+    const words = ROW_PHRASES[wrap(index, REPEAT)];
+    addWords(track, words);
+    const first = track.firstElementChild.getBoundingClientRect();
+    const setWidth = track.lastElementChild.getBoundingClientRect().right - first.left;
+    const sets = Math.ceil(ROTOR_W / setWidth) + 1;
+    for (let i = 1; i < sets; i++) addWords(track, words);
+    rows.push({ track, setWidth, index });
   }
 
   function buildField() {
+    const height = ROW_COUNT * ROW_H;
     rotor.style.width = ROTOR_W + "px";
-    rotor.style.height = ROW_COUNT * ROW_H + "px";
     rotor.style.marginLeft = -ROTOR_W / 2 + "px";
-    rotor.style.marginTop = (-ROW_COUNT * ROW_H) / 2 + "px";
-    for (let i = 0; i < ROW_COUNT; i++) {
-      const el = document.createElement("div");
-      const t = document.createElement("div");
-      t.className = "diag-track";
-      el.appendChild(t);
-      rotor.appendChild(el);
-      const row = { el, track: t, half: 0, contentIndex: i };
-      rows.push(row);
-      fillRow(row, i);
-    }
+    // One more repeat above the top, to shift down into view
+    rotor.style.marginTop = -height / 2 - REPEAT_H + "px";
+    rotor.style.transformOrigin = `50% ${height / 2 + REPEAT_H}px`;
+    for (let i = -REPEAT; i < ROW_COUNT; i++) addRow(i);
   }
 
   // ---------------- Speeds ----------------
@@ -185,31 +182,15 @@ const Background = (() => {
     // Lines shift sideways; during a launch they stop
     driftSpeed += ((rush ? 0 : speed) - driftSpeed) * Math.min(1, dt * 8);
     driftOffset += Look.poleShift * DRIFT_BASE * driftSpeed * dt;
-    while (rowShift < Math.floor(driftOffset / ROW_H)) {
-      // A whole row has passed: move the bottom row to the top with new words
-      rowShift++;
-      const recycled = rows.pop();
-      fillRow(recycled, rows[0].contentIndex - 1);
-      rotor.insertBefore(recycled.el, rotor.firstChild);
-      rows.unshift(recycled);
-    }
-    while (rowShift > Math.floor(driftOffset / ROW_H)) {
-      // The same, the other way: the top row goes to the bottom
-      rowShift--;
-      const recycled = rows.shift();
-      fillRow(recycled, rows[rows.length - 1].contentIndex + 1);
-      rotor.appendChild(recycled.el);
-      rows.push(recycled);
-    }
-    rotor.style.transform = `rotate(${-ANGLE}deg) translateY(${wrap(driftOffset, ROW_H)}px)`;
+    rotor.style.transform = `rotate(${-ANGLE}deg) translateY(${wrap(driftOffset, REPEAT_H)}px)`;
+    const startedOver = Math.floor(driftOffset / REPEAT_H) * REPEAT;
 
     // Characters scroll down the diagonal
     textOffset += TEXT_BASE * speed * times * dt;
-    rows.forEach((row) => {
-      // contentIndex goes negative as rows recycle, so wrap the phase to stay in 0..half
-      const phase = wrap(-textOffset + row.contentIndex * ROW_PHASE, row.half);
-      row.track.style.transform = `translateX(${phase - row.half}px)`;
-    });
+    for (const { track: words, setWidth, index } of rows) {
+      const phase = wrap(-textOffset + (index - startedOver) * ROW_PHASE, setWidth);
+      words.style.transform = `translateX(${phase - setWidth}px)`;
+    }
 
     requestAnimationFrame(tick);
   }

@@ -30,6 +30,7 @@ const Launch = (() => {
   const NAME_SIZE_MIN = 70;    // a name that would be smaller than this is cut short
   const NAME_WIDTH = 1180;
   const MARGIN = 30;           // room around a drawn name, for its outline
+  const OUTLINE = 3.5;
 
   const INK = "#f4ecdc";
   const BLUE = "#5f70b8";
@@ -69,7 +70,12 @@ const Launch = (() => {
     }
     const size = sizeFor(text);
     setFont(pen, size);
-    const width = pen.measureText(text).width;
+    pen.textBaseline = "middle";
+    const { width, actualBoundingBoxAscent, actualBoundingBoxDescent } = pen.measureText(text);
+    // How far the letters and their outline reach above and below the middle. The picture
+    // is no taller than that: see-through edges take as long to draw as the letters do.
+    const above = Math.ceil(actualBoundingBoxAscent + OUTLINE);
+    const below = Math.ceil(actualBoundingBoxDescent + OUTLINE);
     const looks = new Map();
 
     function look(color, outlined) {
@@ -77,17 +83,17 @@ const Launch = (() => {
       if (!looks.has(key)) {
         const picture = document.createElement("canvas");
         picture.width = (width + 2 * MARGIN) * scale;
-        picture.height = size * 2 * scale;
+        picture.height = (above + below) * scale;
         const p = picture.getContext("2d");
         p.scale(scale, scale);
         setFont(p, size);
         p.textBaseline = "middle";
         if (outlined) {
-          Object.assign(p, { strokeStyle: color, lineWidth: 3.5, lineJoin: "round" });
-          p.strokeText(text, MARGIN, size);
+          Object.assign(p, { strokeStyle: color, lineWidth: OUTLINE, lineJoin: "round" });
+          p.strokeText(text, MARGIN, above);
         } else {
           p.fillStyle = color;
-          p.fillText(text, MARGIN, size);
+          p.fillText(text, MARGIN, above);
         }
         looks.set(key, picture);
       }
@@ -100,7 +106,7 @@ const Launch = (() => {
       const edge = (length) => pen.measureText(text.slice(0, length)).width - width / 2;
       letters.push({ left: edge(i), right: edge(i + 1) });
     }
-    return { size, width, letters, look };
+    return { size, width, above, height: above + below, letters, look };
   }
 
   // Draw the name with its middle at x, y. `squash` flattens it, for the roll.
@@ -111,7 +117,7 @@ const Launch = (() => {
     pen.globalAlpha = alpha;
     pen.translate(x, y);
     pen.scale(1, squash);
-    pen.drawImage(name.look(color, outlined), -name.width / 2 - MARGIN, -name.size, name.width + 2 * MARGIN, name.size * 2);
+    pen.drawImage(name.look(color, outlined), -name.width / 2 - MARGIN, -name.above, name.width + 2 * MARGIN, name.height);
     pen.restore();
   }
 

@@ -37,7 +37,16 @@
 .diag-wash i:nth-child(3) { width: 52vw; height: 52vw; left: 36%; bottom: -44vh; background: radial-gradient(closest-side, rgba(106, 72, 192, 0.38), transparent); animation-duration: 26s; }
 .diag-field.still .diag-wash i { animation-play-state: paused; }
 @keyframes float-light { to { transform: translate(80px, -60px) scale(1.15); } }
-.scanlines { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 4px); }
+.scanlines { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 4px); clip-path: var(--no-glass); }
+body.away .scanlines { clip-path: none; }
+
+/* What shows through the glass edges (js/edges.js sets their shapes). Blurred, the dim words
+   are one even color, so this is that color. A real blur looks the same, but has to be worked
+   out again for every frame, and was more than half of all the work of drawing the window. */
+.frost { position: absolute; inset: 0; background: #0d0a22; clip-path: var(--frost); transition: opacity 200ms; }
+.panel-frost { display: none; clip-path: var(--panel-frost); }
+body.open .panel-frost { display: block; animation: slide-in 340ms var(--ease-out); }
+body.away .frost { opacity: 0; visibility: hidden; transition: opacity 200ms, visibility 0s 200ms; }
 
 /* Behind a launch: the words glow and the lines show. No fades and no glow shadow here:
    fading or blurring thousands of characters repaints every row on every frame. */
@@ -67,5 +76,5 @@
 .tagline-track span { padding-right: calc(8 * var(--u)); }
 .tagline.launch { color: var(--rush); transition: color 200ms; }
 @media (prefers-reduced-motion: reduce) {
-  .diag-wash i { animation: none; }
+  .diag-wash i, body.open .panel-frost { animation: none; }
 }

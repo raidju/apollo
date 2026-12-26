@@ -102,11 +102,13 @@ const Appearance = (() => {
     if (isStill) return previews.forEach((show) => show(Launch.COVER_S * STILL_AT));
     startedAt ||= performance.now();
     const mine = ++looping;
+    let drawn = null;          // the moment on screen now
     (function next(now) {
       if (mine !== looping || !previews.length) return;
       const at = ((now - startedAt) / 1000) % (Launch.COVER_S + LOOP_S);
       const t = Math.min(at, Launch.COVER_S * STILL_AT);
-      previews.forEach((show) => show(t));
+      if (t !== drawn) previews.forEach((show) => show(t));   // nothing changes while it rests
+      drawn = t;
       requestAnimationFrame(next);
     })(performance.now());
   }

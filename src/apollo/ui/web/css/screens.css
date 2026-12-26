@@ -6,7 +6,6 @@
 #panelEdge { display: none; }
 #panelEdge .glass {
   background: color-mix(in srgb, color-mix(in srgb, var(--panel-c, #14112c) 9%, #14112c) 84%, transparent);
-  backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%);
 }
 .panel { display: none; }
 body.open #panelEdge { display: block; animation: slide-in 340ms var(--ease-out); }
