@@ -43,7 +43,7 @@ const Fake = (() => {
   function failedSong(id, title, hue) {
     const song = fakeSong(id, title, hue, [], 1);
     song.steps[1].state = "failed";
-    return { ...song, status: "failed", status_text: "Split step failed · Retry", error: "This is what a failed song looks like." };
+    return { ...song, status: "failed", status_text: "Split step failed · Retry", error: "Your computer ran out of memory while Apollo was separating the guitar. Close a few other programs, then try again." };
   }
 
   const removed = new Set();
@@ -87,10 +87,10 @@ const Fake = (() => {
   const fakeAchievements = [
     ["First take", "Play any part of a song to the end.", "letters", "Letters drop", 1, 1],
     ["Clean part", "Play one whole part clean, at any speed.", "line", "Line", 0, 1],
-    ["Three songs", "Practice three different songs.", "echo", "Echo", 3, 3],
+    ["Three songs", "Practice 3 different songs.", "echo", "Echo", 3, 3],
     ["Every part", "Get every part of one song clean.", "stretch", "Stretch", 4, 6],
     ["Five days", "Practice on 5 different days.", "wave", "Wave", 5, 5],
-    ["Two hours", "Practice for two hours in all.", "zoom", "Fly through", 75, 120],
+    ["Two hours", "Practice for 2 hours in total.", "zoom", "Fly through", 75, 120],
   ].map(([name, how, launch, launch_name, have, need]) => ({
     id: name.toLowerCase().replaceAll(" ", "_"), name, how, launch, launch_name, have, need,
     earned_at: have === need ? "2026-12-26T16:05:00-07:00" : null,

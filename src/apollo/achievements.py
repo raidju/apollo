@@ -333,7 +333,7 @@ ACHIEVEMENTS = (
     Achievement(
         "three_songs",
         "Three songs",
-        "Practice three different songs.",
+        "Practice 3 different songs.",
         "echo",
         "Echo",
         _three_songs,
@@ -341,7 +341,7 @@ ACHIEVEMENTS = (
     Achievement(
         "turned_around",
         "Turned around",
-        "Get a part clean after it went badly at the same speed.",
+        "Get a part clean after a low score at the same speed.",
         "shatter",
         "Shatter",
         _turned_around,
@@ -389,7 +389,7 @@ ACHIEVEMENTS = (
     Achievement(
         "two_hours",
         "Two hours",
-        "Practice for two hours in all.",
+        "Practice for 2 hours in total.",
         "zoom",
         "Fly through",
         lambda songs: _minutes(songs, 120),

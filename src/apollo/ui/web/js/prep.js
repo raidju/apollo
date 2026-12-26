@@ -7,7 +7,7 @@ const Prep = (() => {
   const { make, button, confirmed } = Dom;
 
   // library.py's short names, in words a player would use
-  const STEPS = { File: "Copying your file", Split: "Pulling out the guitar", Notes: "Listening for the notes", Tab: "Writing the tab" };
+  const STEPS = { File: "Copying your file", Split: "Separating the guitar", Notes: "Finding the notes", Tab: "Writing the tab" };
   const STATES = { done: "Done", running: "In progress", failed: "Stopped", pending: "" };
 
   // Half done, but not by this window: most likely the app was closed too early
@@ -32,23 +32,23 @@ const Prep = (() => {
       return make("li", step.state, [mark, make("span", "", STEPS[step.name] || step.name), make("b", "", STATES[step.state])]);
     }));
     return [
-      make("p", "lead", note(song)), bar, steps,
+      make("p", "lead", note(song)), isStuck ? null : bar, steps,
       make("p", "quiet push-down", "Use music you own or have permission to use."),
-      make("div", "row", [isStuck ? button("btn-glass main", "Try again", (b) => retry(song, b)) : null, removeButton(song)]),
+      make("div", "row prep-actions", [isStuck ? button("btn-glass main", "Try again", (b) => retry(song, b)) : null, removeButton(song)]),
     ];
   }
 
   async function retry(song, b) {
     b.disabled = true;
     const answer = await Bridge.call("retry_prep", song.id).catch((err) => ({ error: err.message }));
-    if (answer?.error && !answer.id) App.toast("Could not start again: " + answer.error, true);
+    if (answer?.error && !answer.id) App.toast("Could not try again: " + answer.error, true);
     await Home.refresh();
     SongScreen.reload();
   }
 
   // Takes the song and everything made from it off this computer
   function removeButton(song) {
-    return confirmed("btn-glass", "Remove this song", "Remove it, with its scores and recordings?", async () => {
+    return confirmed("btn-glass", "Remove this song", "Remove it with its scores and recordings?", async () => {
       const answer = await Bridge.call("remove_song", song.id).catch((err) => ({ error: err.message }));
       if (answer?.error) return App.toast(answer.error, true);
       Places.back();

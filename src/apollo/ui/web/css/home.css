@@ -34,9 +34,6 @@ body.open .add-songs { left: calc(12 * var(--u)); right: auto; top: auto; bottom
 .edge .glass { position: absolute; inset: 0; background: var(--glass); }
 .edge svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .edge polyline { fill: none; stroke: rgba(244, 236, 220, 0.4); stroke-width: 1.5; }
-#songsEdge .glass { backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%); }
-/* Blurring a moving background is the most expensive thing on the page, so stop when it can't be seen */
-body.away #songsEdge .glass { backdrop-filter: none; -webkit-backdrop-filter: none; }
 
 /* ---------- The menu across the top ---------- */
 .nav {
@@ -153,7 +150,7 @@ body.away #songsEdge .glass { backdrop-filter: none; -webkit-backdrop-filter: no
 /* ---------- Before the first song ---------- */
 .first-time :is(#tonightEdge, .tonight-title, .tonight, .add-songs) { display: none; }
 .first-steps {
-  position: absolute; left: calc(318 * var(--u)); right: calc(44 * var(--u)); top: calc(176 * var(--u)); bottom: calc(194 * var(--u));
+  position: absolute; left: calc(318 * var(--u)); right: calc(44 * var(--u)); top: calc(176 * var(--u)); bottom: calc(218 * var(--u));
   display: flex; flex-direction: column; gap: calc(34 * var(--u));
 }
 .first-steps:empty { display: none; }
@@ -169,7 +166,6 @@ body.away #songsEdge .glass { backdrop-filter: none; -webkit-backdrop-filter: no
 .your-guitar { margin-left: calc(56 * var(--u)); display: flex; align-items: center; gap: calc(28 * var(--u)); font-size: calc(17 * var(--u)); }
 .your-guitar p { margin: 0; text-shadow: 0 0 8px #07051a, 0 0 3px #07051a; }
 .your-guitar b { display: block; font: 400 calc(17 * var(--u)) / 1.4 var(--font-display); }
-.first-time .song-bar { left: calc(100 * var(--u)); }
 
 @media (prefers-reduced-transparency: reduce) {
   .edge .glass { background: var(--ground-raised); }

@@ -26,7 +26,7 @@ const PlanScreen = (() => {
     return [
       parts.length ? list(parts.map((part, i) => planRow(part, i, parts.length)))
         : make("p", "lead", isMine ? "Your plan is empty. Add parts from an open song, or let Apollo pick." : "Nothing to plan yet. Once a song is ready, Apollo picks what to work on."),
-      adding.length ? make("h3", "", "Worth adding") : null,
+      adding.length ? make("h3", "", "Suggested") : null,
       adding.length ? list(adding.map(addRow)) : null,
       isMine ? make("div", "row", button("btn-glass", "Let Apollo pick", () => Home.changePlan("plan_reset"))) : null,
       parts.length ? button("btn-glass main wide push-down", "Start the plan", start) : null,
@@ -55,7 +55,7 @@ const PlanScreen = (() => {
 
   function bestText(part) {
     if (part.best_hit_pct === null) return "Not played yet";
-    return `Best so far ${percent(part.best_hit_pct)}${easier(part) && `, ${easier(part)}`}`;
+    return `Best score ${percent(part.best_hit_pct)}${easier(part) && `, ${easier(part)}`}`;
   }
 
   function partRow(part, text) {

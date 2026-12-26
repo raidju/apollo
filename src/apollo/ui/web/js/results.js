@@ -34,18 +34,18 @@ const Results = (() => {
   }
 
   function bestText(run, before) {
-    if (!run.finished) return "You stopped early, so it doesn’t count as a best.";
-    if (run.waited) return "It paused on the way, so it doesn’t count as a best.";
+    if (!run.finished) return "You stopped early, so this doesn’t count as a best score.";
+    if (run.waited) return "The song paused along the way, so this doesn’t count as a best score.";
     const up = Math.round(run.hit_pct) - Math.round(before);
-    if (before === null) return "Your first score here.";
-    if (up > 0) return `Your best yet, up ${count(up, "point")}.`;
-    return up === 0 ? "Same as your best." : `Your best is still ${percent(before)}.`;
+    if (before === null) return "This is your first score.";
+    if (up > 0) return `New best score, up ${count(up, "point")}.`;
+    return up === 0 ? "This matches your best score." : `Your best score is ${percent(before)}.`;
   }
 
   function timing(offMs) {
     if (offMs === null) return make("div");
     const at = Math.max(-1, Math.min(1, offMs / METER_MS));
-    const text = Math.abs(offMs) < CLOSE_MS ? "Right on time" : `Usually a little ${offMs < 0 ? "early" : "late"}`;
+    const text = Math.abs(offMs) < CLOSE_MS ? "On time" : `Slightly ${offMs < 0 ? "early" : "late"} on average`;
     const mark = make("i");
     mark.style.left = `${50 + 50 * at}%`;
     const meter = make("div", "timing-meter", mark);
@@ -83,9 +83,9 @@ const Results = (() => {
 
   function actions(song, result, playAgain, done) {
     const { status } = result;
-    const row = make("div", "result-actions", button("btn-glass main", ["Play it again ", kbd("Space")], () => playAgain()));
+    const row = make("div", "result-actions", button("btn-glass main", ["Play again ", kbd("Space")], () => playAgain()));
     const faster = status.faster_speed_pct;
-    if (faster) row.append(button("btn-glass", `Try it at ${faster}%`, () => playAgain({ speed_pct: faster })));
+    if (faster) row.append(button("btn-glass", `Try at ${faster}%`, () => playAgain({ speed_pct: faster })));
     if (status.trouble_spot) {
       row.append(button("btn-glass", "Loop the hardest section", () => playAgain({ ...status.trouble_spot, name: "The hardest section" })));
     }
@@ -104,11 +104,11 @@ const Results = (() => {
   function fresh(achievement) {
     if (!achievement) return null;
     const line = make("p", "fresh", [make("b", "", achievement.name), ` ${achievement.launch_name} is unlocked. `]);
-    line.append(button("btn-glass small", "Use it", async (b) => {
+    line.append(button("btn-glass small", "Use this launch", async (b) => {
       const saved = await Launch.choose(achievement.launch);
       if (saved.error) return App.toast(saved.error, true);
       b.remove();
-      App.toast(`${achievement.launch_name} is your launch now.`);
+      App.toast(`${achievement.launch_name} is now your launch.`);
     }));
     if (achievement.others) line.append(` And ${achievement.others} more, under Achievements.`);
     return line;

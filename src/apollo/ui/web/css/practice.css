@@ -68,7 +68,7 @@
 .controls .btn-glass { padding-block: calc(9 * var(--u)); font-size: calc(16 * var(--u)); }
 .controls .main { min-width: calc(150 * var(--u)); }
 .recording-sign { margin-left: calc(14 * var(--u)); display: flex; align-items: center; gap: calc(9 * var(--u)); font-weight: 700; }
-.recording-sign i { width: calc(12 * var(--u)); height: calc(12 * var(--u)); border-radius: 50%; background: var(--miss); }
+.recording-sign i { flex: none; width: calc(12 * var(--u)); height: calc(12 * var(--u)); border-radius: 50%; background: var(--miss); }
 .hearing { margin-left: auto; font-weight: 700; }
 
 @media (prefers-reduced-motion: reduce) {

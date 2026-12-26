@@ -122,7 +122,7 @@ Opens the new pywebview window. The home menu has your songs on the left, the ch
 | `Tab`, `Enter` | Reach and press any button |
 | `T` | Open or close the tuner |
 | `Esc` | Close what is open, or finish practicing |
-| In practice: `Space`, `R`, `←`, `S` | Pause, restart, go back a bit, slow down |
+| In practice: `Space`, `R`, `←`, `S` | Pause, restart, go back, slow down |
 
 `T`, `R` and `S` can be turned off in Settings. In practice, drag over the tab or press a numbered piece to loop it.
 

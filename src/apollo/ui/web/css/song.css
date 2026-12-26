@@ -28,7 +28,8 @@
 
 .song-bottom { display: grid; grid-template-columns: minmax(0, 1fr) calc(300 * var(--u)); gap: calc(26 * var(--u)); }
 .song-bottom .side-by-side { min-height: calc(40 * var(--u)); margin-bottom: calc(6 * var(--u)); line-height: 1.35; font-size: calc(16 * var(--u)); }
-.accuracy svg { display: block; width: 100%; height: calc(88 * var(--u)); margin-top: calc(12 * var(--u)); overflow: visible; }
+.song-bottom section > h3 { line-height: calc(40 * var(--u)); }
+.accuracy svg { display: block; width: 100%; height: calc(88 * var(--u)); margin-top: calc(6 * var(--u)); overflow: visible; }
 .accuracy path, .accuracy polyline { fill: none; vector-effect: non-scaling-stroke; }
 .accuracy path { stroke: rgba(244, 236, 220, 0.16); }
 .accuracy polyline { stroke: color-mix(in srgb, var(--c) 80%, #fff); stroke-width: 3; stroke-linejoin: round; }
@@ -75,10 +76,11 @@
 .prep-steps .failed i { border-color: var(--miss); color: var(--miss); }
 .prep-steps .pending { color: #bdb7d8; }
 .prep-steps b { margin-left: auto; }
+.prep-actions .main { flex: 1; }
 
 /* ---------- Listening back ---------- */
 .listen { flex: 1; display: grid; grid-template-columns: calc(270 * var(--u)) minmax(0, 1fr); gap: calc(28 * var(--u)); }
-.takes { margin: calc(8 * var(--u)) 0 calc(14 * var(--u)); max-height: calc(410 * var(--u)); overflow-y: auto; scrollbar-width: thin; }
+.panel .takes { margin: calc(8 * var(--u)) 0 calc(14 * var(--u)); max-height: calc(410 * var(--u)); overflow-y: auto; scrollbar-width: thin; }
 .takes li { display: flex; align-items: center; position: relative; }
 .take { flex: 1; padding: calc(12 * var(--u)) calc(52 * var(--u)) calc(12 * var(--u)) calc(14 * var(--u)); border: 1.5px solid transparent; border-radius: calc(10 * var(--u)); text-align: left; font-size: calc(17 * var(--u)); line-height: 1.35; }
 .take small { display: block; }
