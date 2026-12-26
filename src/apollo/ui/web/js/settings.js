@@ -4,14 +4,14 @@
 // =====================================================================
 
 const SettingsScreen = (() => {
-  const { make, button, named, keyed, toggle, confirmed } = Dom;
+  const { make, button, named, keyed, toggle, settingName, confirmed } = Dom;
 
   const TIMING_STEP_MS = 5;
   const PRACTICE = [
-    ["start_on_first_note", "Start on your first note"],
-    ["wait_when_stopped", "Wait when you stop"],
-    ["go_back_on_misses", "Go back after missed notes"],
-    ["slow_down", "Slow down automatically"],
+    ["start_on_first_note", "Start on your first note", "When off, Apollo counts you in."],
+    ["wait_when_stopped", "Wait when you stop", "The song pauses until you play again."],
+    ["go_back_on_misses", "Go back after missed notes", "Replays the last few seconds."],
+    ["slow_down", "Slow down automatically", "When off, use the Slow down button."],
   ];
 
   let settings = {};
@@ -34,53 +34,53 @@ const SettingsScreen = (() => {
     if (Places.isOpen("settings")) Places.update();
   }
 
-  const flip = (id, name) => toggle(name, Boolean(settings[id]), (on) => save({ [id]: on }));
+  const flip = (id, name, about) => toggle(name, Boolean(settings[id]), (on) => save({ [id]: on }), about);
 
   function draw() {
     return make("div", "two-columns", [
       make("div", "", [
         group("Sound", [guitar(), timing(), suggestion()]),
         group("Recording", [
-          flip("record_practice", "Record your practice"),
-          line("Delete recordings", confirmed("btn-glass", "Delete all", "Delete every recording?", deleteAll)),
+          flip("record_practice", "Record your practice", "Keeps your last 5 runs of each song, plus any you star."),
+          line("Delete recordings", "From every song. Your scores are kept.", confirmed("btn-glass", "Delete all", "Delete every recording?", deleteAll)),
         ]),
         group("General", [
-          line("Appearance", named(keyed(button("btn-glass", "Change", Appearance.open), "look"), "Change the appearance")),
-          line("Privacy", named(keyed(button("btn-glass", "View", openPrivacy), "privacy"), "View privacy")),
+          line("Appearance", "", named(keyed(button("btn-glass", "Change", Appearance.open), "look"), "Change the appearance")),
+          line("Privacy", "What Apollo saves, and where it is kept.", named(keyed(button("btn-glass", "View", openPrivacy), "privacy"), "View privacy")),
         ]),
       ]),
       make("div", "", [
-        group("Hands-free practice", [flip("hands_free", "Hands-free"), ...PRACTICE.map(handsFree)]),
+        group("Hands-free practice", [flip("hands_free", "Hands-free", "The song follows your playing."), ...PRACTICE.map(handsFree)]),
         group("Keyboard", [flip("letter_keys", "Shortcut keys (T, R, S)")]),
       ]),
     ]);
   }
 
   const group = (title, rows) => make("section", "group", [make("h3", "", title), ...rows]);
-  const line = (name, ...controls) => make("div", "setting", [make("b", "", name), make("div", "setting-controls", controls)]);
+  const line = (name, about, ...controls) => make("div", "setting", [settingName(name, about), make("div", "setting-controls", controls)]);
 
   // These only matter while hands-free is on. They stay in place, so nothing jumps.
-  function handsFree([id, name]) {
-    const row = flip(id, name);
+  function handsFree([id, name, about]) {
+    const row = flip(id, name, about);
     row.lastChild.disabled = !settings.hands_free;
     row.classList.toggle("off", !settings.hands_free);
     return row;
   }
 
   function guitar() {
-    const name = make("span", "value", settings.guitar_input || "Default");
-    name.title = name.textContent;
     const change = button("btn-glass", "Change", () => Setup.open({ then: open }));
-    return line("Guitar input", name, named(keyed(change, "guitar"), "Change the guitar input"));
+    const row = line("Guitar input", settings.guitar_input || "This computer’s default", named(keyed(change, "guitar"), "Change the guitar input"));
+    row.title = settings.guitar_input || "";       // a long name is cut off
+    return row;
   }
 
   function timing() {
     const ms = Math.round(settings.latency_ms || 0);
     const change = (by, sign, words) => named(keyed(button("btn-glass square", sign, () => save({ latency_ms: ms + by })), words), words);
-    const now = make("span", "value ms", `${ms} ms`);
-    now.setAttribute("role", "status");
     const check = named(keyed(button("btn-glass", "Check", () => Setup.open({ step: "timing", then: open })), "timing"), "Check your timing");
-    return line("Timing", change(-TIMING_STEP_MS, "−", "Correct less delay"), now, change(TIMING_STEP_MS, "+", "Correct more delay"), check);
+    const row = line("Timing", `Corrects ${ms} ms of delay.`, change(-TIMING_STEP_MS, "−", "Correct less delay"), change(TIMING_STEP_MS, "+", "Correct more delay"), check);
+    row.querySelector("small").setAttribute("role", "status");
+    return row;
   }
 
   // Only when the last practice shows that the timing is off
@@ -88,7 +88,7 @@ const SettingsScreen = (() => {
     const ms = suggested === null ? null : Math.round(suggested);
     if (ms === null || Math.abs(ms - settings.latency_ms) < TIMING_STEP_MS) return null;
     const use = named(button("btn-glass", "Use", () => save({ latency_ms: ms })), `Use ${ms} ms`);
-    return line("Suggested timing", make("span", "value", `${ms} ms`), use);
+    return line("Suggested timing", `${ms} ms fits your last practice.`, use);
   }
 
   async function deleteAll(b) {

@@ -38,16 +38,20 @@ const Dom = (() => {
 
   const kbd = (text) => make("kbd", "", text);
 
-  // A setting that is on or off
-  function toggle(name, isOn, onChange) {
+  // A setting that is on or off, with a line about what it does when its name isn't enough
+  function toggle(name, isOn, onChange, about = "") {
     const flip = named(keyed(button("toggle", "", () => {
       const on = flip.getAttribute("aria-checked") !== "true";
       flip.setAttribute("aria-checked", on);
       onChange(on, flip);
-    }), name), name);
+    }), name), about ? `${name}. ${about}` : name);
     flip.setAttribute("role", "switch");
     flip.setAttribute("aria-checked", isOn);
-    return make("div", "setting", [make("b", "", name), flip]);
+    return make("div", "setting", [settingName(name, about), flip]);
+  }
+
+  function settingName(name, about = "") {
+    return make("div", "setting-name", [make("b", "", name), about ? make("small", "", about) : null]);
   }
 
   // A few choices in one strip, where one is picked: [[value, "Name"], ...]
@@ -102,5 +106,5 @@ const Dom = (() => {
     (same || now[Math.min(Math.max(at, 0), now.length - 1)])?.focus({ preventScroll: true });
   }
 
-  return { make, button, named, keyed, kbd, toggle, choices, confirmed, redraw };
+  return { make, button, named, keyed, kbd, toggle, settingName, choices, confirmed, redraw };
 })();

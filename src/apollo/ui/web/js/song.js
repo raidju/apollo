@@ -54,12 +54,12 @@ const SongScreen = (() => {
 
   function draw() {
     if (song.status !== "ready") return Prep.draw(song);
-    if (result) return [Results.draw(song, result, { playAgain, done }), partList(true)];
+    if (result) return Results.draw(song, result, { playAgain, done });
     const bottom = make("div", "song-bottom", [
       make("section", "", [make("h3", "", "Accuracy over time"), accuracyLine(song.accuracy_by_day)]),
       make("section", "", [recordingsHead(), ...recordings()]),
     ]);
-    return [partList(false), bottom, playRow()];
+    return [partList(), bottom, playRow()];
   }
 
   function done() {
@@ -69,8 +69,8 @@ const SongScreen = (() => {
 
   // ---------------- Parts ----------------
 
-  function partList(compact) {
-    const list = make("ul", "part-rows" + (compact ? " compact" : ""), song.parts.map(partRow));
+  function partList() {
+    const list = make("ul", "part-rows", song.parts.map(partRow));
     list.setAttribute("aria-label", "Parts of this song");
     return list;
   }
@@ -79,15 +79,15 @@ const SongScreen = (() => {
     const track = make("span", "track", make("i"));
     track.style.setProperty("--p", part.best_hit_pct || 0);
     track.setAttribute("aria-hidden", "true");
-    const score = make("span", "part-score", [
-      make("b", "", percent(part.best_hit_pct)), easier(part) ? make("small", "", easier(part)) : null,
-    ]);
+    const score = make("b", "", percent(part.best_hit_pct));
+    const how = make("small", "", easier(part));
+    how.title = how.textContent;
     const planned = Home.isPlanned(song.id, part);
     const plan = named(keyed(button("btn-glass", planned ? "In plan" : "Add to plan", () => togglePlan(part)), `plan ${part.part_id}`),
       `${part.name} in the lesson plan`);
     plan.setAttribute("aria-pressed", planned);
     const play = named(keyed(button("btn-glass", "Play", (b) => start(part, b)), `play ${part.part_id}`), `Play ${part.name}`);
-    return make("li", "part-row", [renaming === part.part_id ? nameBox(part) : nameButton(part), track, score, plan, play]);
+    return make("li", "part-row", [renaming === part.part_id ? nameBox(part) : nameButton(part), track, score, how, plan, play]);
   }
 
   function nameButton(part) {

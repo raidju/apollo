@@ -103,14 +103,14 @@ const Results = (() => {
   // A new achievement is one quiet line, never while someone plays
   function fresh(achievement) {
     if (!achievement) return null;
-    const line = make("p", "fresh", [make("b", "", achievement.name), ` ${achievement.launch_name} launch unlocked `]);
+    const line = make("p", "fresh", [make("b", "", achievement.name), make("span", "", `${achievement.launch_name} launch unlocked`)]);
     line.append(button("btn-glass small", "Use it now", async (b) => {
       const saved = await Launch.choose(achievement.launch);
       if (saved.error) return App.toast(saved.error, true);
       b.remove();
       App.toast(`${achievement.launch_name} is now your launch.`);
     }));
-    if (achievement.others) line.append(` ${achievement.others} more in Achievements`);
+    if (achievement.others) line.append(make("span", "", `${achievement.others} more in Achievements`));
     return line;
   }
 
