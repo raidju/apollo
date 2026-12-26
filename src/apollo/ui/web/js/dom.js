@@ -36,17 +36,16 @@ const Dom = (() => {
 
   const kbd = (text) => make("kbd", "", text);
 
-  // A setting that is on or off, with its name and what it does
-  function toggle(name, hint, isOn, onChange) {
-    const label = make("div", "", [make("b", "", name), make("small", "", hint)]);
+  // A setting that is on or off
+  function toggle(name, isOn, onChange) {
     const flip = named(keyed(button("toggle", "", () => {
       const on = flip.getAttribute("aria-checked") !== "true";
       flip.setAttribute("aria-checked", on);
       onChange(on, flip);
-    }), name), `${name}. ${hint}`);
+    }), name), name);
     flip.setAttribute("role", "switch");
     flip.setAttribute("aria-checked", isOn);
-    return make("div", "setting", [label, flip]);
+    return make("div", "setting", [make("b", "", name), flip]);
   }
 
   // A few choices in one strip, where one is picked: [[value, "Name"], ...]

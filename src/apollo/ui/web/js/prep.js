@@ -13,10 +13,9 @@ const Prep = (() => {
   // Half done, but not by this window: most likely the app was closed too early
   const isLeftOver = (song) => song.status === "prepping" && song.in_hand === false;
 
-  function note(song) {
-    if (song.status === "failed") return song.error || "Apollo could not finish preparing this song.";
-    if (isLeftOver(song)) return "Apollo was closed before this song was ready. Start it again to finish it.";
-    return "You can keep playing your other songs while this one is prepared.";
+  function problem(song) {
+    if (isLeftOver(song)) return "Apollo was closed before this song was ready.";
+    return song.error || "Apollo could not finish preparing this song.";
   }
 
   function draw(song) {
@@ -32,9 +31,8 @@ const Prep = (() => {
       return make("li", step.state, [mark, make("span", "", STEPS[step.name] || step.name), make("b", "", STATES[step.state])]);
     }));
     return [
-      make("p", "lead", note(song)), isStuck ? null : bar, steps,
-      make("p", "quiet push-down", "Use music you own or have permission to use."),
-      make("div", "row prep-actions", [isStuck ? button("btn-glass main", "Try again", (b) => retry(song, b)) : null, removeButton(song)]),
+      isStuck ? make("p", "lead", problem(song)) : bar, steps,
+      make("div", "row prep-actions push-down", [isStuck ? button("btn-glass main", "Try again", (b) => retry(song, b)) : null, removeButton(song)]),
     ];
   }
 

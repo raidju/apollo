@@ -15,7 +15,7 @@ const Setup = (() => {
   const CLICKS = 8;
   const QUIET_MS = 8000;       // this long without a sound, and it says what to check
   const HEARD = 0.35;          // a bar this full is a note, not the noise of the room
-  const HEADPHONES = "Wear headphones if you can, so the mic hears your guitar and not the song.";
+  const HEADPHONES = "Use headphones, so the mic doesn’t pick up the song.";
 
   let now = null;              // everything about the setup that is open, or null
 
@@ -53,12 +53,12 @@ const Setup = (() => {
     return !latest.error;
   }
 
-  // ---------------- Which one is your guitar? ----------------
+  // ---------------- Guitar input ----------------
 
   async function goToInputs(me) {
     Object.assign(me, { step: "input", inputs: null, error: null, rows: [], draw: () => drawInputs(me) });
     clearTimeout(me.timer);
-    Places.update({ title: "Which one is your guitar?" });
+    Places.update({ title: "Guitar input" });
     const answer = await ask("inputs_open");
     if (now !== me) return Bridge.call("inputs_close");      // closed while the inputs were starting
     me.error = answer.error || null;
@@ -84,10 +84,10 @@ const Setup = (() => {
     const list = make("div", "inputs", me.rows.map((row) => row.button));
     list.setAttribute("role", "group");
     list.setAttribute("aria-label", "Guitar input");
-    const use = button("btn-glass main", "That’s my guitar", () => pick(me));
+    const use = button("btn-glass main", "Continue", () => pick(me));
     use.disabled = me.picked === null;
     return [
-      make("p", "lead", "Play a few notes. The bar that jumps is your guitar."),
+      make("p", "lead", "Play a few notes and choose the input that moves."),
       list, me.quiet, me.heard,
       make("div", "setup-buttons push-down", [use, lookAgain]),
     ];
@@ -112,9 +112,9 @@ const Setup = (() => {
   function showLevel(row, input) {
     row.level.style.transform = `scaleX(${Math.max(0.03, input.level)})`;
     const words = [];
-    if (!input.works) words.push("Could not be turned on. Another program may be using it.");
-    if (input.is_default) words.push("This computer’s default");
-    if (input.channel > 1) words.push(`Your guitar is in input ${input.channel}`);
+    if (!input.works) words.push("Not available, another program may be using it");
+    if (input.is_default) words.push("Default");
+    if (input.channel > 1) words.push(`Input ${input.channel}`);
     const text = words.join(". ");
     if (row.hint.textContent !== text) row.hint.textContent = text;
   }
@@ -137,7 +137,7 @@ const Setup = (() => {
       if (me.quiet.textContent !== HEADPHONES) me.quiet.textContent = HEADPHONES;
       me.quietSince = performance.now();
     } else if (performance.now() - me.quietSince > QUIET_MS && me.quiet.textContent === HEADPHONES) {
-      me.quiet.textContent = "Apollo can’t hear a guitar yet. Check the cable and turn it up, and check that this computer lets Apollo use the mic.";
+      me.quiet.textContent = "No guitar heard. Check the cable, the volume and the microphone permission.";
     }
   }
 
@@ -167,12 +167,11 @@ const Setup = (() => {
     const isDone = typeof check?.latency_ms === "number";
     const start = (style, name) => keyed(button(style, name, () => startClicks(me)), "start");
     const leave = (style, name) => keyed(button(style, name, (b) => me.then(b)), "leave");
-    let buttons = [start("btn-glass main", check ? "Try again" : "Start the clicks"), leave("btn-glass", "Skip this")];
+    let buttons = [start("btn-glass main", check ? "Try again" : "Start"), leave("btn-glass", "Skip")];
     if (isRunning) buttons = [button("btn-glass main", "Stop", () => stopClicks(me))];
-    else if (isDone) buttons = [leave("btn-glass main", me.thenName), start("btn-glass", "Do it again")];
+    else if (isDone) buttons = [leave("btn-glass main", me.thenName), start("btn-glass", "Try again")];
     return [
       words, beats,
-      make("p", "setup-note", "Each box is one click. The thin line is the click, and the thick one is you."),
       make("div", "setup-buttons push-down", buttons),
     ];
   }
@@ -180,11 +179,11 @@ const Setup = (() => {
   function timingWords({ check, isRunning }) {
     const failed = check?.error || check?.problem;
     if (failed && !isRunning) return failed;
-    if (typeof check?.latency_ms !== "number") return `You’ll hear ${CLICKS} clicks. Play any note on each one.`;
+    if (typeof check?.latency_ms !== "number") return `Play a note on each of the ${CLICKS} clicks.`;
     const ms = check.latency_ms;
-    if (ms === 0) return "Your notes reach Apollo right on time, so there is nothing to correct.";
-    if (ms < 0) return `Your notes reach Apollo ${-ms} ms early. Apollo now corrects for it.`;
-    return `Your notes reach Apollo ${ms} ms late. That’s your computer, not you, and Apollo now corrects for it.`;
+    if (ms === 0) return "No delay found.";
+    if (ms < 0) return `Notes arrive ${-ms} ms early. This is now corrected.`;
+    return `Notes arrive ${ms} ms late. This is now corrected.`;
   }
 
   // late_ms is counted from the click, and a box is as wide as the time between two clicks

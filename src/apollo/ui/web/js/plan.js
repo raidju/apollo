@@ -17,7 +17,7 @@ const PlanScreen = (() => {
 
   function note() {
     const { parts, minutes } = Home.plan();
-    return parts.length ? `${count(parts.length, "part")}, about ${minutes} minutes` : "";
+    return parts.length ? `${count(parts.length, "part")}, ${minutes} min` : "";
   }
 
   function draw() {
@@ -25,10 +25,10 @@ const PlanScreen = (() => {
     const adding = Home.worthAdding();
     return [
       parts.length ? list(parts.map((part, i) => planRow(part, i, parts.length)))
-        : make("p", "lead", isMine ? "Your plan is empty. Add parts from an open song, or let Apollo pick." : "Nothing to plan yet. Once a song is ready, Apollo picks what to work on."),
+        : make("p", "lead", isMine ? "Your plan is empty" : "No songs ready yet"),
       adding.length ? make("h3", "", "Suggested") : null,
       adding.length ? list(adding.map(addRow)) : null,
-      isMine ? make("div", "row", button("btn-glass", "Let Apollo pick", () => Home.changePlan("plan_reset"))) : null,
+      isMine ? make("div", "row", button("btn-glass", "Use the suggested plan", () => Home.changePlan("plan_reset"))) : null,
       parts.length ? button("btn-glass main wide push-down", "Start the plan", start) : null,
     ];
   }
@@ -43,7 +43,7 @@ const PlanScreen = (() => {
     const down = named(keyed(button("btn-glass square", "↓", () => change("plan_move", 1)), `down ${keyOf(part)}`), `Move ${name} down`);
     up.disabled = i === 0;
     down.disabled = i === howMany - 1;
-    row.append(make("span", "quiet", "6 min"), up, down, named(button("btn-glass", "Remove", () => change("plan_remove")), `Remove ${name} from the plan`));
+    row.append(up, down, named(button("btn-glass", "Remove", () => change("plan_remove")), `Remove ${name} from the plan`));
     return row;
   }
 
@@ -55,7 +55,7 @@ const PlanScreen = (() => {
 
   function bestText(part) {
     if (part.best_hit_pct === null) return "Not played yet";
-    return `Best score ${percent(part.best_hit_pct)}${easier(part) && `, ${easier(part)}`}`;
+    return `${percent(part.best_hit_pct)} ${easier(part)}`.trim();
   }
 
   function partRow(part, text) {
