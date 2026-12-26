@@ -327,9 +327,10 @@ const Launch = (() => {
       const pullBack = Math.sin(between(exit, 0, 0.4) * Math.PI) * 60;
       for (let i = 6; i > 0; i--) {
         const tail = i * 200 * Math.min(1, exit ** 3 * 5);
-        drawName(scene, i % 2 ? color : BLUE, x - tail, 0, { alpha: 0.14 * (7 - i) * Math.min(1, exit * 3) });
+        drawName(scene, color, x - tail, 0, { alpha: 0.06 * (7 - i) * Math.min(1, exit * 3) });   // faint and one color, so it doesn't flash
       }
-      drawName(scene, INK, x - pullBack, 0);
+      // It fades as it speeds up, because bright letters racing past flash too
+      drawName(scene, INK, x - pullBack, 0, { alpha: 1 - 0.9 * between(exit, 0.3, 0.55) });
     },
 
     ...makeEarnedLaunches({
