@@ -6,6 +6,8 @@
 //   #no-songs    before the first song
 //   #hands-free  practice that waits for the player
 //   #ask         recording was never asked about
+//   #new-guitar  the guitar was never set up
+//   #no-input    nothing is plugged in
 // =====================================================================
 
 const Fake = (() => {
@@ -71,9 +73,11 @@ const Fake = (() => {
     ];
   }
 
+  const isNewGuitar = ["#new-guitar", "#no-songs", "#no-input"].includes(location.hash);
   const fakeSettings = {
     launch: "rows", launch_turns: false, launches: ["rows", "slice", "roll", "letters", "echo", "wave"],
     skip_launch: false, still_background: false, letter_keys: true, latency_ms: 40,
+    guitar_input: isNewGuitar ? "" : "Guitar interface", guitar_channel: 1, guitar_asked: !isNewGuitar,
     recording_asked: location.hash !== "#ask", record_practice: location.hash !== "#ask", slow_down_offered: false,
     hands_free: location.hash === "#hands-free", start_on_first_note: true, wait_when_stopped: true, go_back_on_misses: true, slow_down: true,
     songs_folder: "C:\\Users\\you\\Apollo\\songs",
@@ -190,7 +194,52 @@ const Fake = (() => {
     Object.assign(p, { grades: {}, song_time_s: p.start_s - 1, state: "waiting", readyAt: Date.now() + 1500 });
   }
 
+  // ---------------- Guitar setup ----------------
+  // Someone strums the interface every 1.7 seconds. The first timing check goes well,
+  // and the second one hears too little.
+  const CLICK_MS = 800;
+  let timing = null;           // when the clicks started
+  let timingChecks = 0;
+
+  function fakeInputs() {
+    const sinceStrum = ((Date.now() - started) % 1700) / 1700;
+    return [
+      { name: "Guitar interface", is_default: false, level: 0.9 * (1 - sinceStrum) ** 2, channel: 1, works: true },
+      { name: "Laptop microphone", is_default: true, level: 0.08 * Math.random(), channel: 1, works: true },
+      { name: "Webcam microphone", is_default: false, level: 0, channel: 1, works: false },
+    ];
+  }
+
+  function timingStatus() {
+    if (timing === null) return null;
+    const passed = Date.now() - timing - 1500;
+    const clicks = Math.max(0, Math.min(8, Math.floor(passed / CLICK_MS) + 1));
+    const isGood = timingChecks % 2 === 1;
+    const finished = passed > 8 * CLICK_MS;
+    const late = [null, 61, 38, 45, 42, 30, 47, 41];
+    if (finished && isGood) fakeSettings.latency_ms = 42;
+    return {
+      finished, clicks, late_ms: late.map((ms, i) => (i < clicks && (isGood || i % 4 === 1) ? ms : null)), gap_ms: CLICK_MS,
+      latency_ms: finished && isGood ? 42 : null, error: null,
+      problem: finished && !isGood ? "Apollo heard a note on 2 of the 8 clicks. Turn your guitar up, or check that you picked the right input." : null,
+    };
+  }
+
   const Fake = {
+    inputs_open() {
+      if (location.hash === "#no-input") return { error: "Apollo can't find any input. Plug in your guitar or a mic, then press Look again." };
+      return Fake.inputs_levels();
+    },
+    inputs_levels() { return { inputs: fakeInputs() }; },
+    inputs_pick(name) { return Fake.save_settings({ guitar_input: name, guitar_asked: true }); },
+    inputs_close() { return null; },
+    timing_start() {
+      timing = Date.now();
+      timingChecks++;
+      return timingStatus();
+    },
+    timing_status() { return timingStatus(); },
+    timing_stop() { timing = null; return null; },
     home() {
       const songs = fakeSongs();
       const parts = planParts();

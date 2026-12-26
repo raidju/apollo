@@ -30,6 +30,7 @@ const Practice = (() => {
 
   async function start(song, place, source, { fromPlan = false, chordMode = null } = {}) {
     if (run) return;
+    if (Setup.askFirst((b) => start(song, place, b, { fromPlan, chordMode }))) return;
     const me = run = {
       song, fromPlan,
       place: place || { name: "Whole song" },

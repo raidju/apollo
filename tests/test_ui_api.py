@@ -39,10 +39,6 @@ def test_list_songs_returns_a_summary(tmp_path) -> None:
     assert songs[0]["status"] == "prepping"
 
 
-def test_planned_methods_say_when(tmp_path) -> None:
-    assert Api(tmp_path).run_calibration() == {"planned": "Jan 11 to 14"}
-
-
 def test_tuner_reading_from_a_frame() -> None:
     t = np.arange(FRAME_SIZE) / SAMPLE_RATE
     frame = np.sin(2 * math.pi * 110.0 * t).astype(np.float32)  # A2, the A string

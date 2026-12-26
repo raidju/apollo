@@ -27,6 +27,8 @@ from typing import Any, BinaryIO
 import numpy as np
 import soundfile
 
+from apollo.guitar_input import GuitarInput, InputNotFoundError, find_input
+
 # 2048 samples is about 46 ms at 44.1 kHz: long enough to hold two cycles of
 # low E (82 Hz), which the pitch detector needs.
 FRAME_SIZE = 2048
@@ -106,6 +108,7 @@ def _open_stream(
     on_audio: Any,
     on_finished: Any,
     recording: np.ndarray | None,
+    guitar_input: GuitarInput | None,
 ) -> tuple[Any, float, float]:
     """Open the audio device. Return (stream, input delay, output delay) in seconds.
 
@@ -123,8 +126,18 @@ def _open_stream(
         "finished_callback": on_finished,
     }
     if recording is None:
+        chosen = guitar_input or GuitarInput()
+        device = find_input(chosen)
+
+        def on_audio_from_input(recorded, *rest) -> None:
+            """Hand over the sound with the guitar's channel first."""
+            on_audio(recorded[:, chosen.channel - 1 :], *rest)
+
         stream = sounddevice.Stream(
-            channels=(1, channels), callback=on_audio, **options
+            device=(device, None),  # None is the computer's default
+            channels=(chosen.channel, channels),
+            callback=on_audio if chosen.channel == 1 else on_audio_from_input,
+            **options,
         )
         return stream, *stream.latency
 
@@ -134,6 +147,16 @@ def _open_stream(
     )
     # The guitar and the song leave together, so there is no round trip to take out.
     return stream, -stream.latency, stream.latency
+
+
+def why_no_sound(problem: Exception) -> str:
+    """What to tell the player when the audio device could not be opened."""
+    if isinstance(problem, InputNotFoundError):
+        return str(problem)
+    return (
+        "Could not start the audio. Check that a mic or interface and "
+        f"headphones are connected and allowed. ({problem})"
+    )
 
 
 # Keep recording this long after the track ends. Leaves room for the last note
@@ -148,10 +171,17 @@ class PlayAndRecord:
     the song ends, and stop() ends it early.
 
     recording is a guitar to use in place of the mic, starting when the track does.
+    guitar_input is the input to record, or None for the computer's default.
     """
 
-    def __init__(self, backing_path: Path, recording: np.ndarray | None = None) -> None:
+    def __init__(
+        self,
+        backing_path: Path,
+        recording: np.ndarray | None = None,
+        guitar_input: GuitarInput | None = None,
+    ) -> None:
         self._recording = recording
+        self._guitar_input = guitar_input
         self._backing, self.sample_rate = soundfile.read(
             str(backing_path), dtype="float32", always_2d=True
         )
@@ -178,6 +208,7 @@ class PlayAndRecord:
             self._on_audio,
             self._on_finished,
             self._recording,
+            self._guitar_input,
         )
         self._round_trip_s = input_delay_s + self._output_delay_s
         extra_s = self._round_trip_s + TAIL_S
@@ -257,12 +288,18 @@ class PlayOnCue:
     stop() is called, and play() and go_quiet() can be called at any time.
 
     recording is a guitar to use in place of the mic. It plays from start() on.
+    guitar_input is the input to record, or None for the computer's default.
     """
 
     def __init__(
-        self, sample_rate: int, channels: int, recording: np.ndarray | None = None
+        self,
+        sample_rate: int,
+        channels: int,
+        recording: np.ndarray | None = None,
+        guitar_input: GuitarInput | None = None,
     ) -> None:
         self._recording = recording
+        self._guitar_input = guitar_input
         self.sample_rate = sample_rate
         self.channels = channels
         self.error: str | None = None
@@ -288,6 +325,7 @@ class PlayOnCue:
             self._on_audio,
             self._on_finished,
             self._recording,
+            self._guitar_input,
         )
         self.round_trip_s = input_delay_s + self._output_delay_s
         try:
