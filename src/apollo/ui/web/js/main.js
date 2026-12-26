@@ -64,7 +64,8 @@ const App = (() => {
   // The Apollo logo always goes home
   $("homePill").addEventListener("click", () => (Practice.isOpen() ? Practice.finish().then(Places.back) : Places.back()));
 
-  document.fonts.ready.then(async () => {
+  // The background measures its words, so every font has to be there first
+  Promise.allSettled([...document.fonts].map((font) => font.load())).then(async () => {
     Background.start();
     Edges.draw();
     await Home.refresh().catch(() => {});   // the window must open even if the songs fail to load

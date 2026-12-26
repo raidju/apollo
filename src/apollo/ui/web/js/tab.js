@@ -15,6 +15,7 @@ const Tab = (() => {
   // Sizes in units (see --u in tokens.css)
   const UNITS_PER_S = 260;     // how far apart two notes a second apart are
   const LINE_AT = 340;         // where the line is, from the left
+  const LINE_GLOW = 40;        // how far its glow reaches to each side
   const NOTE_W = 46;
   const NOTE_W_MIN = 22;       // fast notes on one string get narrower boxes
   const NOTE_H = 38;
@@ -40,6 +41,7 @@ const Tab = (() => {
   let dragged = () => {};
   let started = () => {};
   const colors = {};
+  const line = document.createElement("canvas");   // the glowing line, drawn once
 
   function open(chart, part, { onDragStart, onDrag }) {
     strings = chart.tuning.length;
@@ -75,6 +77,19 @@ const Tab = (() => {
     canvas.width = box.width * devicePixelRatio;
     canvas.height = box.height * devicePixelRatio;
     unit = document.querySelector(".unit").getBoundingClientRect().width / 100;
+    drawLine();
+  }
+
+  // Blurring the glow again for every frame would be slow
+  function drawLine() {
+    const scale = devicePixelRatio * unit;
+    line.width = 2 * LINE_GLOW * scale;
+    line.height = canvas.height;
+    const p = line.getContext("2d");
+    p.shadowColor = p.fillStyle = colors["--rush"];
+    p.shadowBlur = 18 * unit;
+    // Drawn taller than the picture, so the glow doesn't fade at its ends
+    p.fillRect((LINE_GLOW - 2) * scale, -line.height, 4 * scale, 3 * line.height);
   }
 
   const xOf = (time_s) => LINE_AT + (time_s - time) * UNITS_PER_S;
@@ -115,11 +130,7 @@ const Tab = (() => {
     }
 
     // The line, and then the notes over it
-    pen.save();
-    pen.shadowColor = pen.fillStyle = colors["--rush"];
-    pen.shadowBlur = 18 * unit;
-    pen.fillRect(LINE_AT - 2, 0, 4, height);
-    pen.restore();
+    pen.drawImage(line, LINE_AT - LINE_GLOW, 0, 2 * LINE_GLOW, height);
 
     pen.textAlign = "center";
     pen.textBaseline = "middle";
