@@ -29,12 +29,12 @@ def place_name(parts: list[dict], start_s: float, end_s: float) -> str:
     part = part_at(parts, start_s, end_s)
     if part is not None:
         return part["name"]
-    if _is_whole_song(parts, start_s, end_s):
+    if is_whole_song(parts, start_s, end_s):
         return WHOLE_SONG
     return f"{_clock_time(start_s)} to {_clock_time(end_s)}"
 
 
-def _is_whole_song(parts: list[dict], start_s: float, end_s: float) -> bool:
+def is_whole_song(parts: list[dict], start_s: float, end_s: float) -> bool:
     """True when a section covers every part of the song."""
     if not parts:
         return False
@@ -141,7 +141,7 @@ def _scored_runs(parts: list[dict], data: dict) -> dict:
         run
         for run in data["runs"]
         if part_at(parts, run["start_s"], run["end_s"]) is not None
-        or _is_whole_song(parts, run["start_s"], run["end_s"])
+        or is_whole_song(parts, run["start_s"], run["end_s"])
     ]
     return {**data, "runs": runs}
 

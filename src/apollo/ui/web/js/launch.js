@@ -1,9 +1,10 @@
 // =====================================================================
-// launch.js: what plays when you start a song. There are three, all with
-// the song's name on the slant of the background pole:
+// launch.js: what plays when you start a song. Everyone has three, all
+// with the song's name on the slant of the background pole:
 //   rows    the name repeats in rows that run both ways, then slide apart
 //   slice   the name is cut up, locks back together, and the window splits
 //   roll    the name rolls like a barber pole, then shoots off
+// Achievements open 11 more, which are in launches-earned.js.
 //
 //   Launch.choose("slice")   use this one from now on, and save the choice
 //   Launch.takeTurns(true)   a different one each time, and save the choice
@@ -35,6 +36,7 @@ const Launch = (() => {
 
   let chosen = "rows";
   let turns = false;           // play a different one each time
+  let unlocked = [chosen];     // the ones the player can pick, for taking turns
   let next = chosen;           // the one that plays next
   let playing = null;          // { skip } while a launch plays
 
@@ -89,7 +91,14 @@ const Launch = (() => {
       }
       return looks.get(key);
     }
-    return { size, width, look };
+    // Where each letter starts and ends, counted from the middle of the name
+    const letters = [];
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] === " ") continue;
+      const edge = (length) => pen.measureText(text.slice(0, length)).width - width / 2;
+      letters.push({ left: edge(i), right: edge(i + 1) });
+    }
+    return { size, width, letters, look };
   }
 
   // Draw the name with its middle at x, y. `squash` flattens it, for the roll.
@@ -318,6 +327,11 @@ const Launch = (() => {
       }
       drawName(scene, INK, x - pullBack, 0);
     },
+
+    ...makeEarnedLaunches({
+      INK, BLUE, PANES, MARGIN,
+      between, slowDown, slowBothEnds, overshoot, drawName, drawPane,
+    }),
   };
 
   // ---------------- Playing one ----------------
@@ -362,8 +376,7 @@ const Launch = (() => {
     return new Promise((resolve) => {
       const scene = makeScene(next, title, color, from);
       if (turns) {
-        const names = Object.keys(LAUNCHES);
-        next = names[(names.indexOf(next) + 1) % names.length];
+        next = unlocked[(unlocked.indexOf(next) + 1) % unlocked.length];
       }
       const started = performance.now();
       let covered = false;
@@ -408,10 +421,12 @@ const Launch = (() => {
     scene.remove();
   }
 
-  // Use the saved choices, without saving anything
+  // Use the saved choices, without saving anything. Do this again after an
+  // achievement opens a launch, so it joins in when they take turns.
   function use(settings) {
     if (settings.launch in LAUNCHES) chosen = next = settings.launch;
     turns = Boolean(settings.launch_turns);
+    unlocked = settings.launches.filter((name) => name in LAUNCHES);
   }
 
   // These two give back the settings, or { error } if they couldn't be saved.

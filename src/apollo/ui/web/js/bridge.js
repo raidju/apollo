@@ -80,7 +80,21 @@ const Bridge = (() => {
     ];
   }
 
-  const fakeSettings = { launch: "rows", launch_turns: false, launches: ["rows", "slice", "roll"] };
+  const fakeSettings = { launch: "rows", launch_turns: false, launches: ["rows", "slice", "roll", "letters", "echo", "wave"] };
+
+  // Three earned, one of them new, and two that are part of the way
+  const fakeAchievements = [
+    ["First take", "Play any part of a song to the end.", "letters", "Letters drop", 1, 1],
+    ["Clean part", "Play one whole part clean, at any speed.", "line", "Line", 0, 1],
+    ["Three songs", "Practice three different songs.", "echo", "Echo", 3, 3],
+    ["Every part", "Get every part of one song clean.", "stretch", "Stretch", 4, 6],
+    ["Five days", "Practice on 5 different days.", "wave", "Wave", 5, 5],
+    ["Two hours", "Practice for two hours in all.", "zoom", "Fly through", 75, 120],
+  ].map(([name, how, launch, launch_name, have, need]) => ({
+    id: name.toLowerCase().replaceAll(" ", "_"), name, how, launch, launch_name, have, need,
+    earned_at: have === need ? "2026-12-26T16:05:00-07:00" : null,
+    is_new: name === "Five days",
+  }));
 
   const Fake = {
     home() {
@@ -98,6 +112,16 @@ const Bridge = (() => {
     song_status(id) { return Fake.list_songs().find((s) => s.id === id); },
     import_song() { return { planned: "In the real app this opens the file picker" }; },
     retry_prep() { return { planned: "In the real app this preps the song again" }; },
+    list_achievements() {
+      const open = ["Rows", "Slice", "Roll"].map((name) => ({
+        id: name.toLowerCase(), name, unlocked: true, unlocked_by: null,
+      }));
+      const earned = fakeAchievements.map((a) => ({
+        id: a.launch, name: a.launch_name, unlocked: a.earned_at !== null, unlocked_by: a.name,
+      }));
+      return { achievements: fakeAchievements, launches: [...open, ...earned] };
+    },
+    achievements_seen() { fakeAchievements.forEach((a) => { a.is_new = false; }); return null; },
     get_settings() { return { ...fakeSettings }; },
     save_settings(changes) { return { ...Object.assign(fakeSettings, changes) }; },
     tuner_start() { return { error: null }; },

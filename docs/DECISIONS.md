@@ -13,3 +13,4 @@ One line per decision: date — decision — why.
 - 2026-12-23 — after hands-free practice slows down for a hard part, one clean pass brings the player's speed back the next time it waits — otherwise one hard part leaves the rest of the song slow
 - 2026-12-23 — each song keeps its 5 newest practice recordings, plus any the player stars — a good run is never lost by forgetting to press Record, and looping can't fill the disk
 - 2026-12-24 — Apollo offers to slow down once ever, and after that the player presses the Slow down button — asking again and again would get in the way
+- 2026-12-25 — achievements open extra launch animations, and never practice features; Rows, Slice and Roll are open to everyone — nobody has to earn something they need to practice

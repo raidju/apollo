@@ -143,6 +143,7 @@ The owner looks after a module and can explain how it works. The reviewer checks
 | parts | Splits a song into parts, renaming, the player's own parts. Plain Python, no audio | _name_ | _name_ |
 | practice | Choosing a section, song time to clip time, saved lessons. Plain Python, no audio | _name_ | _name_ |
 | history | Remembers how every practice run went, and works out best scores, the last run, and accuracy by day. Plain Python | _name_ | _name_ |
+| achievements | What the player has done in practice, and which launch each one opens. Worked out from the history. Plain Python | _name_ | _name_ |
 | trouble | Finds the few seconds of a run that went worst, ready to loop. Plain Python | _name_ | _name_ |
 | stretch | Slows the backing track with the pitch kept, and cuts practice clips from it | _name_ | _name_ |
 | live_practice | Runs L2 to L5 for one live run and gives the ui the song time and score | _name_ | _name_ |
@@ -180,6 +181,7 @@ These shapes are fixed. Change one only through a PR that updates this file and 
 ### Song folder (`store`)
 
 ```
+songs/achievements.json  what the player has earned, over all songs
 songs/<song_id>/
   song.json              title, length, which prep steps are done
   mix.wav                full song, 44.1 kHz stereo
@@ -270,6 +272,21 @@ After saving a run, `history.faster_speed_offer(data, notes)` gives the speed to
 `history.is_struggling(data, notes)` is true after two rough runs in a row at the same speed. `trouble.find_trouble_spot(notes, section, runs)` gives the few seconds of a section that went worst the last time they were played, or `None`. It needs 3 notes missed in a row, or 6 strums, because Apollo sometimes misses a note that was played right.
 
 A song's score on its poster only counts runs of a part or of the whole song. A few seconds the player picked to loop are left out until they are saved as a part, so practicing a hard bit never pulls the score down.
+
+### Achievements (`achievements` → `ui`)
+
+```json
+{
+  "schema_version": 1,
+  "earned": {"first_take": {"earned_at": "2026-12-26T16:05:00-07:00", "seen": true}}
+}
+```
+
+Everything is worked out from the saved runs, and nothing is counted during practice. Only what was earned is saved, so an achievement is never lost, even when its song is deleted. `earned_at` is the time of the run that did it. `seen` is false until the player has been told.
+
+A run is clean by the same rule as for the faster speed offer: finished, not `waited`, and 85% of the notes hit, or down to 70% for chords. The section also needs at least 8 notes.
+
+Each achievement opens one launch, the animation that plays when a song opens. `rows`, `slice`, and `roll` are open from the start. The list is `ACHIEVEMENTS` in `achievements.py`. To add one, write a function that gives back the dates that count, and add a line to the list. Never change an `id`, because it is saved. Its launch also needs a drawing in `ui/web/js/launches-earned.js` and its name in `settings.LAUNCHES`. `save_settings` refuses a launch that is still locked, and `launches` in the settings lists only the unlocked ones.
 
 ### Recorded runs (`takes` → `listen_back`, `ui`)
 
@@ -367,7 +384,9 @@ Each one is `await pywebview.api.NAME(...)` in the page. Times are song time. If
 | `star_take(song_id, take_id, starred)`, `delete_take(song_id, take_id)` | The updated song |
 | `listen_open(song_id, take_id, way_to_listen)`, `listen_status()` | `state` (`loading`, `playing`, `paused`, `finished`, or `stopped`), `time_s`, `duration_s`, `way_to_listen`, `error` |
 | `listen_do(action, value)`, `listen_close()` | Actions: `play`, `pause`, `seek` (to a second), `listen_to` (another way, from the same moment) |
-| `get_settings()`, `save_settings(changes)` | The settings, plus the speeds, chord settings and launches to pick from |
+| `list_achievements()` | `achievements` and `launches`. An achievement has `name`, `how` (to earn it), `launch` and `launch_name`, `have` and `need` (3 of 5 days), `earned_at` or `null`, and `is_new`. A launch has `id`, `name`, `unlocked`, and `unlocked_by`, the name of its achievement |
+| `achievements_seen()` | Nothing. Call it once the new ones have been shown, on the results and never during practice |
+| `get_settings()`, `save_settings(changes)` | The settings, plus the speeds, chord settings and unlocked launches to pick from |
 
 `continue` and `next_up` can be passed to `practice_open` as the options, as they are. `next_up` is the first part with a best score under 80%. Show `best_speed_pct` and `best_chord_mode` next to a best score, because it can come from an easier run.
 

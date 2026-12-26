@@ -107,6 +107,10 @@ class SongStore:
         """Where a run is recorded until save_take gives it a number."""
         return self.song_dir(song_id) / "takes" / "new.wav"
 
+    def achievements_path(self) -> pathlib.Path:
+        """What the player has earned, over all songs."""
+        return self.root / "achievements.json"
+
     # ── JSON read/write ────────────────────────────────────────────────
 
     def read_song(self, song_id: str) -> dict[str, Any]:
@@ -172,6 +176,17 @@ class SongStore:
         with self.lock:
             data = history.add_run(self.read_history(song_id), run)
             self._atomic_write(self.history_path(song_id), data)
+
+    def read_achievements(self) -> dict[str, Any]:
+        """What the player has earned. Before the first one, nothing."""
+        path = self.achievements_path()
+        if not path.exists():
+            return {"schema_version": SCHEMA_VERSION, "earned": {}}
+        return self._read_json(path)
+
+    def write_achievements(self, data: dict[str, Any]) -> None:
+        """Save everything the player has earned."""
+        self._atomic_write(self.achievements_path(), data)
 
     def read_takes(self, song_id: str) -> dict[str, Any]:
         """The song's saved recordings. A song without any gives an empty list."""

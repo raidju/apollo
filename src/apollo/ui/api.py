@@ -29,12 +29,21 @@ from typing import Any
 
 import soundfile
 
-from apollo import chords, history, jobs, library, overview, parts, practice
+from apollo import (
+    achievements,
+    chords,
+    history,
+    jobs,
+    library,
+    overview,
+    parts,
+    practice,
+)
 from apollo.live_tuner import LiveTuner
 from apollo.practice import Section
 from apollo.session import FINISHED, TARGET, PracticeSession
 from apollo.settings import LAUNCHES, clamp_latency, load_settings, save_settings
-from apollo.store import SchemaError, SongStore
+from apollo.store import SCHEMA_VERSION, SchemaError, SongStore
 from apollo.take_player import TakePlayer
 from apollo.tuning import retune_message
 
@@ -491,6 +500,54 @@ class Api:
         """The latest note and cents, or None when nothing clear is playing."""
         return self._tuner.reading()
 
+    # ── Achievements ─────────────────────────────────────────────────
+
+    @_explain_problems
+    def list_achievements(self) -> dict[str, Any]:
+        """Every achievement and every launch, with what has been earned so far."""
+        songs = self._practiced_songs()
+        with self._store.lock:
+            before = self._read_achievements()
+            data = achievements.update(before, songs)
+            if data != before:
+                self._store.write_achievements(data)
+        return {
+            "achievements": achievements.rows(data, songs),
+            "launches": achievements.launches(data),
+        }
+
+    @_explain_problems
+    def achievements_seen(self) -> None:
+        """The player has been told about the new ones, so they stop being new."""
+        with self._store.lock:
+            data = self._read_achievements()
+            self._store.write_achievements(achievements.mark_seen(data))
+
+    def _read_achievements(self) -> dict[str, Any]:
+        """What was earned. A damaged file is worked out again from the history."""
+        try:
+            data = self._store.read_achievements()
+            if achievements.is_valid(data):
+                return data
+        except ValueError:
+            pass
+        return {"schema_version": SCHEMA_VERSION, "earned": {}}
+
+    def _practiced_songs(self) -> list[achievements.SongPractice]:
+        """The saved practice of every song that has been played."""
+        songs = []
+        for sleeve in self.list_songs():
+            files = self._practice_files(sleeve)
+            runs = files["history"]["runs"]
+            if not runs:
+                continue
+            try:
+                chart = self._store.read_chart(sleeve["id"], TARGET)
+            except (OSError, ValueError):
+                chart = None
+            songs.append(achievements.SongPractice(runs, files["parts"], chart))
+        return songs
+
     # ── Settings ─────────────────────────────────────────────────────
 
     def get_settings(self) -> dict[str, Any]:
@@ -499,7 +556,7 @@ class Api:
             **asdict(load_settings(self._settings_path)),
             "speeds_pct": list(practice.SPEEDS_PCT),
             "chord_modes": list(chords.CHORD_MODES),
-            "launches": list(LAUNCHES),
+            "launches": achievements.unlocked_launches(self._read_achievements()),
         }
 
     @_explain_problems
@@ -525,6 +582,9 @@ class Api:
             if "launch" in changes:
                 if changes["launch"] not in LAUNCHES:
                     raise ValueError("There is no launch with that name.")
+                open_now = achievements.unlocked_launches(self._read_achievements())
+                if changes["launch"] not in open_now:
+                    raise ValueError("That launch isn't unlocked yet.")
                 settings.launch = changes["launch"]
             save_settings(settings, self._settings_path)
         return self.get_settings()
