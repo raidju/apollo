@@ -47,7 +47,7 @@ Steps 1 to 3 happen once per song and take a few minutes. [docs/ARCHITECTURE.md]
 
 ### Libraries we use
 
-Demucs and Basic Pitch are trained models made by other people.
+Demucs and Basic Pitch are trained models made by other people. [CREDITS.md](CREDITS.md) lists everything we use and its license.
 
 | Library | What it does |
 | --- | --- |

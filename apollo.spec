@@ -2,7 +2,7 @@
 # Build: uv run pyinstaller apollo.spec --distpath launch
 # Output: launch/Apollo.exe  (single file, no console window)
 
-from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, copy_metadata
 
 # imageio-ffmpeg bundles its own ffmpeg binary — it must travel with the exe.
 datas = collect_data_files("imageio_ffmpeg")
@@ -10,6 +10,11 @@ datas = collect_data_files("imageio_ffmpeg")
 # librosa ships a small set of audio example files; include them so it
 # initialises cleanly even though the app does not use them directly.
 datas += collect_data_files("librosa")
+
+# Credits, then the license each library came with. Apollo's own details are
+# left out: they hold the builder's folder path.
+datas += [("CREDITS.md", "."), ("licenses", "licenses")]
+datas += [d for d in copy_metadata("apollo", recursive=True) if not d[1].startswith("apollo-")]
 
 a = Analysis(
     ["launcher.py"],
