@@ -5,6 +5,8 @@ Everything given back has to be plain data, because it is sent to the page as JS
 
 import inspect
 import json
+import threading
+import time
 
 import pytest
 from test_live_practice import wait_until
@@ -19,6 +21,7 @@ from test_session import (  # noqa: F401
 )
 from test_ui_api import write_song
 
+from apollo.session import PracticeSession
 from apollo.settings import SWITCHES, Settings, load_settings
 from apollo.ui.api import Api
 
@@ -110,8 +113,18 @@ def test_what_continue_gives_can_be_opened_as_it_is(api, sound_card) -> None:
     assert len(api.song(SONG)["accuracy_by_day"]) == 1
 
 
-def test_a_damaged_history_does_not_hide_the_songs(api, store) -> None:
-    store.history_path(SONG).write_text("{half a fi")
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{half a fi",
+        "[]",
+        '{"schema_version": 1}',
+        '{"schema_version": 1, "runs": [{}], "takes": [{}]}',
+    ],
+)
+def test_a_damaged_history_does_not_hide_the_songs(api, store, text) -> None:
+    store.history_path(SONG).write_text(text)
+    store.takes_path(SONG).write_text(text)
     assert len(api.home()["songs"]) == 2
     assert api.song(SONG)["score_pct"] is None
 
@@ -324,3 +337,61 @@ def test_the_offer_to_slow_down_is_made_once_ever(api, sound_card, monkeypatch) 
     assert api.practice_do("finish")["slower_speed_pct"] is None
     api.save_settings({"slow_down_offered": False})  # to see it again
     assert not api.get_settings()["slow_down_offered"]
+
+
+def test_a_loop_where_nothing_was_played_keeps_the_results(api, sound_card) -> None:
+    """The run before the loop was saved, so leaving the loop still shows it."""
+    practice_once(api, **part_times(api))
+    before = api.practice_results()
+    sound_card.playing_along = False
+    assert not api.practice_loop(1.0, 2.0)["error"]
+    api.practice_do("finish")
+    assert api.practice_results() == before
+
+    api.practice_open(SONG)
+    api.practice_do("finish")
+    assert api.practice_results() is None  # another practice starts with nothing
+
+
+def test_finishing_while_a_loop_opens_ends_the_loop(
+    api, sound_card, monkeypatch
+) -> None:
+    api.practice_open(SONG, part_times(api))
+    opening, carry_on = threading.Event(), threading.Event()
+    looping = PracticeSession.looping
+
+    def loop_slowly(session, from_s, to_s):
+        opening.set()
+        carry_on.wait(10)
+        return looping(session, from_s, to_s)
+
+    monkeypatch.setattr(PracticeSession, "looping", loop_slowly)
+    loop = threading.Thread(target=api.practice_loop, args=(1.0, 2.0))
+    loop.start()
+    assert opening.wait(10)
+    finish = threading.Thread(target=api.practice_do, args=("finish",))
+    finish.start()
+    time.sleep(0.1)  # time for finish to get ahead, if nothing holds it back
+    carry_on.set()
+    loop.join()
+    finish.join()
+    assert api.practice_status()["state"] == "finished"
+
+
+def test_a_removed_song_leaves_the_plan(api) -> None:
+    """Left in, it would take up a place nobody sees when parts are moved."""
+    api.plan_add(SONG, **part_times(api))
+    assert api._saved_plan()
+    api.remove_song(SONG)
+    assert api._saved_plan() == []
+
+
+def test_every_recording_is_deleted_even_with_a_damaged_list(api, store) -> None:
+    for song_id, text in ((SONG, "{half a fi"), ("other", None)):
+        sound = store.take_path(song_id, 1)
+        sound.parent.mkdir(parents=True)
+        sound.write_bytes(b"guitar")
+        if text:
+            store.takes_path(song_id).write_text(text)
+    assert api.delete_every_take() == {"deleted": 2}
+    assert not list(store.root.glob("*/takes/*.wav"))

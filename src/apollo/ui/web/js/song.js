@@ -23,7 +23,7 @@ const SongScreen = (() => {
       id: "song", title: song.title, note: note(), color: colorOf(song), draw,
       onSpace: () => (result ? playAgain() : song.status === "ready" && playNext()),
       onClose: () => { result = null; },
-      buttons: song.status === "ready" ? [Prep.removeButton(song)] : [],
+      buttons: buttons(),
     });
     Home.choose(id);
     await reload();
@@ -38,9 +38,14 @@ const SongScreen = (() => {
   }
 
   function show(latest) {
+    const isChanged = latest.status !== song.status;
     song = latest;
-    Places.update({ note: note() });
+    if (renaming !== null) return;           // drawing now would lose what the player typed
+    Places.update({ note: note(), ...(isChanged ? { buttons: buttons() } : {}) });
   }
+
+  // While a song is prepping, Prep.draw has the button to remove it
+  const buttons = () => (song.status === "ready" ? [Prep.removeButton(song)] : []);
 
   function note() {
     if (song.status !== "ready") return "";

@@ -44,7 +44,7 @@ const Practice = (() => {
     const chart = Bridge.call("get_chart", song.id, me.options.chord_mode || "as_played").catch((err) => ({ error: err.message }));
     await Places.launch(source, { title: song.title, color: Words.colorOf(song) }, () => showStage(me));
     const { error, chart: tab, retune } = await chart;
-    if (run !== me) return;
+    if (run !== me || me.isEnding) return;
     if (error) return showProblem(error);
     me.notes = tab.notes;
     me.chart = tab;
@@ -86,7 +86,7 @@ const Practice = (() => {
   // Asked once, before the first practice ever. Gives back false if the player left instead.
   async function askAboutRecording(me) {
     const settings = await Bridge.call("get_settings").catch(() => ({}));
-    if (run !== me) return false;
+    if (run !== me || me.isEnding) return false;
     me.slowDownShown = Boolean(settings.slow_down_offered);
     if (settings.recording_asked !== false) return true;
     return new Promise((resolve) => {
@@ -107,9 +107,11 @@ const Practice = (() => {
   }
 
   async function begin(me, ask) {
+    if (run !== me || me.isEnding) return;
     me.loadingSince = performance.now();
-    const status = await ask().catch((err) => ({ error: err.message }));
-    if (run !== me) return;
+    me.opening = ask().catch((err) => ({ error: err.message }));   // finish() waits for it
+    const status = await me.opening;
+    if (run !== me || me.isEnding) return;
     if (!status || (status.error && !status.state)) return showProblem(status?.error || "Practice could not start.");
     me.status = null;
     me.hits = 0;
@@ -360,7 +362,9 @@ const Practice = (() => {
     clearTimeout(me.timer);
     me.leaveQuestion?.();
     let best = null;
-    let status = me.status;
+    // Leaving while practice opens has to wait for it, or it would go on with nobody there
+    const opened = await me.opening;
+    let status = opened?.state ? opened : me.status;
     if (status) {
       const saving = setTimeout(() => showWait("saving", "Saving your results", ""), 300);
       status = (await Bridge.call("practice_do", "finish").catch(() => null)) || status;
@@ -374,12 +378,14 @@ const Practice = (() => {
     stage.classList.remove("show");
     Places.leaveStage();
     if (!best) {
-      if (me.status) App.toast("No notes were played, so nothing was saved.");
+      if (status) App.toast("No notes were played, so nothing was saved.");
       return SongScreen.open(me.song.id);
     }
     const { start_s, end_s, speed_pct, chord_mode } = best.run;
-    const isWhole = me.options.start_s === undefined && !status.came_from;
-    const name = status.came_from ? `A loop in ${me.place.name}` : me.place.name;
+    // The best run can be from before or after a loop was picked
+    const isLoop = !Words.isSamePlace(best.run, status.came_from || status);
+    const isWhole = me.options.start_s === undefined && !isLoop;
+    const name = isLoop ? `A loop in ${me.place.name}` : me.place.name;
     SongScreen.open(me.song.id, {
       best, status, fresh, name, notes: me.notes, fromPlan: me.fromPlan,
       place: { name, speed_pct, chord_mode, ...(isWhole ? {} : { start_s, end_s }) },

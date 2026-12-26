@@ -22,6 +22,33 @@ from apollo.parts import make_parts
 
 SCHEMA_VERSION = 1
 
+# What every row in these files needs. Without it, no screen can show the song.
+_PART_NEEDS = {"part_id", "name", "start_s", "end_s"}
+_TAKE_NEEDS = {
+    "take_id",
+    "target",
+    "start_s",
+    "end_s",
+    "played_at",
+    "starred",
+    "hit_pct",
+    "pieces",
+}
+_RUN_NEEDS = {
+    "run_id",
+    "target",
+    "start_s",
+    "end_s",
+    "speed_pct",
+    "chord_mode",
+    "played_at",
+    "finished",
+    "waited",
+    "notes_graded",
+    "hit_pct",
+    "missed_at_s",
+}
+
 # How long to keep trying when another program has a file open.
 _BUSY_WAIT_S = 0.01
 _BUSY_TRIES = 200
@@ -158,7 +185,7 @@ class SongStore:
         with self.lock:
             path = self.parts_path(song_id, target)
             if path.exists():
-                return self._read_json(path)
+                return self._read_rows(path, "parts", _PART_NEEDS)
             notes = self.read_chart(song_id, target)["notes"]
             data = {"schema_version": SCHEMA_VERSION, "parts": make_parts(notes)}
             if data["parts"]:
@@ -174,7 +201,7 @@ class SongStore:
         path = self.history_path(song_id)
         if not path.exists():
             return {"schema_version": SCHEMA_VERSION, "runs": []}
-        return self._read_json(path)
+        return self._read_rows(path, "runs", _RUN_NEEDS)
 
     def add_run(self, song_id: str, run: dict[str, Any]) -> None:
         """Save one practice run (from history.make_run) at the end of the list."""
@@ -221,7 +248,7 @@ class SongStore:
         path = self.takes_path(song_id)
         if not path.exists():
             return {"schema_version": SCHEMA_VERSION, "takes": []}
-        return self._read_json(path)
+        return self._read_rows(path, "takes", _TAKE_NEEDS)
 
     def save_take(self, song_id: str, take: dict[str, Any]) -> int:
         """Keep the run recorded at new_take_path. Returns its number.
@@ -254,11 +281,13 @@ class SongStore:
         """Delete every recording of every song, starred ones too. Returns how many."""
         deleted = 0
         with self.lock:
-            for path in list(self.root.glob("*/takes.json")):
-                song_id = path.parent.name
-                data = self.read_takes(song_id)
-                deleted += len(data["takes"])
-                self._write_takes(song_id, {**data, "takes": []})
+            # Counts the sounds, not the lists, so a damaged list keeps none of them.
+            for song_id in {p.parent.name for p in self.root.glob("*/takes")}:
+                folder = self.song_dir(song_id) / "takes"
+                deleted += len(list(folder.glob("[0-9]*.wav")))
+                self._write_takes(
+                    song_id, {"schema_version": SCHEMA_VERSION, "takes": []}
+                )
             for unfinished in self.root.glob("*/takes/new.wav"):
                 unfinished.unlink(missing_ok=True)
         return deleted
@@ -302,7 +331,21 @@ class SongStore:
                 pass
             raise
 
-    def _check_schema(self, data: dict[str, Any]) -> None:
+    def _read_rows(
+        self, path: pathlib.Path, name: str, needed: set[str]
+    ) -> dict[str, Any]:
+        """Read a file that holds a list of rows, and check that they can be used."""
+        data = self._read_json(path)
+        rows = data.get(name)
+        if not isinstance(rows, list) or not all(
+            isinstance(row, dict) and needed <= row.keys() for row in rows
+        ):
+            raise SchemaError(f"{path.name} doesn't hold a list of {name}")
+        return data
+
+    def _check_schema(self, data: Any) -> None:
+        if not isinstance(data, dict):
+            raise SchemaError("Expected a JSON object")
         """Raise SchemaError if the file was written in a different format."""
         if data.get("schema_version") != SCHEMA_VERSION:
             raise SchemaError(

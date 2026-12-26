@@ -96,6 +96,8 @@ class Api:
         self._settings_path = self._store.root.parent / "settings.json"
         self._tuner = LiveTuner()
         self._practice: PracticeSession | None = None
+        # How it went before the player picked a loop, in case nothing is played in it.
+        self._results_before: dict[str, Any] | None = None
         self._player: TakePlayer | None = None
         # one start or stop of any of those at a time
         self._sound_lock = threading.RLock()
@@ -173,6 +175,7 @@ class Api:
                 job.terminate()
                 job.join()
             self._store.delete_song(song_id)
+            self._forget_planned(song_id)
 
     def _update_jobs(self) -> None:
         """Clear finished preps, and start the next one.
@@ -279,6 +282,14 @@ class Api:
             "tonight": tonight,
             "worth_adding": overview.worth_adding(songs, tonight["parts"]),
         }
+
+    def _forget_planned(self, song_id: str) -> None:
+        """Take a removed song out of the player's plan."""
+        with self._store.lock:
+            saved = self._saved_plan() or []
+            kept = [entry for entry in saved if entry["song_id"] != song_id]
+            if kept != saved:
+                self._store.write_plan(kept)
 
     def _saved_plan(self) -> list[dict[str, Any]] | None:
         """The plan the player made. None if there is none, or if it is damaged."""
@@ -448,6 +459,7 @@ class Api:
         settings = load_settings(self._settings_path)
         with self._sound_lock:
             self._stop_sound()
+            self._results_before = None
             self._practice = PracticeSession(
                 self._store,
                 song_id,
@@ -475,6 +487,7 @@ class Api:
             if self._practice is None:
                 return None
             self._stop_sound()
+            self._results_before = self.practice_results()
             if from_s is None or to_s is None:
                 self._practice = self._practice.going_back()
             else:
@@ -513,13 +526,21 @@ class Api:
         self, action: str, speed_pct: int | None = None
     ) -> dict[str, Any] | None:
         """play, pause, restart, go_back, slower, faster, set_speed or finish."""
-        if self._practice is not None:
+        if action == "finish":
+            with self._sound_lock:  # a loop may be opening at the same moment
+                if self._practice is not None:
+                    self._practice.finish()
+        elif self._practice is not None:
             self._practice.do(action, speed_pct)
         return self.practice_status()
 
     def practice_results(self) -> dict[str, Any] | None:
-        """The best run of the last practice, for the results. None if there is none."""
-        return self._practice.results() if self._practice else None
+        """The best run of the last practice, for the results. None if there is none.
+
+        After a loop where nothing was played, it is the best run from before it.
+        """
+        results = self._practice.results() if self._practice else None
+        return results or self._results_before
 
     def _is_practicing(self) -> bool:
         """True while practice is open and has not finished."""

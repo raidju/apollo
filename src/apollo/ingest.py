@@ -42,19 +42,12 @@ def ingest(source_path: str | pathlib.Path, store: SongStore) -> str:
 
     # Create the song directory (safe to call again if already exists).
     store.song_dir(song_id).mkdir(parents=True, exist_ok=True)
-
-    mix_path = store.mix_path(song_id)
-    if suffix in _WAV_FORMATS:
-        shutil.copy2(source_path, mix_path)
-    else:
-        convert_to_wav(source_path, mix_path)
-
     try:
-        duration_s = soundfile.info(str(mix_path)).duration
-    except soundfile.LibsndfileError as error:
-        raise ValueError(f"{source_path.name} can't be read as audio") from error
-    if duration_s == 0:
-        raise ValueError(f"{source_path.name} has no sound in it")
+        duration_s = _copy_sound(source_path, store.mix_path(song_id))
+    except (OSError, ValueError):
+        # Don't leave a copy of a file that never became a song.
+        shutil.rmtree(store.song_dir(song_id), ignore_errors=True)
+        raise
 
     # Write the initial song.json with ingest marked done and the rest pending.
     song_data = {
@@ -74,6 +67,34 @@ def ingest(source_path: str | pathlib.Path, store: SongStore) -> str:
     store.write_song(song_id, song_data)
 
     return song_id
+
+
+def _copy_sound(source_path: pathlib.Path, mix_path: pathlib.Path) -> float:
+    """Save the file's sound as mix.wav. Returns its length in seconds."""
+    is_wav = source_path.suffix.lower() in _WAV_FORMATS
+    if not is_wav or _is_surround(source_path):
+        convert_to_wav(source_path, mix_path)
+    else:
+        shutil.copy2(source_path, mix_path)
+
+    try:
+        duration_s = soundfile.info(str(mix_path)).duration
+    except soundfile.LibsndfileError as error:
+        raise ValueError(f"{source_path.name} can't be read as audio") from error
+    if duration_s == 0:
+        raise ValueError(f"{source_path.name} has no sound in it")
+    return duration_s
+
+
+def _is_surround(path: pathlib.Path) -> bool:
+    """True for a WAV with more than two channels.
+
+    The separation only listens to the first two, so it would miss the middle speaker.
+    """
+    try:
+        return soundfile.info(str(path)).channels > 2
+    except soundfile.LibsndfileError:
+        return False
 
 
 def convert_to_wav(
