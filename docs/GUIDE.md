@@ -39,7 +39,7 @@ uv sync --locked --extra ml
 
 > Running plain `uv sync --locked` later removes these packages. If prep stops working after that, run the command above again.
 
-> **This step is required** if you want to prep songs (separate stems, generate charts). Without it, clicking "Prep selected" will fail with a "No module named 'torch'" error.
+> **This step is required** if you want to prep songs (separate stems, generate charts). Without it, preparing a song stops at "Separating the guitar" with an error like "No module named 'yaml'".
 
 ### Download the separation model (once, while online)
 
@@ -49,72 +49,40 @@ The model that splits out the guitar (about 55 MB) isn't part of the install. Do
 uv run python -m apollo.separate --download
 ```
 
-After that, song prep never goes online, so it works with no internet. If you skip this step, the "Split instruments" step fails and `prep.log` shows `Separation model not downloaded`, along with the command above.
+After that, song prep never goes online, so it works with no internet. If you skip this step, the "Separating the guitar" step fails and `prep.log` shows `Separation model not downloaded`, along with the command above.
 
 
 ## Running the app
 
-There are two windows for now. The **preview window** has every step: tuner, songs, and chart. The **new GUI** will replace it, and so far has the home menu and the tuner.
-
-### Preview window
-
-#### Option 1: double-click exe (Windows)
-
-Build it once:
-```powershell
-uv sync --locked
-Get-ChildItem -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
-Remove-Item -Recurse -Force build -ErrorAction SilentlyContinue
-uv run pyinstaller apollo.spec --distpath launch
-```
-
-That produces `launch/Apollo.exe` (~138 MB, single file, no console window). Double-click it to launch. You can move or copy it anywhere — it is self-contained.
-
-> **Prep still needs the ML extras.** The exe bundles everything except torch and Demucs (too large). If you click "Prep selected" and it fails, see [Install the ML dependencies](#install-the-ml-dependencies-required-for-prep).
-
-#### Option 2: run from source
+After [Setup](#setup), open Apollo with:
 
 ```bash
-uv run python -m apollo.dev_gui
-```
-
-Opens the same window directly from the source tree. Use this during development.
-
-### Quick walkthrough of the preview window
-
-1. **Tuner tab** — Click Start, play a note, see the note name and how many cents sharp or flat you are.
-2. **Songs tab** — Click "Import song…" to load a WAV, MP3, or MP4 file. Select it in the list and click "Prep selected" to separate the stems and build the chart. Prep takes a few minutes; see [While prep runs](#while-prep-runs) below.
-3. **Chart tab** — Once prep finishes, click "Open in Chart tab" on the Songs tab. Click "Play backing" to start the backing track and watch the play line move through the chart.
-
-### Demo song
-
-Our demo song is **"Blackbird" by The Beatles**. Use your own copy of the recording. Audio files are never committed, and the `songs/` folder is gitignored. Import it on the Songs tab and prep it like any other song.
-
-### While prep runs
-
-A progress bar appears at the top of the Songs tab with one block per step:
-
-| Step | What it does | How long |
-| --- | --- | --- |
-| Split instruments | Separates the guitar from the rest of the band | The longest step, usually a few minutes |
-| Find notes | Lists every note in the guitar track | Much quicker than splitting |
-| Build chart | Cleans up the notes and picks a string and fret for each | A few seconds |
-
-- The step that's running is blue, with a light stripe sliding across it so you can see the app is still working.
-- Finished steps turn green with a ✓. A failed step turns red with a ✗.
-- The line under the bar says which step is running (for example "Step 1 of 3") and how long prep has been going.
-- When prep ends, it shows the total time or which step failed.
-
-The bar shows which step is running, not a percentage. The prep steps don't report how far along they are, so the bar doesn't guess. You can keep using the Tuner tab while prep runs.
-
-### New GUI (test build)
-
-```bash
-uv sync --locked
 uv run python -m apollo ui
 ```
 
-Opens the new pywebview window. The home menu has your songs on the left, the chosen song along the bottom, and tonight's plan on the right. The screens are plain HTML, CSS and JavaScript in `src/apollo/ui/web/`; the only Python they can call is `src/apollo/ui/api.py`.
+### First practice
+
+1. **Add a song.** Click "Add songs" and pick a file, such as an MP3, WAV, or MP4. Apollo prepares it by itself, which takes a few minutes. See [While a song is prepared](#while-a-song-is-prepared).
+2. **Tune.** Click "Tuner", or press `T`, and play one string at a time. It shows the note and how sharp or flat it is.
+3. **Play.** Choose the song and press "Play", or "All parts" to pick a part, change the chords, or play from the start.
+4. **Set up the guitar.** This opens by itself before the first practice, and later from Settings. Play a few notes and pick the input whose bar jumps. Then play a note on each of 8 clicks, so Apollo can measure this computer's audio delay.
+5. **Choose if Apollo records.** Recording is off until you say yes. You can change it in Settings.
+6. **Finish.** Press `Esc` to stop and see the results. From there you can play again, loop the hardest section, or listen back if the run was recorded.
+
+Wear headphones if you can, so the mic hears the guitar and not the song.
+
+### The screens
+
+| Screen | What it is for |
+| --- | --- |
+| Songs | The home menu: songs on the left, the chosen song along the bottom, and tonight's plan on the right |
+| An open song | Its parts with best scores, accuracy over time, and recordings. Click a part's name to rename it |
+| Practice | The scrolling tab, with speed, pause, restart, and go back. Drag over the tab or press a numbered piece to loop it |
+| Lesson plan | The parts to work on. Apollo picks them until you change the plan |
+| Achievements | What you have earned, and the launch animation each one unlocks |
+| Settings | Guitar input, timing, recording, appearance, hands-free practice, and keyboard shortcuts |
+
+### Keys
 
 | Key | What it does |
 | --- | --- |
@@ -124,11 +92,32 @@ Opens the new pywebview window. The home menu has your songs on the left, the ch
 | `Esc` | Close what is open, or finish practicing |
 | In practice: `Space`, `R`, `←`, `S` | Pause, restart, go back, slow down |
 
-`T`, `R` and `S` can be turned off in Settings. In practice, drag over the tab or press a numbered piece to loop it.
+`T`, `R` and `S` can be turned off in Settings.
 
-To work on the look without Python or a mic, open `src/apollo/ui/web/index.html` in Chrome or Edge. It uses the pretend songs, practice and tuner in `js/fake.js`. Add one of these to the address: `#no-songs` (before the first song), `#ask` (the recording question), or `#hands-free` (practice that waits). Which way the background shifts is set in `js/look.js`. On Linux, pywebview also needs GTK or Qt installed (see the pywebview docs).
+### While a song is prepared
 
-#### Package the new GUI (Windows and Mac)
+An open song shows a progress bar and four steps:
+
+| Step | What it does | How long |
+| --- | --- | --- |
+| Copying your file | Converts it to a standard WAV file | A few seconds |
+| Separating the guitar | Splits the guitar from the rest of the band | The longest step, usually a few minutes |
+| Finding the notes | Lists every note in the guitar track | Much quicker than separating |
+| Writing the tab | Cleans up the notes and picks a string and fret for each | A few seconds |
+
+The bar moves when a step finishes, so it can stay still for a few minutes while the guitar is separated. You can play other songs in the meantime. Songs are prepared one at a time. If a step fails, or Apollo was closed too early, open the song and press "Try again".
+
+### Demo song
+
+Our demo song is **"Blackbird" by The Beatles**. Use your own copy of the recording. Audio files are never committed, and the `songs/` folder is gitignored.
+
+### Work on the screens
+
+The screens are plain HTML, CSS and JavaScript in `src/apollo/ui/web/`, shown in a window by pywebview. The only Python they can call is `src/apollo/ui/api.py`.
+
+To try them without Python or a mic, open `src/apollo/ui/web/index.html` in Chrome or Edge. It uses the pretend songs, practice and tuner in `js/fake.js`. Add one of these to the address: `#no-songs` (before the first song), `#ask` (the recording question), `#hands-free` (practice that waits), `#new-guitar` (the guitar setup), or `#no-input` (no mic found). Which way the background shifts is set in `js/look.js`. On Linux, pywebview also needs GTK or Qt installed (see the pywebview docs).
+
+### Package the app (Windows and Mac)
 
 Each system has to build its own version:
 
@@ -137,10 +126,12 @@ uv sync --locked
 uv run pyinstaller apollo-gui.spec --distpath launch --noconfirm
 ```
 
+The first command removes the ML extras. Install them again afterward with `uv sync --locked --extra ml`.
+
 - **Windows:** open `launch/ApolloPreview/ApolloPreview.exe`. Keep the whole `ApolloPreview` folder together.
 - **Mac:** open `launch/ApolloPreview.app` and allow the microphone when it asks.
 
-While the app stays inside the project folder, it uses the project's `songs/` folder and the ML extras you installed. If you move it out, the home menu, importing and the tuner still work, but prep stops at the Split step because the ML extras are not bundled. Its songs then go in your user folder (`%LOCALAPPDATA%\Apollo` on Windows, `~/Library/Application Support/Apollo` on Mac).
+While the app stays inside the project folder, it uses the project's `songs/` folder and the ML extras you installed. If you move it out, everything works except preparing new songs. That stops at "Separating the guitar", because the ML extras are not bundled. Its songs then go in your user folder (`%LOCALAPPDATA%\Apollo` on Windows, `~/Library/Application Support/Apollo` on Mac).
 
 GitHub also builds both versions after a change to the app: open the latest "Build app" run on the Actions tab and download the one you need. The apps are not signed, so unblock a download before opening it:
 
@@ -148,6 +139,25 @@ GitHub also builds both versions after a change to the app: open the latest "Bui
 - **Mac:** after extracting, run `xattr -dr com.apple.quarantine ApolloPreview.app` in Terminal.
 
 To check a build, run it with `--self-check report.json`. It opens the window, tests the page, ffmpeg and audio libraries, writes the report, and closes.
+
+### The older preview window
+
+Before the current screens, Apollo had a simpler window with three tabs: Tuner, Songs, and Chart. It stays until the new window has been tried with a real guitar. It has no scoring. Open it with:
+
+```bash
+uv run python -m apollo.dev_gui
+```
+
+Import and prepare a song on the Songs tab, then click "Open in Chart tab" and "Play backing" to see the tab move with the music.
+
+To build it as one Windows file, `launch/Apollo.exe`, run this in PowerShell. It needs the ML extras for preparing songs, like the packaged app above:
+
+```powershell
+uv sync --locked
+Get-ChildItem -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
+Remove-Item -Recurse -Force build -ErrorAction SilentlyContinue
+uv run pyinstaller apollo.spec --distpath launch
+```
 
 
 ## Troubleshooting
@@ -162,35 +172,37 @@ uv self update
 uv sync --locked
 ```
 
-### "No module named 'torch'" when clicking Prep
+### "No module named 'yaml'", 'demucs' or 'torch' when preparing a song
 
 The ML extras are not installed. Run:
 ```bash
 uv sync --locked --extra ml
 ```
 
-### Prep fails partway through
+### Preparing a song fails partway through
 
-The progress bar on the Songs tab turns the failed step red, and the list's stage columns show it too. For details, open `prep.log` inside that song's folder in the app's store directory — it records each step and any error. The most common causes:
+Open the song to see which step stopped and why, and press "Try again" once it's fixed. For details, open `prep.log` in that song's folder. Settings → Privacy shows where the songs are kept. The most common causes:
 
 - **Separation fails** — `torch` or `demucs` not installed, or the separation model was never downloaded (see [Download the separation model](#download-the-separation-model-once-while-online)).
 - **Crashes with "OpenBLAS error: Memory allocation" or "access violation"** — the computer ran out of memory. Close other apps, especially browsers, and try again.
 - **Very short file** — files under about 10 seconds may not have enough audio for the model to work with.
 - **Corrupted file** — try a different copy of the song.
 
-### Audio device errors in the Tuner tab
+### Apollo can't hear the guitar
+
+Open Settings and press "Change" next to "Guitar input". Play a few notes and pick the input whose bar jumps. If you just plugged something in, press "Look again". If no bar moves:
 
 - **Windows** — make sure your microphone is not disabled in Settings → System → Sound → Input.
 - **macOS** — Terminal (or your IDE) needs microphone permission: System Settings → Privacy & Security → Microphone.
 
 ### The chart has a stray very high note (fret 12 and up)
 
-Basic Pitch sometimes hears the ring of an open string two or three octaves up and reports it as a separate note. The chart step now removes these. A song prepped before that fix still has its old chart, so select it and click "Prep selected" again to rebuild it.
+Basic Pitch sometimes hears the ring of an open string two or three octaves up and reports it as a separate note. The chart step now removes these. A song prepped before that fix still has its old chart, so remove it and add it again to rebuild it. This also deletes its scores and recordings.
 
 ### The chart uses a different string than the real song
 
 The chart picks the lowest fret that fits near your hand, so a note may land on a different string than the original recording uses. For example, in "Blackbird" some melody notes show on the high e string, while the real song plays them higher up the B string. The notes are the same pitch and still score correctly; only the fingering differs.
 
-### The chart looks very short compared to the song length
+### The tab looks very short compared to the song
 
-The chart was most likely built from a stub or a very quiet recording. Re-import the song and run Prep again. The status bar on the Chart tab will warn you if the chart covers less than 30% of the backing track's length.
+The guitar may be very quiet in the recording, or missing for most of the song. Try a different recording of it.
