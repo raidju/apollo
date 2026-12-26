@@ -64,5 +64,5 @@ def test_the_launch_is_remembered(tmp_path) -> None:
 
 def test_an_unknown_launch_becomes_the_first_one(tmp_path) -> None:
     path = tmp_path / "settings.json"
-    path.write_text('{"schema_version": 1, "latency_ms": 5, "launch": ["zoom"]}')
+    path.write_text('{"schema_version": 1, "latency_ms": 5, "launch": ["rows", 1]}')
     assert load_settings(path) == Settings(latency_ms=5, launch="rows")

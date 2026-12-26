@@ -30,9 +30,24 @@ SCHEMA_VERSION = 1
 MIN_LATENCY_MS = -500.0
 MAX_LATENCY_MS = 500.0
 
-# The launches to choose from. The first is used until the player picks another.
-# ui/web/js/launch.js draws them.
-LAUNCHES = ("rows", "slice", "roll")
+# The launches in the app. The first is used until the player picks another.
+# ui/web/js/launch.js draws them, and achievements.py says which are unlocked.
+LAUNCHES = (
+    "rows",
+    "slice",
+    "roll",
+    "letters",
+    "line",
+    "echo",
+    "shatter",
+    "reels",
+    "slabs",
+    "stretch",
+    "mix",
+    "wave",
+    "zoom",
+    "tunnel",
+)
 
 
 @dataclass
