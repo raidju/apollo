@@ -15,6 +15,7 @@ const Appearance = (() => {
   const STILL_AT = 0.86;       // the moment a still preview shows, as a share of the launch
 
   let launches = [];           // from list_achievements()
+  let achievements = [];
   let settings = {};
   let previews = [];           // draw(t) for each preview
   let startedAt = 0;
@@ -37,6 +38,7 @@ const Appearance = (() => {
     const answer = await Bridge.call("list_achievements").catch((err) => ({ error: err.message }));
     if (answer.error) return App.toast(answer.error, true);
     launches = answer.launches;
+    achievements = answer.achievements;
   }
 
   function draw() {
@@ -87,11 +89,12 @@ const Appearance = (() => {
   function extra(launch) {
     const name = launch.unlocked
       ? pickButton("launch-name", launch, launch.name)
-      : make("div", "launch-name", [launch.name, make("small", "", "Locked")]);
-    if (!launch.unlocked) name.title = `Unlocks with ${launch.unlocked_by}`;
+      : make("div", "launch-name", make("span", "", [launch.name, make("small", "", `Locked: ${launch.unlocked_by}`)]));
     const show = named(keyed(button("launch-play", make("i"), (b) => {
       const song = songToShow();
-      Launch.preview(launch.id, { title: song.title, color: Words.colorOf(song), from: b.parentElement.getBoundingClientRect() });
+      const { name: title, how } = achievements.find((a) => a.launch === launch.id);
+      const caption = make("div", "launch-caption", [make("b", "", launch.name), make("span", "", `${title}: ${how}`)]);
+      Launch.preview(launch.id, { caption, title: song.title, color: Words.colorOf(song), from: b.parentElement.getBoundingClientRect() });
     }), `preview ${launch.id}`), `Preview ${launch.name}`);
     return make("div", launch.unlocked ? "launch-extra" : "launch-extra locked", [name, show]);
   }
