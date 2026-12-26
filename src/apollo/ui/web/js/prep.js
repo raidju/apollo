@@ -8,15 +8,15 @@ const Prep = (() => {
 
   // library.py's short names, in words a player would use
   const STEPS = { File: "Copying your file", Split: "Pulling out the guitar", Notes: "Listening for the notes", Tab: "Writing the tab" };
-  const STATES = { done: "Done", running: "Working on it", failed: "Stopped here", pending: "" };
+  const STATES = { done: "Done", running: "In progress", failed: "Stopped", pending: "" };
 
   // Half done, but not by this window: most likely the app was closed too early
   const isLeftOver = (song) => song.status === "prepping" && song.in_hand === false;
 
   function note(song) {
-    if (song.status === "failed") return song.error || "Something went wrong while Apollo was getting this song ready.";
+    if (song.status === "failed") return song.error || "Apollo could not finish preparing this song.";
     if (isLeftOver(song)) return "Apollo was closed before this song was ready. Start it again to finish it.";
-    return "You can keep playing your other songs while this one gets ready.";
+    return "You can keep playing your other songs while this one is prepared.";
   }
 
   function draw(song) {
@@ -24,7 +24,7 @@ const Prep = (() => {
     const bar = make("div", "track prep-track", make("i"));
     bar.style.setProperty("--p", song.percent);
     bar.setAttribute("role", "progressbar");
-    bar.setAttribute("aria-label", "Getting this song ready");
+    bar.setAttribute("aria-label", "Preparing this song");
     bar.setAttribute("aria-valuenow", song.percent);
     const steps = make("ol", "prep-steps", song.steps.map((step) => {
       const mark = make("i", "", { done: "✓", failed: "!" }[step.state] || "");

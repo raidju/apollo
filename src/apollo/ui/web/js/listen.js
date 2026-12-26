@@ -154,7 +154,7 @@ const Listen = (() => {
 
   function showTime() {
     const isPlaying = status?.state === "playing" || status?.state === "loading";
-    live.play.textContent = status?.state === "loading" ? "Getting it ready" : isPlaying ? "Pause" : "Play";
+    live.play.textContent = status?.state === "loading" ? "Preparing" : isPlaying ? "Pause" : "Play";
     const time = status?.time_s || 0;
     const length = status?.duration_s || take.end_s - take.start_s;
     live.line.style.left = `${(100 * time) / length}%`;
@@ -214,7 +214,7 @@ const Listen = (() => {
   async function change(call, t, ...more) {
     if (call === "delete_take") stop();
     const latest = await Bridge.call(call, song.id, t.take_id, ...more).catch((err) => ({ error: err.message }));
-    if (!latest?.takes) return App.toast(latest?.error || "That didn’t work.", true);
+    if (!latest?.takes) return App.toast(latest?.error || "That change could not be saved.", true);
     const picked = take.take_id;
     song = latest;
     take = song.takes.find((other) => other.take_id === picked) || song.takes[0];
