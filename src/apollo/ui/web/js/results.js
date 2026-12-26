@@ -29,7 +29,7 @@ const Results = (() => {
       make("div", "result-score", percent(run.hit_pct)), words, timing(run.usual_timing_error_ms),
       noteBars(marks), key(marks), actions(song, result, playAgain, done), fresh(result.fresh),
     ]);
-    box.setAttribute("aria-label", "How it went");
+    box.setAttribute("aria-label", "Your results");
     return box;
   }
 
@@ -87,7 +87,7 @@ const Results = (() => {
     const faster = status.faster_speed_pct;
     if (faster) row.append(button("btn-glass", `Try it at ${faster}%`, () => playAgain({ speed_pct: faster })));
     if (status.trouble_spot) {
-      row.append(button("btn-glass", "Loop the hardest bit", () => playAgain({ ...status.trouble_spot, name: "The hardest bit" })));
+      row.append(button("btn-glass", "Loop the hardest section", () => playAgain({ ...status.trouble_spot, name: "The hardest section" })));
     }
     const next = result.fromPlan && Home.nextInPlan(song.id, result.place);
     if (next) {
