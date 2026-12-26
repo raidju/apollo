@@ -9,7 +9,7 @@ const Appearance = (() => {
 
   const OPEN_TO_ALL = 3;
   const PREVIEW_W = 330;
-  const PREVIEW_H = 188;
+  const PREVIEW_H = 138;        // the shape of the box it is shown in, so the name is never cut off
   const LOOP_S = 1.6;          // how long a preview rests on the finished launch before it plays again
   const STILL_AT = 0.86;       // the moment a still preview shows, as a share of the launch
 
@@ -45,16 +45,16 @@ const Appearance = (() => {
     const have = extras.filter((l) => l.unlocked).length;
     queueMicrotask(play);
     return [
-      make("h3", "", "When you press Play"),
+      make("h3", "", "Launch animation"),
       group("launch-previews", launches.slice(0, OPEN_TO_ALL).map(preview)),
       make("div", "side-by-side", [
-        make("h3", "", `Extras, ${have} of ${extras.length} unlocked`), button("btn-glass small", "See achievements", Achievements.open),
+        make("h3", "", `More launches, ${have} of ${extras.length} unlocked`), button("btn-glass small", "See achievements", Achievements.open),
       ]),
       group("launch-extras", extras.map(extra)),
       make("div", "three-columns push-down", [
-        toggle("Take turns", "A different one each time, from the ones you have.", Launch.takesTurns(), (on) => change(() => Launch.takeTurns(on))),
-        toggle("Skip the launch", "Practice opens right away.", Launch.isSkipped(), (on) => change(() => Launch.skipAll(on))),
-        toggle("Hold the background still", "Stops the moving words.", Boolean(settings.still_background), (on) => change(() => Bridge.call("save_settings", { still_background: on }))),
+        toggle("Rotate launches", "A different one each time.", Launch.takesTurns(), (on) => change(() => Launch.takeTurns(on))),
+        toggle("Skip launches", "Practice opens right away.", Launch.isSkipped(), (on) => change(() => Launch.skipAll(on))),
+        toggle("Still background", "Stops the moving words.", Boolean(settings.still_background), (on) => change(() => Bridge.call("save_settings", { still_background: on }))),
       ]),
     ];
   }
@@ -62,7 +62,7 @@ const Appearance = (() => {
   function group(className, buttons) {
     const box = make("div", className, buttons);
     box.setAttribute("role", "group");
-    box.setAttribute("aria-label", className === "launch-extras" ? "Extra launches" : "Launches");
+    box.setAttribute("aria-label", className === "launch-extras" ? "More launches" : "Launches");
     return box;
   }
 

@@ -115,12 +115,12 @@ const Home = (() => {
       row.dataset.id = song.id;
       row.style.setProperty("--c", colorOf(song));
       row.title = song.title;
-      const words = { failed: "needs attention", prepping: "getting ready" }[song.status]
+      const words = { failed: "needs attention", prepping: "being prepared" }[song.status]
         || (song.score_pct === null ? "new" : `average best ${percent(song.score_pct)}`);
       Dom.named(row, `${song.title}, ${words}`);
       return row;
     });
-    if (!rows.length) rows.push(make("p", "no-songs", songs.length ? "No song with that name" : "No songs yet"));
+    if (!rows.length) rows.push(make("p", "no-songs", songs.length ? "No matching songs" : "No songs yet"));
     redraw(list, () => rows);
     markChosen();
   }
@@ -154,7 +154,7 @@ const Home = (() => {
   function drawBar() {
     const song = chosen();
     if (!song) {
-      const welcome = make("div", "chosen-song wide", [songName("Your first song goes here"), make("p", "", "Use music you own or have permission to use.")]);
+      const welcome = make("div", "chosen-song wide", [songName("Add your first song"), make("p", "", "Use music you own or have permission to use.")]);
       return redraw(bar, () => welcome);
     }
     const about = make("div", "chosen-song", [songName(song.title), make("p", "", nextText(song))]);
@@ -178,12 +178,12 @@ const Home = (() => {
   function firstTime() {
     const steps = [
       ["Add any song", "An audio or video file you already have."],
-      ["Apollo finds the guitar", "It pulls the guitar out of the mix."],
-      ["It writes the tab", "Every note, with the string and fret."],
-      ["You play it", "The band plays. The guitar part is yours."],
+      ["Apollo finds the guitar", "It separates the guitar from the rest of the song."],
+      ["It writes the tab", "Every note, with its string and fret."],
+      ["You play along", "The band plays, and you take the guitar part."],
     ];
     return [
-      button("add-first", [make("b", "", "Add songs"), "An MP3, WAV or video"], addSong),
+      button("add-first", [make("b", "", "Add songs"), "MP3, WAV or video file"], addSong),
       make("ol", "", steps.map(([name, text]) => make("li", "", [make("b", "", name), text]))),
     ];
   }

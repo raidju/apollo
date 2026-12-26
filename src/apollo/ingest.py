@@ -31,7 +31,9 @@ def ingest(source_path: str | pathlib.Path, store: SongStore) -> str:
     suffix = source_path.suffix.lower()
 
     if suffix not in _WAV_FORMATS | _CONVERTIBLE_FORMATS:
-        raise ValueError(f"Unsupported file format: {suffix!r}")
+        raise ValueError(
+            f"Apollo can't open {suffix or 'this kind of'} files. Use an MP3, WAV or MP4 file."
+        )
 
     # song_id is the first 16 hex characters of the file's SHA-256 hash.
     # The same file always gets the same ID, so a second import has nothing to do.

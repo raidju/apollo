@@ -9,7 +9,7 @@ const Listen = (() => {
   const { colorOf, percent, when } = Words;
 
   const POLL_MS = 100;
-  const WAYS = [["full_song", "Full song and me"], ["just_me", "Just me"], ["band", "Me with the band"]];
+  const WAYS = [["full_song", "Full song and you"], ["just_me", "Just you"], ["band", "You and the band"]];
   const ROWS = [["band", "Band"], ["song_guitar", "Song’s guitar"], ["player", "You"]];
 
   let song = null;
@@ -75,7 +75,7 @@ const Listen = (() => {
     const list = make("ul", "takes", song.takes.map(takeRow));
     list.setAttribute("aria-label", "Recordings");
     return make("div", "listen", [
-      make("section", "", [make("h3", "", "Recordings"), list, make("p", "quiet", "Apollo keeps your last 5. Star one to keep it for good.")]),
+      make("section", "", [make("h3", "", "Recordings"), list, make("p", "quiet", "Apollo keeps your last 5. Star a recording to keep it.")]),
       player(),
     ]);
   }
@@ -105,7 +105,7 @@ const Listen = (() => {
       lanes,
       make("div", "side-by-side", [live.play, volumeBox()]),
       make("div", "side-by-side push-down", [
-        confirmed("btn-glass", "Delete this recording", "Delete it for good?", () => change("delete_take", take)), again,
+        confirmed("btn-glass", "Delete this recording", "Delete it permanently?", () => change("delete_take", take)), again,
       ]),
     ]);
     box.setAttribute("aria-label", "The picked recording");

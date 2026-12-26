@@ -137,9 +137,9 @@ const SongScreen = (() => {
   const LINE_H = 92;
 
   function accuracyLine(days) {
-    if (!days.length) return make("p", "quiet", "No scores yet. Play a part once and it shows up here.");
+    if (!days.length) return make("p", "quiet", "No scores yet. Play a part to see your progress here.");
     const last = Math.round(days.at(-1).hit_pct);
-    if (days.length === 1) return make("p", "quiet", `${last}% on your first day. The line starts with your second one.`);
+    if (days.length === 1) return make("p", "quiet", `${last}% on your first day. Your progress line starts on your second day.`);
     const y = (pct) => LINE_H - 4 - (pct / 100) * (LINE_H - 8);
     const points = days.map((day, i) => `${(i / (days.length - 1)) * LINE_W},${y(day.hit_pct)}`);
     const box = make("div", "accuracy");

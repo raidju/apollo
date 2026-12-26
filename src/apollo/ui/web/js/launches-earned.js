@@ -246,7 +246,7 @@ function makeEarnedLaunches(tools) {
           if (k === 0 && nearest === 0) continue;
           const y = (k + turned - nearest) * apart;
           const reelColor = COLORS[(((k - nearest) % 3) + 3) % 3];
-          const alpha = others * (1 - Math.min(1, Math.abs(y) / 700));
+          const alpha = others * (1 - Math.min(1, Math.abs(y) / 700)) * (1 - 0.5 * blur);   // dimmer while it races, so it doesn't flash
           drawPiece(scene, reelColor, left, right, 0, y, { alpha: alpha * 0.75 });
           if (blur > 0.1) drawPiece(scene, reelColor, left, right, 0, y - 30 * blur, { alpha: alpha * 0.25 });
         }

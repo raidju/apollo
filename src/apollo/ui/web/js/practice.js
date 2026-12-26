@@ -8,7 +8,7 @@
 // is the whole song. session.py does the practicing; this asks it how it is
 // going a few times a second, and glides the tab in between.
 //
-//   Space play or pause   R restart   left arrow back a bit
+//   Space play or pause   R restart   left arrow go back
 //   S slow down           Esc finish
 // =====================================================================
 
@@ -191,8 +191,8 @@ const Practice = (() => {
   const WAITS = {
     first_note: ["Start playing to begin", "The song starts on your first note."],
     stopped: ["Waiting for you to play", "The song went back a few seconds. Play to continue."],
-    missed: ["Let’s try that again", "The song went back a few seconds. Play to continue."],
-    slowed: ["Slowed down for this section", "Play it cleanly and your speed comes back."],
+    missed: ["Try this section again", "The song went back a few seconds. Play to continue."],
+    slowed: ["Slowed down for this section", "Play it cleanly and the speed goes back up."],
     by_hand: ["Ready", "Play to start from here."],
   };
 
@@ -238,11 +238,11 @@ const Practice = (() => {
     const { status } = run;
     const box = $("score");
     const last = status?.runs.at(-1);
-    const text = last ? `Loop ${status.runs.length}: ${percent(last.hit_pct)}` : run.retune || "Your score shows here after each loop.";
+    const text = last ? `Loop ${status.runs.length}: ${percent(last.hit_pct)}` : run.retune || "Your score appears here after each loop.";
     const buttons = [];
     if (status?.faster_speed_pct) {
       const faster = status.faster_speed_pct;
-      buttons.push(button("btn-glass small", `Ready for ${faster}%?`, () => { act("set_speed", faster); act("restart"); }));
+      buttons.push(button("btn-glass small", `Move up to ${faster}%`, () => { act("set_speed", faster); act("restart"); }));
     }
     if (status?.came_from) buttons.push(button("btn-glass small", `Back to ${run.place.name}`, () => loop()));
     box.replaceChildren(make("span", last ? "strong" : "", text), ...buttons);
