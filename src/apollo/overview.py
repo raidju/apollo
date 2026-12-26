@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from apollo import history
+from apollo import history, plan
 from apollo.parts import part_at
 
 # A part with a best score under this is still worth practicing next.
@@ -22,6 +22,9 @@ WHOLE_SONG = "Whole song"
 # Tonight's plan: how many parts it has, and about how long to spend on each.
 PLAN_PARTS = 3
 PLAN_MINUTES_PER_PART = 6
+
+# How many more parts the lesson plan suggests.
+SUGGESTIONS = 2
 
 
 def place_name(parts: list[dict], start_s: float, end_s: float) -> str:
@@ -49,14 +52,24 @@ def _clock_time(seconds: float) -> str:
 
 
 def part_rows(parts: list[dict], data: dict) -> list[dict]:
-    """Every part with its best run and how many times it was played."""
+    """Every part with its best run, and how it was played last.
+
+    A row can be passed to practice as it is, to play the part the same way again.
+    """
     rows = []
     for part in parts:
         runs = history.section_runs(data, part["start_s"], part["end_s"])
         best = history.best_run(runs)
+        place = _place(
+            part["name"],
+            part["start_s"],
+            part["end_s"],
+            history.last_run({"runs": runs}),
+        )
         rows.append(
             {
                 **part,
+                **place,
                 "times_played": len(runs),
                 "best_hit_pct": best["hit_pct"] if best else None,
                 # A best score can come from a slowed run or simpler chords, so
@@ -83,11 +96,14 @@ def next_up(parts: list[dict], data: dict) -> dict | None:
 
     row = next((r for r in rows if best_pct(r) < GOOD_ENOUGH_PCT), None)
     row = row or min(rows, key=best_pct)
-    newest = history.last_run(
-        {"runs": history.section_runs(data, row["start_s"], row["end_s"])}
-    )
-    place = _place(row["name"], row["start_s"], row["end_s"], newest)
-    return {**place, "best_hit_pct": row["best_hit_pct"]}
+    return _planned_part(row)
+
+
+def _planned_part(row: dict) -> dict:
+    """What the lesson plan shows about a part, and what practice needs to play it."""
+    to_play = ("name", "start_s", "end_s", "speed_pct", "chord_mode")
+    to_show = ("best_hit_pct", "best_speed_pct", "best_chord_mode")
+    return {name: row[name] for name in (*to_play, *to_show)}
 
 
 def tonight(songs: list[dict]) -> dict:
@@ -105,7 +121,49 @@ def tonight(songs: list[dict]) -> dict:
     chosen = [
         {"song_id": song["id"], **song["next_up"]} for song in to_practice[:PLAN_PARTS]
     ]
-    return {"parts": chosen, "minutes": PLAN_MINUTES_PER_PART * len(chosen)}
+    return _plan_of(chosen, made_by_player=False)
+
+
+def players_plan(songs: list[dict], entries: list[dict]) -> dict:
+    """The plan the player put together, in their order.
+
+    A part that is gone, or whose song isn't ready, is left out.
+    """
+    ready = {song["id"]: song for song in songs if song["status"] == "ready"}
+    chosen = []
+    for entry in entries:
+        song = ready.get(entry["song_id"])
+        row = part_at(song["parts"], entry["start_s"], entry["end_s"]) if song else None
+        if row is not None:
+            chosen.append({"song_id": song["id"], **_planned_part(row)})
+    return _plan_of(chosen, made_by_player=True)
+
+
+def _plan_of(chosen: list[dict], made_by_player: bool) -> dict:
+    """A lesson plan with about how long it takes."""
+    return {
+        "parts": chosen,
+        "minutes": PLAN_MINUTES_PER_PART * len(chosen),
+        "made_by_player": made_by_player,
+    }
+
+
+def worth_adding(songs: list[dict], planned: list[dict]) -> list[dict]:
+    """The weakest part of each song that was played, weakest first, for the plan.
+
+    Only parts with a score that aren't in the plan yet.
+    """
+    weakest = []
+    for song in songs:
+        rows = [
+            {"song_id": song["id"], **_planned_part(row)}
+            for row in song["parts"]
+            if row["best_hit_pct"] is not None and row["best_hit_pct"] < GOOD_ENOUGH_PCT
+        ]
+        rows = [r for r in rows if not any(plan.is_same(r, part) for part in planned)]
+        if rows:
+            weakest.append(min(rows, key=lambda row: row["best_hit_pct"]))
+    return sorted(weakest, key=lambda row: row["best_hit_pct"])[:SUGGESTIONS]
 
 
 def continue_at(parts: list[dict], data: dict) -> dict | None:

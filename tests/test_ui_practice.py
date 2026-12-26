@@ -19,7 +19,7 @@ from test_session import (  # noqa: F401
 )
 from test_ui_api import write_song
 
-from apollo.settings import Settings, load_settings
+from apollo.settings import SWITCHES, Settings, load_settings
 from apollo.ui.api import Api
 
 READY = {
@@ -49,6 +49,10 @@ def api(store):
     api._shutdown()
 
 
+def turn_recording_on(api: Api) -> None:
+    assert api.save_settings({"record_practice": True})["recording_asked"]
+
+
 def practice_once(api: Api, **options) -> dict:
     opened = api.practice_open(SONG, {"loop": False, **options})
     assert opened.get("song_id") == SONG, opened
@@ -67,6 +71,7 @@ def test_playing_a_part_shows_up_everywhere(api, sound_card) -> None:
     assert before["last_recording"] is None
     assert {song["title"] for song in before["songs"]} == {"The Riff", "Not prepped"}
 
+    turn_recording_on(api)
     status = practice_once(api, **part_times(api), chord_mode="roots")
     assert status["runs"][0]["hit_pct"] == 100
 
@@ -162,9 +167,11 @@ def test_a_song_that_is_not_ready_says_so(api) -> None:
 
 
 def test_recordings_can_be_starred_heard_and_deleted(api, store, sound_card) -> None:
+    turn_recording_on(api)
     practice_once(api)
     assert api.star_take(SONG, 1, True)["takes"][0]["starred"]
     assert api.listen_open(SONG, 9) == {"error": "No recording with id 9"}
+    assert "missing" in api.listen_bars(SONG, 1)["error"]  # this song has no mix.wav
     assert api.listen_status() is None
 
     # The pretend sound card has no speakers of its own, so this can't play. It
@@ -178,11 +185,15 @@ def test_recordings_can_be_starred_heard_and_deleted(api, store, sound_card) -> 
 
 
 def test_only_one_thing_uses_the_mic(api, sound_card) -> None:
+    turn_recording_on(api)
     sound_card.hold_at_song_s = 2.5
     api.practice_open(SONG)
     wait_until(lambda: len(api.practice_status()["grades"]) >= 3)
     assert "Finish practicing" in api.tuner_start()["error"]
     assert "Finish practicing" in api.listen_open(SONG, 1)["error"]
+    assert "Finish practicing" in api.delete_every_take()["error"]
+    assert "error" in api.remove_song(SONG)
+    assert api.practice_status()["recording"]
 
     first = api._practice
     api.practice_open(SONG, {"speed_pct": 100})  # opening again saves the first one
@@ -209,11 +220,57 @@ def test_settings_are_saved_and_used(api, store, sound_card) -> None:
     assert (changed["latency_ms"], changed["hands_free"]) == (500, True)
     assert 100 in changed["speeds_pct"]
     assert load_settings(store.root.parent / "settings.json") == Settings(
-        latency_ms=500, record_practice=False, hands_free=True
+        latency_ms=500, recording_asked=True, hands_free=True
     )
     assert api.practice_open(SONG)["hands_free"]
     assert not api.practice_open(SONG, {"hands_free": False})["hands_free"]
     assert "error" in api.save_settings({"latency_ms": "a lot"})
+
+
+def test_every_switch_can_be_flipped(api) -> None:
+    before = api.get_settings()
+    for name in SWITCHES:
+        assert api.save_settings({name: not before[name]})[name] is not before[name]
+
+
+def test_the_results_are_the_best_run(api, sound_card) -> None:
+    assert api.practice_results() is None
+    practice_once(api)
+    first = api.practice_results()
+    assert first["run"]["hit_pct"] == 100
+    assert first["best_before_pct"] is None
+    assert len(first["grades"]) == len(RIFF)
+    practice_once(api)
+    assert api.practice_results()["best_before_pct"] == 100
+
+
+def test_the_plan_starts_from_apollos_pick_and_can_change(api) -> None:
+    times = part_times(api)
+    start_s, end_s = times["start_s"], times["end_s"]
+    picked = api.home()["tonight"]
+    assert (len(picked["parts"]), picked["made_by_player"]) == (1, False)
+
+    mine = api.plan_remove(SONG, start_s, end_s)["tonight"]
+    assert (mine["parts"], mine["made_by_player"]) == ([], True)
+    (part,) = api.plan_add(SONG, start_s, end_s)["tonight"]["parts"]
+    assert (part["song_id"], part["start_s"]) == (SONG, start_s)
+    assert len(api.plan_move(SONG, start_s, end_s, 1)["tonight"]["parts"]) == 1
+    assert "error" in api.plan_add(SONG, 90, 95)
+    assert not api.plan_reset()["tonight"]["made_by_player"]
+
+
+def test_a_damaged_plan_goes_back_to_apollos_pick(api, store) -> None:
+    for text in ("{half a fi", '{"schema_version": 1, "parts": "none"}'):
+        store.plan_path().write_text(text)
+        assert not api.home()["tonight"]["made_by_player"]
+
+
+def test_removing_a_song_deletes_everything_about_it(api, store, sound_card) -> None:
+    turn_recording_on(api)
+    practice_once(api)
+    assert api.remove_song(SONG) is None
+    assert not (store.root / SONG).exists()
+    assert [song["id"] for song in api.home()["songs"]] == ["new"]
 
 
 def test_the_launch_can_be_switched(api) -> None:

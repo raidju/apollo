@@ -105,6 +105,14 @@ class _SubprocWrapper:
         self._proc.poll()
         return self._proc.returncode
 
+    def terminate(self) -> None:
+        """Stop the process now."""
+        self._proc.terminate()
+
+    def join(self) -> None:
+        """Wait until the process has ended."""
+        self._proc.wait()
+
 
 def _find_ml_python() -> str | None:
     """Return a Python executable that has the ML extras installed.

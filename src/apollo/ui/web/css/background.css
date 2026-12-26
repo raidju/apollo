@@ -35,6 +35,7 @@
 .diag-wash i:nth-child(1) { width: 58vw; height: 58vw; left: -14vw; top: 2vh; background: radial-gradient(closest-side, rgba(176, 42, 102, 0.36), transparent); }
 .diag-wash i:nth-child(2) { width: 66vw; height: 66vw; right: -18vw; top: -32vh; background: radial-gradient(closest-side, rgba(44, 63, 192, 0.38), transparent); animation-duration: 22s; }
 .diag-wash i:nth-child(3) { width: 52vw; height: 52vw; left: 36%; bottom: -44vh; background: radial-gradient(closest-side, rgba(106, 72, 192, 0.38), transparent); animation-duration: 26s; }
+.diag-field.still .diag-wash i { animation-play-state: paused; }
 @keyframes float-light { to { transform: translate(80px, -60px) scale(1.15); } }
 .scanlines { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 4px); }
 

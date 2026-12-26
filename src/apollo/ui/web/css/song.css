@@ -1,0 +1,105 @@
+/* =====================================================================
+   An open song (js/song.js), how practice went (js/results.js), prep steps
+   (js/prep.js) and listening back (js/listen.js). --c is the song's color.
+   ===================================================================== */
+
+/* ---------- Parts ---------- */
+/* A song with many parts scrolls here, so the rest stays in view */
+.panel-body > .part-rows:not(.compact) { flex: 0 1 auto; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.panel-body > .part-rows:has(:nth-child(4)) { min-height: calc(141 * var(--u)); }
+.part-row {
+  display: grid; align-items: center; gap: calc(16 * var(--u)); height: calc(47 * var(--u));
+  grid-template-columns: calc(120 * var(--u)) minmax(0, 1fr) calc(150 * var(--u)) calc(114 * var(--u)) calc(84 * var(--u));
+  border-bottom: 1px solid rgba(244, 236, 220, 0.14);
+}
+.compact .part-row { height: calc(43 * var(--u)); }
+.compact .btn-glass { padding-block: calc(5 * var(--u)); }
+.part-row .btn-glass { padding-inline: 0; }
+.part-row .btn-glass[aria-pressed="true"] { background: rgba(244, 236, 220, 0.2); border-color: var(--ink); }
+.part-name { padding: calc(4 * var(--u)) 0; text-align: left; font-weight: 700; font-size: calc(17 * var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.part-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.part-name:focus-visible { outline-offset: -2px; }
+.part-row input {
+  width: 100%; min-width: 0; height: calc(34 * var(--u)); padding: 0 calc(8 * var(--u));
+  border: 1px solid var(--ink); border-radius: calc(7 * var(--u)); background: var(--ground); color: var(--ink); font: 700 calc(16 * var(--u)) var(--font-body);
+}
+.part-score { line-height: 1.15; white-space: nowrap; }
+.part-score small { display: block; font-size: calc(14 * var(--u)); overflow: hidden; text-overflow: ellipsis; }
+
+.song-bottom { display: grid; grid-template-columns: minmax(0, 1fr) calc(300 * var(--u)); gap: calc(26 * var(--u)); }
+.song-bottom .side-by-side { min-height: calc(40 * var(--u)); margin-bottom: calc(6 * var(--u)); line-height: 1.35; font-size: calc(16 * var(--u)); }
+.accuracy svg { display: block; width: 100%; height: calc(88 * var(--u)); margin-top: calc(12 * var(--u)); overflow: visible; }
+.accuracy path, .accuracy polyline { fill: none; vector-effect: non-scaling-stroke; }
+.accuracy path { stroke: rgba(244, 236, 220, 0.16); }
+.accuracy polyline { stroke: color-mix(in srgb, var(--c) 80%, #fff); stroke-width: 3; stroke-linejoin: round; }
+.play-row { display: flex; gap: calc(12 * var(--u)); margin-top: auto; }
+.play-row .main { flex: 1; }
+
+/* ---------- How it went ---------- */
+.results {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) calc(230 * var(--u)); align-items: center; gap: calc(12 * var(--u)) calc(28 * var(--u));
+  padding: calc(16 * var(--u)) calc(22 * var(--u)) calc(18 * var(--u)); border: 1px solid rgba(244, 236, 220, 0.22); border-radius: calc(14 * var(--u));
+  background: color-mix(in srgb, var(--c) 9%, rgba(13, 11, 30, 0.7));
+}
+.results > :is(.note-bars, .bar-key, .result-actions, .fresh) { grid-column: 1 / -1; }
+.result-score { font: 400 calc(84 * var(--u)) / 1 var(--font-display); color: color-mix(in srgb, var(--c) 88%, #fff); }
+.result-words { font-weight: 700; line-height: 1.5; }
+.result-timing { font-size: calc(15 * var(--u)); font-weight: 700; }
+.timing-meter { position: relative; height: calc(8 * var(--u)); margin: calc(12 * var(--u)) 0; border-radius: calc(8 * var(--u)); background: rgba(244, 236, 220, 0.16); }
+.timing-meter::before { content: ""; position: absolute; left: 50%; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--ink); }
+.timing-meter i { position: absolute; top: -4px; bottom: -4px; width: calc(8 * var(--u)); margin-left: calc(-4 * var(--u)); border-radius: calc(4 * var(--u)); background: color-mix(in srgb, var(--c) 88%, #fff); }
+.meter-ends { display: flex; justify-content: space-between; }
+.note-bars { display: flex; align-items: flex-end; gap: calc(3 * var(--u)); height: calc(34 * var(--u)); }
+.note-bars i { flex: 1; min-width: 0; height: 100%; border-radius: calc(3 * var(--u)); background: color-mix(in srgb, var(--c) 88%, #fff); }
+.note-bars i.off { height: 48%; }
+.note-bars i.missed { background: none; border: 1.5px solid var(--ink); }
+.bar-key { display: flex; gap: calc(20 * var(--u)); font-size: calc(15 * var(--u)); }
+.bar-key span { display: flex; align-items: center; gap: calc(7 * var(--u)); }
+.bar-key i { width: calc(8 * var(--u)); height: calc(16 * var(--u)); border-radius: 2px; background: color-mix(in srgb, var(--c) 88%, #fff); }
+.bar-key i.off { height: calc(8 * var(--u)); }
+.bar-key i.missed { background: none; border: 1.5px solid var(--ink); }
+.result-actions { display: flex; flex-wrap: wrap; gap: calc(10 * var(--u)); }
+.result-actions .last { margin-left: auto; }
+.fresh { padding-top: calc(10 * var(--u)); border-top: 1px solid rgba(244, 236, 220, 0.16); }
+.fresh b { font: 400 calc(18 * var(--u)) / 1 var(--font-display); margin-right: calc(8 * var(--u)); }
+
+/* ---------- Getting a song ready ---------- */
+.prep-track { height: calc(12 * var(--u)); }
+.prep-steps li { display: flex; align-items: center; gap: calc(20 * var(--u)); height: calc(76 * var(--u)); border-top: 1px solid rgba(244, 236, 220, 0.14); font-weight: 700; font-size: calc(19 * var(--u)); }
+.prep-steps i {
+  width: calc(28 * var(--u)); height: calc(28 * var(--u)); display: grid; place-items: center;
+  border: 2px solid rgba(244, 236, 220, 0.4); border-radius: 50%; font-style: normal; font-size: calc(15 * var(--u));
+}
+.prep-steps .done i { border-color: var(--c); background: var(--c); color: var(--ground); }
+.prep-steps .running i { border-color: var(--c); }
+.prep-steps .failed i { border-color: var(--miss); color: var(--miss); }
+.prep-steps .pending { color: #bdb7d8; }
+.prep-steps b { margin-left: auto; }
+
+/* ---------- Listening back ---------- */
+.listen { flex: 1; display: grid; grid-template-columns: calc(270 * var(--u)) minmax(0, 1fr); gap: calc(28 * var(--u)); }
+.takes { margin: calc(8 * var(--u)) 0 calc(14 * var(--u)); max-height: calc(410 * var(--u)); overflow-y: auto; scrollbar-width: thin; }
+.takes li { display: flex; align-items: center; position: relative; }
+.take { flex: 1; padding: calc(12 * var(--u)) calc(52 * var(--u)) calc(12 * var(--u)) calc(14 * var(--u)); border: 1.5px solid transparent; border-radius: calc(10 * var(--u)); text-align: left; font-size: calc(17 * var(--u)); line-height: 1.35; }
+.take small { display: block; }
+.take:hover { background: rgba(244, 236, 220, 0.08); }
+.take[aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); }
+.take:focus-visible, .star:focus-visible { outline-offset: -3px; }
+.star { position: absolute; right: calc(8 * var(--u)); width: calc(40 * var(--u)); height: calc(40 * var(--u)); font-size: calc(22 * var(--u)); }
+.star[aria-pressed="true"] { color: color-mix(in srgb, var(--c) 80%, #fff); }
+.player { display: flex; flex-direction: column; align-items: flex-start; gap: calc(14 * var(--u)); }
+.player > .side-by-side { width: 100%; }
+.player .main { min-width: calc(130 * var(--u)); }
+.lanes { position: relative; width: 100%; border-block: 1px solid rgba(244, 236, 220, 0.14); --name: calc(136 * var(--u)); }
+.lane { display: grid; grid-template-columns: var(--name) minmax(0, 1fr); align-items: center; height: calc(76 * var(--u)); font-weight: 700; }
+.lane-bars { display: flex; align-items: center; gap: calc(2 * var(--u)); height: calc(54 * var(--u)); color: #a99fce; }
+.lane.song_guitar .lane-bars { color: var(--ink); }
+.lane.player { gap: 0; flex-direction: unset; }
+.lane.player .lane-bars { color: var(--c); }
+.lane-bars i { flex: 1; min-width: 0; border-radius: 2px; background: currentColor; }
+.lane-seek { position: absolute; inset: 0 0 0 var(--name); }
+.lane-seek:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.lane-seek input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.lane-line { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--rush); }
+.volume { display: flex; align-items: center; gap: calc(14 * var(--u)); font-weight: 700; }
+.volume input { width: calc(180 * var(--u)); height: 24px; accent-color: var(--ink); }

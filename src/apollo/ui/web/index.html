@@ -9,7 +9,9 @@
 <link rel="stylesheet" href="css/background.css">
 <link rel="stylesheet" href="css/home.css">
 <link rel="stylesheet" href="css/screens.css">
-<link rel="stylesheet" href="css/tuner.css">
+<link rel="stylesheet" href="css/song.css">
+<link rel="stylesheet" href="css/practice.css">
+<link rel="stylesheet" href="css/options.css">
 </head>
 <body>
 
@@ -29,15 +31,19 @@
 
 <!-- The home menu (js/home.js fills it, js/edges.js draws the glass) -->
 <main class="home" id="home">
+  <h1 class="sr-only">Apollo</h1>
   <i class="unit" aria-hidden="true"></i>
   <div class="home-glow" aria-hidden="true"></div>
   <div class="edge" id="songsEdge" aria-hidden="true"><div class="glass"></div><svg><polyline/></svg></div>
   <div class="edge" id="tonightEdge" aria-hidden="true"><div class="glass"></div><svg><polyline/></svg></div>
 
+  <div class="edge" id="panelEdge" aria-hidden="true"><div class="glass"></div><svg><polyline/></svg></div>
+
   <nav class="nav" id="nav" aria-label="Menu">
     <button id="songsBtn" aria-current="page">Songs</button>
     <button id="planBtn">Lesson plan</button>
-    <button id="tunerBtn" aria-pressed="false" title="T opens the tuner from anywhere">Tuner</button>
+    <button id="tunerBtn" title="T opens the tuner from anywhere">Tuner</button>
+    <button id="achievementsBtn">Achievements</button>
     <button id="searchBtn">Search</button>
     <input id="searchBox" type="text" placeholder="Find a song" aria-label="Find a song">
     <button id="settingsBtn">Settings</button>
@@ -50,36 +56,54 @@
   <h2 class="edge-title tonight-title">Tonight</h2>
   <div class="tonight" id="tonight"></div>
 
+  <!-- How Apollo works, before the first song -->
+  <section class="first-steps" id="firstTime" aria-label="Getting started"></section>
+
   <section class="song-bar" id="songBar" aria-label="The chosen song"></section>
+
+  <!-- The screen that is open (js/places.js) -->
+  <section class="panel" id="panel" aria-labelledby="panelTitle"></section>
 </main>
 
-<!-- The screen you open (js/places.js) -->
-<div class="opened" id="opened"><div class="opened-inner" id="openedInner"></div></div>
-
-<!-- Tuner panel (js/tuner.js) -->
-<section class="tuner" id="tuner" aria-label="Tuner">
-  <div class="tuner-top"><span class="tuner-title">TUNER</span><span class="tuner-title">A = 440 Hz</span></div>
-  <div class="tuner-note" id="tunerNote">–</div>
-  <div class="tuner-cents" id="tunerCents">Play one string</div>
-  <div class="meter">
-    <div class="meter-scale"></div>
-    <div class="meter-centre"></div>
-    <div class="needle" id="needle"></div>
+<!-- The practice stage (js/practice.js, and js/tab.js draws the tab) -->
+<section class="practice" id="practice" tabindex="-1" aria-labelledby="practiceTitle">
+  <div class="practice-top">
+    <h2 class="practice-name" id="practiceTitle"></h2>
+    <div class="score" id="score" role="status"></div>
+    <div class="speed-box" role="group" aria-label="Speed">
+      <button class="btn-glass slow-offer" id="slowOffer" type="button" hidden><span id="slowText"></span><b>Slow down <kbd>S</kbd></b></button>
+      <button class="btn-glass square" id="slowerBtn" type="button" aria-label="Slower">&lt;</button>
+      <span id="speed" role="status">100%</span>
+      <button class="btn-glass square" id="fasterBtn" type="button" aria-label="Faster">&gt;</button>
+    </div>
   </div>
-  <div class="meter-labels"><span>-50</span><span>flat</span><span>0</span><span>sharp</span><span>+50</span></div>
-  <div class="strings">
-    <span class="string-chip">E</span><span class="string-chip">A</span><span class="string-chip">D</span>
-    <span class="string-chip">G</span><span class="string-chip">B</span><span class="string-chip">e</span>
+  <div class="tab-box">
+    <canvas id="tab" role="img" aria-label="The guitar tab, scrolling as you play"></canvas>
+    <div class="wait" id="wait" role="status" hidden></div>
   </div>
-  <div class="tuner-error" id="tunerError" role="alert"></div>
+  <div class="practice-bottom">
+    <div class="pieces" id="pieces" role="group" aria-label="Pieces of this part. Arrow keys move, Enter loops one."></div>
+    <div class="controls">
+      <button class="btn-glass main" id="pauseBtn" type="button">Pause <kbd>Space</kbd></button>
+      <button class="btn-glass" id="restartBtn" type="button">Restart <kbd>R</kbd></button>
+      <button class="btn-glass" id="backBtn" type="button">Back a bit <kbd>←</kbd></button>
+      <button class="btn-glass" id="finishBtn" type="button">Finish <kbd>Esc</kbd></button>
+      <span class="recording-sign" id="recordingSign" hidden><i aria-hidden="true"></i>Recording</span>
+      <span class="hearing" id="hearing"></span>
+    </div>
+  </div>
 </section>
 
+<p class="sr-only" id="said" role="status"></p>
 <div class="toast" id="toast" role="status"></div>
 
 <!-- Hides the launch getting ready at startup (js/places.js) -->
 <div class="start-cover" id="startCover" aria-hidden="true"></div>
 
 <script src="js/look.js"></script>
+<script src="js/dom.js"></script>
+<script src="js/words.js"></script>
+<script src="js/fake.js"></script>
 <script src="js/bridge.js"></script>
 <script src="js/background.js"></script>
 <script src="js/launches-earned.js"></script>
@@ -87,8 +111,17 @@
 <script src="js/places.js"></script>
 <script src="js/prep.js"></script>
 <script src="js/edges.js"></script>
-<script src="js/home.js"></script>
+<script src="js/song.js"></script>
+<script src="js/results.js"></script>
+<script src="js/listen.js"></script>
+<script src="js/plan.js"></script>
 <script src="js/tuner.js"></script>
+<script src="js/appearance.js"></script>
+<script src="js/achievements.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/tab.js"></script>
+<script src="js/practice.js"></script>
+<script src="js/home.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

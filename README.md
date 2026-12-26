@@ -3,7 +3,9 @@
 
 ![Apollo's home menu, with your songs on the left, the chosen song along the bottom, and tonight's plan on the right](docs/images/home.jpg)
 
-*The new window, shown with sample songs. It has the home menu and the tuner so far. The older preview window also shows the tab.*
+![Practicing in Apollo: the tab scrolls past the line, and each note you hit turns green](docs/images/practice.jpg)
+
+*The new window, shown with sample songs.*
 
 
 ## How it works
@@ -24,9 +26,9 @@ Steps 1 to 3 happen once per song and take a few minutes. [docs/ARCHITECTURE.md]
 | Import a song, split it, and get a tab | Works |
 | Tabs for songs played in a lower tuning | Works |
 | Backing track with the tab moving along | Works |
-| Playing along and getting a score | Works from the command line, not yet tried with a real guitar; its screen is next |
-| Slowing down and looping a section | The logic works; its screen is next |
-| Adjusting for a laptop's audio delay | Set by hand; an automatic test is planned |
+| Playing along and getting a score | Works, not yet tried with a real guitar |
+| Slowing down and looping a section | Works |
+| Adjusting for a laptop's audio delay | Set by hand in Settings; an automatic test is planned |
 | Scoring chords, fixing a tab by hand, piano, MIDI keyboards | Planned |
 
 [docs/STATUS.md](docs/STATUS.md) has the details and known issues.

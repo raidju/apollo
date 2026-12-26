@@ -1,75 +1,103 @@
 // =====================================================================
-// tuner.js: the Tuner panel. T opens and closes it from anywhere.
-// While open, it asks Python for a reading every 50 ms and moves the
-// needle. The pitch maths is all in Python (pitch.py and tuner.py).
+// tuner.js: the tuner. T opens and closes it from anywhere.
+// While open, it asks Python for a reading every 50 ms and moves the mark.
+// The pitch maths is all in Python (pitch.py and tuner.py).
 // =====================================================================
 
 const TunerPanel = (() => {
-  const panel = document.getElementById("tuner");
-  const noteEl = document.getElementById("tunerNote");
-  const centsEl = document.getElementById("tunerCents");
-  const needle = document.getElementById("needle");
-  const errorEl = document.getElementById("tunerError");
-  const chips = [...document.querySelectorAll(".string-chip")];
-  const button = document.getElementById("tunerBtn");
+  const { make } = Dom;
   const POLL_MS = 50;
-  let timer = null;
-  let timesOpened = 0;   // so readings asked for before a close don't start a second loop
+  const SAY_MS = 1500;         // how often a screen reader may hear the tuning
+  const STRINGS = ["E", "A", "D", "G", "B", "E"];
+  const NEAR = 15;             // cents: closer than this is only "a little" off
 
-  const isOpen = () => panel.classList.contains("open");
+  let timer = null;
+  let timesOpened = 0;         // so readings asked for before a close don't start a second loop
+  let saidAt = 0;
+  let parts = null;
+
+  const isOpen = () => Places.isOpen("tuner");
 
   async function open() {
     const opening = ++timesOpened;
-    panel.classList.add("open");
-    button.setAttribute("aria-pressed", "true");
-    const result = await Bridge.call("tuner_start");
-    if (!isOpen()) return Bridge.call("tuner_stop");   // closed while the mic was starting
+    Places.show({ id: "tuner", title: "Tuner", menu: "tunerBtn", draw, onClose: stop });
+    const result = await Bridge.call("tuner_start").catch((err) => ({ error: err.message }));
     if (opening !== timesOpened) return;
-    errorEl.textContent = result && result.error ? result.error : "";
-    if (!errorEl.textContent) poll(opening);
+    if (!isOpen()) return Bridge.call("tuner_stop");   // closed while the mic was starting
+    if (result?.error) showError(result.error);
+    else poll(opening);
   }
 
-  function close() {
-    panel.classList.remove("open");
-    button.setAttribute("aria-pressed", "false");
+  function stop() {
+    timesOpened++;
     clearTimeout(timer);
     Bridge.call("tuner_stop");
-    show(null);
   }
 
-  const toggle = () => (isOpen() ? close() : open());
+  const toggle = () => (isOpen() ? Places.back() : open());
+
+  function draw() {
+    const mark = make("i", "tuner-mark");
+    const meter = make("div", "tuner-meter", [make("i", "tuner-middle"), mark]);
+    parts = {
+      note: make("div", "tuner-note", "–"),
+      words: make("p", "tuner-words", "Play one string"),
+      mark,
+      meter,
+      strings: STRINGS.map((name) => make("span", "", name)),
+      said: make("p", "sr-only"),
+    };
+    parts.said.setAttribute("role", "status");
+    for (const part of [parts.note, parts.words, meter]) part.setAttribute("aria-hidden", "true");   // `said` has it, slower
+    const strings = make("div", "tuner-strings", parts.strings);
+    strings.setAttribute("aria-hidden", "true");
+    const ends = make("div", "meter-ends", ["Flat", "In tune", "Sharp"].map((name) => make("span", "", name)));
+    ends.setAttribute("aria-hidden", "true");
+    const box = make("div", "tuner silent", [parts.note, parts.words, meter, ends, strings, parts.said]);
+    parts.box = box;
+    say("Play one string");
+    return box;
+  }
 
   async function poll(opening) {
-    const reading = await Bridge.call("tuner_reading");
+    const reading = await Bridge.call("tuner_reading").catch((err) => ({ error: err.message }));
     if (!isOpen() || opening !== timesOpened) return;
-    const error = reading && reading.error;
-    errorEl.textContent = error || "";
-    show(error ? null : reading);
+    if (reading?.error) return showError(reading.error);
+    show(reading);
     timer = setTimeout(poll, POLL_MS, opening);
+  }
+
+  function showError(message) {
+    show(null);
+    parts.words.textContent = message;
+    say(message);
+  }
+
+  function say(text) {
+    const now = performance.now();
+    if (parts.said.textContent === text || now - saidAt < SAY_MS) return;
+    saidAt = now;
+    parts.said.textContent = text;
   }
 
   // reading: { note, cents, string, in_tune } or null when nothing clear is playing
   function show(reading) {
-    panel.classList.toggle("silent", !reading);
-    panel.classList.toggle("in-tune", !!(reading && reading.in_tune));
-    if (!reading) {
-      noteEl.textContent = "–";
-      centsEl.textContent = "Play one string";
-      needle.style.left = "50%";
-      chips.forEach((c) => c.classList.remove("near", "tuned"));
-      return;
-    }
-    noteEl.textContent = reading.note;
-    const sign = reading.cents > 0 ? "+" : "";
-    centsEl.textContent = reading.in_tune ? "In tune" : `${sign}${reading.cents} cents`;
-    const clamped = Math.max(-50, Math.min(50, reading.cents));
-    needle.style.left = 50 + clamped + "%";   // -50..+50 cents across the full width
-    chips.forEach((c, i) => {
-      c.classList.toggle("near", i === reading.string && !reading.in_tune);
-      c.classList.toggle("tuned", i === reading.string && reading.in_tune);
-    });
+    parts.box.classList.toggle("silent", !reading);
+    parts.box.classList.toggle("in-tune", Boolean(reading?.in_tune));
+    parts.strings.forEach((s, i) => s.classList.toggle("near", i === reading?.string));
+    parts.mark.style.left = `${50 + Math.max(-50, Math.min(50, reading?.cents || 0))}%`;   // the whole width is -50 to +50 cents
+    const note = reading ? reading.note.replace(/-?\d+$/, "") : "–";
+    const words = reading ? wordsFor(reading) : "Play one string";
+    if (parts.note.textContent !== note) parts.note.textContent = note;
+    if (parts.words.textContent !== words) parts.words.textContent = words;
+    if (reading) say(`${note}. ${words}`);
   }
 
-  button.addEventListener("click", toggle);
-  return { toggle, close, isOpen };
+  function wordsFor({ cents, in_tune: inTune }) {
+    if (inTune) return "In tune";
+    const much = Math.abs(cents) < NEAR ? "A little" : "Too";
+    return cents > 0 ? `${much} sharp. Loosen it${much === "Too" ? "." : " slightly."}` : `${much} flat. Tighten it${much === "Too" ? "." : " slightly."}`;
+  }
+
+  return { open, toggle, isOpen };
 })();

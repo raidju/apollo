@@ -114,9 +114,19 @@ uv sync --locked
 uv run python -m apollo ui
 ```
 
-Opens the new pywebview window: the home menu, the moving background, the launch that plays when a song starts, and the Tuner panel (press `T`). The home menu has your songs on the left, the chosen song along the bottom, and tonight's plan on the right. The arrow keys choose a song and `Space` plays it, but the practice and song screens it opens are not built yet. The screens are plain HTML, CSS and JavaScript in `src/apollo/ui/web/`; the only Python they can call is `src/apollo/ui/api.py`.
+Opens the new pywebview window. The home menu has your songs on the left, the chosen song along the bottom, and tonight's plan on the right. The screens are plain HTML, CSS and JavaScript in `src/apollo/ui/web/`; the only Python they can call is `src/apollo/ui/api.py`.
 
-To work on the look without Python or a mic, open `src/apollo/ui/web/index.html` in Chrome or Edge. It shows fake songs and a fake tuner. Add `#no-songs` to the address to see it before the first song. Which way the background shifts is set in `js/look.js`. There are three launches: `rows`, `slice` and `roll`. To see another one, type `Launch.choose("slice")` in the browser's console (F12). On Linux, pywebview also needs GTK or Qt installed (see the pywebview docs).
+| Key | What it does |
+| --- | --- |
+| Arrow keys, `Space` | Choose a song and play it |
+| `Tab`, `Enter` | Reach and press any button |
+| `T` | Open or close the tuner |
+| `Esc` | Close what is open, or finish practicing |
+| In practice: `Space`, `R`, `←`, `S` | Pause, restart, go back a bit, slow down |
+
+`T`, `R` and `S` can be turned off in Settings. In practice, drag over the tab or press a numbered piece to loop it.
+
+To work on the look without Python or a mic, open `src/apollo/ui/web/index.html` in Chrome or Edge. It uses the pretend songs, practice and tuner in `js/fake.js`. Add one of these to the address: `#no-songs` (before the first song), `#ask` (the recording question), or `#hands-free` (practice that waits). Which way the background shifts is set in `js/look.js`. On Linux, pywebview also needs GTK or Qt installed (see the pywebview docs).
 
 #### Package the new GUI (Windows and Mac)
 

@@ -371,7 +371,9 @@ function makeEarnedLaunches(tools) {
         const squash = Math.cos(angle);
         const y = Math.sin(angle) * RADIUS;
         const nameColor = COLORS[(((k + nearest) % 3) + 3) % 3];
-        const alpha = barrel * squash ** 2;
+        // Dim while they race past. Brighter names flash more than 3 times a second, which
+        // can cause a seizure (WCAG 2.3.1).
+        const alpha = barrel * squash ** 2 * (1 - 0.78 * Math.min(1, blur * 5));
         drawName(scene, nameColor, 0, y, { alpha: alpha * 0.9, squash });
         for (const side of blur > 0.15 ? [-1, 1] : []) {
           drawName(scene, nameColor, 0, y + side * 26 * blur, { alpha: alpha * 0.25 * blur, squash });

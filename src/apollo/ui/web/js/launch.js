@@ -8,6 +8,7 @@
 //
 //   Launch.choose("slice")   use this one from now on, and save the choice
 //   Launch.takeTurns(true)   a different one each time, and save the choice
+//   Launch.skipAll(true)     no launch at all, and save the choice
 //   await Launch.play({ title, color, from, onCovered })
 //
 // The player's choices are the settings "launch" and "launch_turns" (settings.py).
@@ -37,6 +38,7 @@ const Launch = (() => {
   let chosen = "rows";
   let turns = false;           // play a different one each time
   let unlocked = [chosen];     // the ones the player can pick, for taking turns
+  let skipped = false;         // the player turned launches off
   let next = chosen;           // the one that plays next
   let playing = null;          // { skip } while a launch plays
 
@@ -304,7 +306,9 @@ const Launch = (() => {
         const y = Math.sin(angle) * RADIUS;
         const nameColor = COLORS[(((k + nearest) % 3) + 3) % 3];
         const fade = (1 - between(t, 1.02, 1.3) * 0.55) * (1 - between(exit, 0.1, 0.5));
-        const alpha = appear * squash ** 2 * fade;
+        // Dim while they race past. Brighter names flash more than 3 times a second, which
+        // can cause a seizure (WCAG 2.3.1).
+        const alpha = appear * squash ** 2 * fade * (1 - 0.78 * Math.min(1, blur * 5));
         drawName(scene, nameColor, x * 0.2, y, { alpha: alpha * 0.9, squash });
         for (const side of blur > 0.15 ? [-1, 1] : []) {
           drawName(scene, nameColor, x, y + side * 26 * blur, { alpha: alpha * 0.25 * blur, squash });
@@ -337,39 +341,44 @@ const Launch = (() => {
   // ---------------- Playing one ----------------
 
   // A canvas over the whole window. draw(t, exit) paints one moment on it.
+  // A canvas over the whole window, with one launch ready to draw on it
   function makeScene(launch, title, color, from) {
-    const scale = Math.min(innerWidth / SCENE_W, innerHeight / SCENE_H);
-    const sharpness = Math.min(2 / scale, devicePixelRatio);   // more than this isn't visible, only slower
     const canvas = document.createElement("canvas");
     canvas.className = "launch-canvas";
     canvas.setAttribute("aria-hidden", "true");
-    canvas.width = innerWidth * sharpness;
-    canvas.height = innerHeight * sharpness;
     document.body.append(canvas);
+    return { draw: drawOn(canvas, innerWidth, innerHeight, launch, title, color, from), remove: () => canvas.remove() };
+  }
+
+  // Get one launch ready on a canvas of this size. Gives back draw(t, exit).
+  function drawOn(canvas, canvasWidth, canvasHeight, launch, title, color, from) {
+    const scale = Math.min(canvasWidth / SCENE_W, canvasHeight / SCENE_H);
+    const sharpness = Math.min(2 / scale, devicePixelRatio);   // more than this isn't visible, only slower
+    canvas.width = canvasWidth * sharpness;
+    canvas.height = canvasHeight * sharpness;
 
     const pen = canvas.getContext("2d");
-    const width = innerWidth / scale;
-    const height = innerHeight / scale;
+    const width = canvasWidth / scale;
+    const height = canvasHeight / scale;
     const scene = {
       pen, color, width, height,
       reach: Math.hypot(width, height) / 2,
       name: makeName(title, scale * sharpness),
       from: { left: from.left / scale, top: from.top / scale, width: from.width / scale, height: from.height / scale },
     };
-    function draw(t, exit = 0) {
+    return (t, exit = 0) => {
       pen.setTransform(scale * sharpness, 0, 0, scale * sharpness, 0, 0);
       pen.clearRect(0, 0, width, height);
       drawStart(scene, t, exit);
       pen.translate(width / 2, height / 2);
       pen.rotate(SLANT);
       LAUNCHES[launch](scene, t, exit);
-    }
-    return { draw, remove: () => canvas.remove() };
+    };
   }
 
   // Ends when the opened screen is fully uncovered
   function play({ title, color, from, onCovered }) {
-    if (Background.reduceMotion.matches) {
+    if (Background.reduceMotion.matches || skipped) {
       onCovered();
       return Promise.resolve();
     }
@@ -426,6 +435,7 @@ const Launch = (() => {
   function use(settings) {
     if (settings.launch in LAUNCHES) chosen = next = settings.launch;
     turns = Boolean(settings.launch_turns);
+    skipped = Boolean(settings.skip_launch);
     unlocked = settings.launches.filter((name) => name in LAUNCHES);
   }
 
@@ -439,6 +449,10 @@ const Launch = (() => {
     return save({ launch_turns: on });
   }
 
+  function skipAll(on) {
+    return save({ skip_launch: on });
+  }
+
   async function save(changes) {
     const settings = await Bridge.call("save_settings", changes);
     if (!settings.error) use(settings);
@@ -446,10 +460,11 @@ const Launch = (() => {
   }
 
   return {
-    play, warmUp, use, choose, takeTurns,
+    play, warmUp, use, choose, takeTurns, skipAll, drawOn, COVER_S, EXIT_S,
     skip: () => playing?.skip(),
     isPlaying: () => playing !== null,
     chosen: () => chosen,
     takesTurns: () => turns,
+    isSkipped: () => skipped,
   };
 })();

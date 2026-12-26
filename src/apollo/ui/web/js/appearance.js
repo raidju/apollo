@@ -1,0 +1,120 @@
+// =====================================================================
+// appearance.js: picking the launch, and turning movement off.
+// The first three launches are open to everyone and show a small preview.
+// Achievements unlock the others (achievements.py).
+// =====================================================================
+
+const Appearance = (() => {
+  const { make, button, named, keyed, toggle } = Dom;
+
+  const OPEN_TO_ALL = 3;
+  const PREVIEW_W = 330;
+  const PREVIEW_H = 188;
+  const LOOP_S = 1.6;          // how long a preview rests on the finished launch before it plays again
+  const STILL_AT = 0.86;       // the moment a still preview shows, as a share of the launch
+
+  let launches = [];           // from list_achievements()
+  let settings = {};
+  let previews = [];           // draw(t) for each preview
+  let startedAt = 0;
+  let looping = 0;
+
+  // A launch's name, before the list has loaded too
+  const nameOf = (id) => launches.find((l) => l.id === id)?.name || id.charAt(0).toUpperCase() + id.slice(1);
+
+  async function open() {
+    settings = App.settings();
+    Places.show({
+      id: "look", title: "Appearance", menu: "settingsBtn", draw, onClose: stop,
+      buttons: [button("btn-glass", "Back to Settings", SettingsScreen.open)],
+    });
+    await load();
+    if (Places.isOpen("look")) Places.update();
+  }
+
+  async function load() {
+    const answer = await Bridge.call("list_achievements").catch((err) => ({ error: err.message }));
+    if (answer.error) return App.toast(answer.error, true);
+    launches = answer.launches;
+  }
+
+  function draw() {
+    stop();
+    if (!launches.length) return make("p", "quiet", "");
+    const extras = launches.slice(OPEN_TO_ALL);
+    const have = extras.filter((l) => l.unlocked).length;
+    queueMicrotask(play);
+    return [
+      make("h3", "", "When you press Play"),
+      group("launch-previews", launches.slice(0, OPEN_TO_ALL).map(preview)),
+      make("div", "side-by-side", [
+        make("h3", "", `Extras, ${have} of ${extras.length} unlocked`), button("btn-glass small", "See achievements", Achievements.open),
+      ]),
+      group("launch-extras", extras.map(extra)),
+      make("div", "three-columns push-down", [
+        toggle("Take turns", "A different one each time, from the ones you have.", Launch.takesTurns(), (on) => change(() => Launch.takeTurns(on))),
+        toggle("Skip the launch", "Practice opens right away.", Launch.isSkipped(), (on) => change(() => Launch.skipAll(on))),
+        toggle("Hold the background still", "Stops the moving words.", Boolean(settings.still_background), (on) => change(() => Bridge.call("save_settings", { still_background: on }))),
+      ]),
+    ];
+  }
+
+  function group(className, buttons) {
+    const box = make("div", className, buttons);
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", className === "launch-extras" ? "Extra launches" : "Launches");
+    return box;
+  }
+
+  function pickButton(className, launch, content) {
+    const b = keyed(button(className, content, () => change(() => Launch.choose(launch.id))), launch.id);
+    b.setAttribute("aria-pressed", launch.id === settings.launch);
+    return b;
+  }
+
+  function preview(launch) {
+    const canvas = make("canvas");
+    canvas.setAttribute("aria-hidden", "true");
+    const song = Home.chosen() || { title: "Your song", hue: 10 };
+    const box = { left: 0, top: 0, width: PREVIEW_W, height: PREVIEW_H, right: PREVIEW_W, bottom: PREVIEW_H };
+    previews.push(Launch.drawOn(canvas, PREVIEW_W, PREVIEW_H, launch.id, song.title, Words.colorOf(song), box));
+    return pickButton("launch-preview", launch, [canvas, make("b", "", launch.name)]);
+  }
+
+  function extra(launch) {
+    if (launch.unlocked) return pickButton("launch-extra", launch, launch.name);
+    const locked = make("div", "launch-extra locked", [launch.name, make("small", "", `Locked: ${launch.unlocked_by}`)]);
+    return locked;
+  }
+
+  async function change(save) {
+    const saved = await save().catch((err) => ({ error: err.message }));
+    if (saved?.error) App.toast(saved.error, true);
+    else if (saved) App.use(settings = saved);
+    if (Places.isOpen("look")) Places.update();
+  }
+
+  // ---------------- Moving previews ----------------
+  // They stay still when the player holds the background still, or the computer asks for less movement.
+
+  function play() {
+    const isStill = settings.still_background || Background.reduceMotion.matches;
+    if (isStill) return previews.forEach((show) => show(Launch.COVER_S * STILL_AT));
+    startedAt ||= performance.now();
+    const mine = ++looping;
+    (function next(now) {
+      if (mine !== looping || !previews.length) return;
+      const at = ((now - startedAt) / 1000) % (Launch.COVER_S + LOOP_S);
+      const t = Math.min(at, Launch.COVER_S * STILL_AT);
+      previews.forEach((show) => show(t));
+      requestAnimationFrame(next);
+    })(performance.now());
+  }
+
+  function stop() {
+    looping++;
+    previews = [];
+  }
+
+  return { open, nameOf };
+})();

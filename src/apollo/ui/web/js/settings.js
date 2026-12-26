@@ -1,0 +1,118 @@
+// =====================================================================
+// settings.js: the Settings screen, and Privacy, which opens from it.
+// Every change is saved right away (settings.py).
+// =====================================================================
+
+const SettingsScreen = (() => {
+  const { make, button, named, keyed, toggle, confirmed } = Dom;
+
+  const TIMING_STEP_MS = 5;
+  const PRACTICE = [
+    ["start_on_first_note", "Start on my first note", "Off: it counts you in instead."],
+    ["wait_when_stopped", "Wait when I stop", "The song stops when you do."],
+    ["go_back_on_misses", "Go back when I miss a few", "It jumps back a few seconds."],
+    ["slow_down", "Slow down by itself", "Off: you press Slow down when you want it."],
+  ];
+
+  let settings = {};
+  let suggested = null;        // a timing Apollo worked out from the last practice
+
+  async function open() {
+    settings = App.settings();
+    Places.show({ id: "settings", title: "Settings", menu: "settingsBtn", draw });
+    const [latest, status] = await Promise.all([Bridge.call("get_settings"), Bridge.call("practice_status")]).catch(() => [settings, null]);
+    settings = latest;
+    suggested = status?.suggested_latency_ms ?? null;
+    if (Places.isOpen("settings")) Places.update();
+  }
+
+  async function save(changes) {
+    const latest = await Bridge.call("save_settings", changes).catch((err) => ({ error: err.message }));
+    if (latest.error) App.toast(latest.error, true);
+    else settings = latest;
+    App.use(settings);
+    if (Places.isOpen("settings")) Places.update();
+  }
+
+  const flip = (id, name, hint) => toggle(name, hint, Boolean(settings[id]), (on) => save({ [id]: on }));
+
+  function draw() {
+    return make("div", "two-columns", [
+      make("div", "", [
+        group("Sound", [timing(), suggestion()]),
+        group("Recording", [
+          flip("record_practice", "Record my practice", "Keeps your last 5 runs of each song, plus any you star. They stay on this computer."),
+          line("Delete recordings", "From every song. Your scores stay.", confirmed("btn-glass", "Delete all", "Delete every recording?", deleteAll)),
+          line("Privacy", "What Apollo saves, and where.", named(keyed(button("btn-glass", "Read", openPrivacy), "privacy"), "Read about privacy")),
+        ]),
+        group("Look", [
+          line("Appearance", `Launch: ${launchText()}`, named(keyed(button("btn-glass", "Change", Appearance.open), "look"), "Change the appearance")),
+        ]),
+      ]),
+      make("div", "", [
+        group("Hands-free practice", [
+          flip("hands_free", "Hands-free", "The song follows you, so you never have to reach for the computer."),
+          ...(settings.hands_free ? PRACTICE.map((row) => flip(...row)) : []),
+        ]),
+        group("Keyboard", [
+          flip("letter_keys", "Letter shortcuts", "T tuner, R restart, S slow down."),
+        ]),
+      ]),
+    ]);
+  }
+
+  const group = (title, rows) => make("section", "group", [make("h3", "", title), ...rows]);
+  const line = (name, hint, control) => make("div", "setting", [make("div", "", [make("b", "", name), make("small", "", hint)]), control]);
+
+  function launchText() {
+    if (settings.skip_launch) return "skipped";
+    return settings.launch_turns ? "taking turns" : Appearance.nameOf(settings.launch);
+  }
+
+  function timing() {
+    const ms = Math.round(settings.latency_ms || 0);
+    const change = (by, sign, words) => named(keyed(button("btn-glass square", sign, () => save({ latency_ms: ms + by })), words), words);
+    const buttons = make("div", "row", [change(-TIMING_STEP_MS, "−", "Correct less delay"), change(TIMING_STEP_MS, "+", "Correct more delay")]);
+    const row = line("Timing", `Corrects ${ms} ms of delay. If good notes keep scoring late, press +.`, buttons);
+    row.querySelector("small").setAttribute("role", "status");
+    return row;
+  }
+
+  // Only when the last practice shows that the timing is off
+  function suggestion() {
+    const ms = suggested === null ? null : Math.round(suggested);
+    if (ms === null || Math.abs(ms - settings.latency_ms) < TIMING_STEP_MS) return null;
+    return line("From your last practice", `${ms} ms fits how you played.`, button("btn-glass", `Use ${ms} ms`, () => save({ latency_ms: ms })));
+  }
+
+  async function deleteAll(b) {
+    const answer = await Bridge.call("delete_every_take").catch((err) => ({ error: err.message }));
+    if (answer.error) return App.toast(answer.error, true);
+    b.blur();
+    App.toast(answer.deleted ? `Deleted ${Words.count(answer.deleted, "recording")}.` : "There were no recordings.");
+  }
+
+  // ---------------- Privacy ----------------
+
+  function openPrivacy() {
+    Places.show({
+      id: "privacy", title: "Privacy", menu: "settingsBtn", draw: drawPrivacy,
+      buttons: [button("btn-glass", "Back to Settings", open)],
+    });
+  }
+
+  function drawPrivacy() {
+    const about = (title, text) => make("section", "", [make("h3", "", title), make("p", "", text)]);
+    const text = make("div", "privacy", [
+      about("Everything stays on this computer", "Apollo has no accounts and no ads. It doesn’t send your songs, your playing or your scores anywhere."),
+      about("The microphone", "It is on only while you practice or use the tuner. While you practice, it listens for the notes you play. The mic can also pick up other people in the room."),
+      about("Recordings", "Off until you say yes. When it is on, a Recording sign shows while you play. Apollo keeps your last 5 runs of each song, plus any you star."),
+      about("What it saves", "The songs you add and the tab made from them, your scores, your lesson plan, your achievements and your settings."),
+      about("Deleting it", "Remove this song, on an open song, deletes everything about that song. Delete all, in Settings, deletes every recording. You can also delete Apollo’s folder."),
+      about("Where it is", settings.songs_folder || "In Apollo’s songs folder."),
+    ]);
+    return text;
+  }
+
+  return { open };
+})();
