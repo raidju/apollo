@@ -1,9 +1,10 @@
 """
 L1 · Saved device settings.
 
-latency_ms is the extra audio delay of this computer that the player sets by
-hand. If notes played on the beat keep scoring as late, raise it. If they keep
-scoring as early, lower it.
+latency_ms is the extra audio delay of this computer. The timing check measures it
+(timing_check.py), and the player can also change it by hand in Settings. If notes
+played on the beat keep scoring as late, raise it. If they keep scoring as early,
+lower it.
 
 guitar_input is the name of the input the guitar is plugged into, and guitar_channel
 which plug on it. No name means the computer's default. guitar_asked says whether the
