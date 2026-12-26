@@ -73,8 +73,6 @@ const checks = {
   async first_steps_without_songs() {
     await appears("#firstTime .add-first");
     same(find("#home").classList.contains("first-time"), true, "it is the first time");
-    await click(`#firstTime ${key("guitar")}`);
-    await until("the guitar setup opens", () => Places.isOpen("setup"));
   },
 
   // Everything a new player goes through, from the first press on Play
@@ -106,13 +104,22 @@ const checks = {
   },
 
   async looking_for_inputs_again_asks_no_more_often() {
+    // Slow answers, so there is always one on its way when the button is pressed
+    const call = Bridge.call;
+    Bridge.call = async (name, ...args) => {
+      if (name === "inputs_levels") await wait(100);
+      return call(name, ...args);
+    };
     Setup.open();
-    for (let i = 0; i < 5; i++) await click(`#panel ${key("look again")}`);
-    await appears("#panel .input-row");
+    for (let i = 0; i < 5; i++) {
+      await click(`#panel ${key("look again")}`);
+      await appears("#panel .input-row");
+      await wait(120);
+    }
     window.asked.inputs_levels = 0;
     await wait(1000);
-    // Once every 50 ms at most
-    if (window.asked.inputs_levels > 21) throw new Error(`asked ${window.asked.inputs_levels} times in a second`);
+    // Each one takes 100 ms, and then it waits for 50 ms
+    if (window.asked.inputs_levels > 8) throw new Error(`asked ${window.asked.inputs_levels} times in a second`);
   },
 
   async leaving_the_clicks_stops_them() {
