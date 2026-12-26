@@ -14,7 +14,8 @@ from typing import Any
 
 import numpy as np
 
-from apollo.audio_io import PlayAndRecord
+from apollo.audio_io import PlayAndRecord, why_no_sound
+from apollo.guitar_input import GuitarInput
 from apollo.onsets import PlayedEvent
 from apollo.playalong import listen
 from apollo.practice import PracticeClock
@@ -31,6 +32,8 @@ class LivePractice:
     record_to is a file to save the player's own guitar in. Each run writes over
     the last one, so save it with store.save_take before starting again. clock is
     the practice clip's clock, or None for a whole song at normal speed.
+
+    guitar_input is the input to listen to, or None for the computer's default.
     """
 
     def __init__(
@@ -41,10 +44,12 @@ class LivePractice:
         recording: np.ndarray | None = None,
         record_to: Path | None = None,
         clock: PracticeClock | None = None,
+        guitar_input: GuitarInput | None = None,
     ) -> None:
         self._chart_notes = chart["notes"]
         self._backing_path = backing_path
         self._recording = recording
+        self._guitar_input = guitar_input
         # A recorded guitar isn't the player, so it is never saved as a take.
         self._record_to = record_to if recording is None else None
         self._clock = clock
@@ -74,15 +79,14 @@ class LivePractice:
         self.stop()
         self._reset()
         try:
-            self._audio = PlayAndRecord(self._backing_path, self._recording)
+            self._audio = PlayAndRecord(
+                self._backing_path, self._recording, self._guitar_input
+            )
             self._audio.start()
         except Exception as problem:  # noqa: BLE001 - shown to the player instead
             self._audio = None
             self._finished = True
-            self._error = (
-                "Could not start the audio. Check that a mic or interface and "
-                f"headphones are connected and allowed. ({problem})"
-            )
+            self._error = why_no_sound(problem)
             return self._error
 
         if self._record_to is not None:

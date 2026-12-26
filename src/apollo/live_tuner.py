@@ -15,6 +15,7 @@ from typing import Any
 
 import numpy as np
 
+from apollo.guitar_input import GuitarInput, InputNotFoundError, find_input
 from apollo.pitch import detect
 from apollo.tuner import Tuner
 
@@ -40,12 +41,15 @@ class LiveTuner:
         """True while the microphone is open."""
         return self._stream is not None
 
-    def start(self) -> str | None:
-        """Open the microphone. Return None if it worked, or a message saying why not."""
-        with self._switch_lock:
-            return self._open_mic()
+    def start(self, guitar_input: GuitarInput | None = None) -> str | None:
+        """Open the microphone. Return None if it worked, or a message saying why not.
 
-    def _open_mic(self) -> str | None:
+        Without guitar_input, it uses the computer's default.
+        """
+        with self._switch_lock:
+            return self._open_mic(guitar_input or GuitarInput())
+
+    def _open_mic(self, chosen: GuitarInput) -> str | None:
         """Does the work of start(), which makes sure only one runs at a time."""
         if self.running:
             return None
@@ -55,13 +59,16 @@ class LiveTuner:
             return f"Could not load the audio library: {exc}"
         try:
             self._stream = sd.InputStream(
+                device=find_input(chosen),
                 samplerate=SAMPLE_RATE,
-                channels=1,
+                channels=chosen.channel,
                 blocksize=BLOCK_SIZE,
                 dtype="float32",
                 callback=self._on_audio,
             )
             self._stream.start()
+        except InputNotFoundError as missing:
+            return str(missing)
         except Exception as exc:  # noqa: BLE001
             self._stream = None
             if sys.platform == "darwin":
@@ -119,5 +126,5 @@ class LiveTuner:
         """Keep the newest sound from the microphone."""
         # Runs on the audio thread: only copy samples, never do slow work here.
         with self._lock:
-            self._buffer.extend(indata[:, 0])
+            self._buffer.extend(indata[:, -1])  # the last one opened is the guitar's
             self._last_audio_at = monotonic()

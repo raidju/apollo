@@ -11,9 +11,7 @@ When something goes wrong that the player can fix, a method returns only
 {"error": "what to tell them"}.
 
 Only one thing uses the mic and the speakers at a time: opening practice closes
-the tuner and any recording that is playing.
-
-Methods marked PLANNED return a "planned" note until their screen is built.
+the tuner, the guitar setup and any recording that is playing.
 """
 
 from __future__ import annotations
@@ -41,6 +39,7 @@ from apollo import (
     plan,
     practice,
 )
+from apollo.guitar_input import GuitarInput, InputMeters
 from apollo.live_tuner import LiveTuner
 from apollo.practice import Section
 from apollo.session import FINISHED, TARGET, PracticeSession
@@ -53,14 +52,10 @@ from apollo.settings import (
 )
 from apollo.store import SCHEMA_VERSION, SchemaError, SongStore
 from apollo.take_player import TakePlayer
+from apollo.timing_check import TimingCheck
 from apollo.tuning import retune_message
 
 SUPPORTED_FILES = ("Audio and video (*.wav;*.mp3;*.mp4;*.m4a;*.flac;*.ogg;*.aac)",)
-
-
-def _planned(when: str) -> dict[str, str]:
-    """What a not-yet-built method returns, so the page can show a friendly note."""
-    return {"planned": when}
 
 
 def _explain_problems(method: Callable) -> Callable:
@@ -95,6 +90,8 @@ class Api:
         self._store = SongStore(songs_root)
         self._settings_path = self._store.root.parent / "settings.json"
         self._tuner = LiveTuner()
+        self._meters = InputMeters()
+        self._timing: TimingCheck | None = None
         self._practice: PracticeSession | None = None
         self._player: TakePlayer | None = None
         # one start or stop of any of those at a time
@@ -605,7 +602,9 @@ class Api:
         with self._sound_lock:
             if self._is_practicing():
                 return {"error": "Finish practicing before you open the tuner."}
-            return {"error": self._tuner.start()}
+            self._close_setup()
+            guitar = load_settings(self._settings_path).guitar()
+            return {"error": self._tuner.start(guitar)}
 
     def tuner_stop(self) -> None:
         """Close the microphone."""
@@ -614,6 +613,88 @@ class Api:
     def tuner_reading(self) -> dict[str, Any] | None:
         """The latest note and cents, or None when nothing clear is playing."""
         return self._tuner.reading()
+
+    # ── Guitar setup ─────────────────────────────────────────────────
+
+    @_explain_problems
+    def inputs_open(self) -> dict[str, Any]:
+        """Listen to every input at once. Gives back inputs_levels()."""
+        with self._sound_lock:
+            if self._is_practicing():
+                raise ValueError("Finish practicing before you set up your guitar.")
+            self._stop_sound()
+            self._meters.open()
+            return self.inputs_levels()
+
+    def inputs_levels(self) -> dict[str, Any]:
+        """Every input that is open, with how loud it is now."""
+        return {"inputs": self._meters.levels()}
+
+    @_explain_problems
+    def inputs_pick(self, name: str) -> dict[str, Any]:
+        """Use this input for the guitar from now on. Gives back the settings."""
+        with self._sound_lock:
+            guitar = self._meters.choice(name)
+            self._save_guitar(guitar)
+            self._meters.close()
+        return self.get_settings()
+
+    def inputs_close(self) -> None:
+        """Stop listening to the inputs."""
+        with self._sound_lock:
+            self._meters.close()
+
+    def _save_guitar(self, guitar: GuitarInput) -> None:
+        """Remember which input the guitar is on."""
+        with self._settings_lock:
+            settings = load_settings(self._settings_path)
+            settings.guitar_input = guitar.name
+            settings.guitar_channel = guitar.channel
+            settings.guitar_asked = True
+            save_settings(settings, self._settings_path)
+
+    def _save_latency(self, latency_ms: float) -> None:
+        """Called by the timing check with what it measured."""
+        with self._settings_lock:
+            settings = load_settings(self._settings_path)
+            settings.latency_ms = clamp_latency(latency_ms)
+            save_settings(settings, self._settings_path)
+
+    @_explain_problems
+    def timing_start(self) -> dict[str, Any]:
+        """Start the timing check: 8 clicks to play along with. Gives back timing_status().
+
+        When it works, the new timing is saved right away.
+        """
+        with self._sound_lock:
+            if self._is_practicing():
+                raise ValueError("Finish practicing before you check your timing.")
+            self._stop_sound()
+            guitar = load_settings(self._settings_path).guitar()
+            self._timing = TimingCheck(guitar, self._save_latency)
+            self._timing.start()
+            return self._timing.status()
+
+    def timing_status(self) -> dict[str, Any] | None:
+        """How the timing check is going, or None if there is none."""
+        timing = self._timing
+        return timing.status() if timing else None
+
+    def timing_stop(self) -> None:
+        """Stop the timing check. If it wasn't over, the timing stays as it was."""
+        with self._sound_lock:
+            self._close_timing()
+
+    def _close_timing(self) -> None:
+        """Close the timing check, if there is one."""
+        if self._timing is not None:
+            self._timing.stop()
+            self._timing = None
+
+    def _close_setup(self) -> None:
+        """Close whatever the guitar setup has open."""
+        self._meters.close()
+        self._close_timing()
 
     # ── Achievements ─────────────────────────────────────────────────
 
@@ -701,16 +782,6 @@ class Api:
             save_settings(settings, self._settings_path)
         return self.get_settings()
 
-    # ── Settings (PLANNED, Jan 11 to 14) ─────────────────────────────
-
-    def list_audio_devices(self) -> dict[str, str]:
-        """Not built yet: the mics and speakers to choose from."""
-        return _planned("Jan 11 to 14")
-
-    def run_calibration(self) -> dict[str, str]:
-        """Not built yet: measure this computer's audio delay."""
-        return _planned("Jan 11 to 14")
-
     # ── Window ───────────────────────────────────────────────────────
 
     def _shutdown(self) -> None:
@@ -721,6 +792,7 @@ class Api:
     def _stop_sound(self) -> None:
         """Close whatever uses the mic or the speakers. Practice is saved first."""
         self._tuner.stop()
+        self._close_setup()
         self._close_player()
         if self._practice is not None:
             self._practice.finish()

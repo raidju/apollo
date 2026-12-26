@@ -166,6 +166,9 @@ body.away #songsEdge .glass { backdrop-filter: none; -webkit-backdrop-filter: no
 .first-steps ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(28 * var(--u)); }
 .first-steps li { font-size: calc(17 * var(--u)); line-height: 1.4; text-shadow: 0 0 8px #07051a, 0 0 3px #07051a; }
 .first-steps li b { display: block; margin-bottom: calc(6 * var(--u)); font: 400 calc(17 * var(--u)) / 1.25 var(--font-display); white-space: nowrap; }
+.your-guitar { margin-left: calc(56 * var(--u)); display: flex; align-items: center; gap: calc(28 * var(--u)); font-size: calc(17 * var(--u)); }
+.your-guitar p { margin: 0; text-shadow: 0 0 8px #07051a, 0 0 3px #07051a; }
+.your-guitar b { display: block; font: 400 calc(17 * var(--u)) / 1.4 var(--font-display); }
 .first-time .song-bar { left: calc(100 * var(--u)); }
 
 @media (prefers-reduced-transparency: reduce) {

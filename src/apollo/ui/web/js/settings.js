@@ -39,7 +39,7 @@ const SettingsScreen = (() => {
   function draw() {
     return make("div", "two-columns", [
       make("div", "", [
-        group("Sound", [timing(), suggestion()]),
+        group("Sound", [guitar(), timing(), suggestion()]),
         group("Recording", [
           flip("record_practice", "Record my practice", "Keeps your last 5 runs of each song, plus any you star. They stay on this computer."),
           line("Delete recordings", "From every song. Your scores stay.", confirmed("btn-glass", "Delete all", "Delete every recording?", deleteAll)),
@@ -69,11 +69,17 @@ const SettingsScreen = (() => {
     return settings.launch_turns ? "taking turns" : Appearance.nameOf(settings.launch);
   }
 
+  function guitar() {
+    const change = button("btn-glass", "Change", () => Setup.open({ then: open }));
+    return line("Guitar input", settings.guitar_input || "This computer’s default", named(keyed(change, "guitar"), "Change the guitar input"));
+  }
+
   function timing() {
     const ms = Math.round(settings.latency_ms || 0);
     const change = (by, sign, words) => named(keyed(button("btn-glass square", sign, () => save({ latency_ms: ms + by })), words), words);
-    const buttons = make("div", "row", [change(-TIMING_STEP_MS, "−", "Correct less delay"), change(TIMING_STEP_MS, "+", "Correct more delay")]);
-    const row = line("Timing", `Corrects ${ms} ms of delay. If good notes keep scoring late, press +.`, buttons);
+    const check = named(keyed(button("btn-glass", "Check", () => Setup.open({ step: "timing", then: open })), "timing"), "Check your timing");
+    const buttons = make("div", "row", [change(-TIMING_STEP_MS, "−", "Correct less delay"), change(TIMING_STEP_MS, "+", "Correct more delay"), check]);
+    const row = line("Timing", `Corrects ${ms} ms of delay.`, buttons);
     row.querySelector("small").setAttribute("role", "status");
     return row;
   }
@@ -105,7 +111,7 @@ const SettingsScreen = (() => {
     const about = (title, text) => make("section", "", [make("h3", "", title), make("p", "", text)]);
     const text = make("div", "privacy", [
       about("Everything stays on this computer", "Apollo has no accounts and no ads. It doesn’t send your songs, your playing or your scores anywhere."),
-      about("The microphone", "It is on only while you practice or use the tuner. While you practice, it listens for the notes you play. The mic can also pick up other people in the room."),
+      about("The microphone", "It is on only while you practice, use the tuner or set up your guitar. While you practice, it listens for the notes you play. The mic can also pick up other people in the room."),
       about("Recordings", "Off until you say yes. When it is on, a Recording sign shows while you play. Apollo keeps your last 5 runs of each song, plus any you star."),
       about("What it saves", "The songs you add and the tab made from them, your scores, your lesson plan, your achievements and your settings."),
       about("Deleting it", "Remove this song, on an open song, deletes everything about that song. Delete all, in Settings, deletes every recording. You can also delete Apollo’s folder."),

@@ -51,6 +51,7 @@ const Home = (() => {
         draw();
       }
     }
+    if (songs.length === 0) drawFirstTime();   // the guitar may have been set up
     pollLater(failed ? refresh : pollStatus, failed);
   }
 
@@ -185,7 +186,14 @@ const Home = (() => {
     return [
       button("add-first", [make("b", "", "Add songs"), "An MP3, WAV or video"], addSong),
       make("ol", "", steps.map(([name, text]) => make("li", "", [make("b", "", name), text]))),
+      yourGuitar(),
     ];
+  }
+
+  function yourGuitar() {
+    const name = App.settings().guitar_input;
+    const setUp = keyed(button("btn-glass", name ? "Check it again" : "Set up now", () => Setup.open()), "guitar");
+    return make("div", "your-guitar", [make("p", "", [make("b", "", "Your guitar"), name || "Not set up yet. It takes about a minute."]), setUp]);
   }
 
   const actions = (...buttons) => make("div", "bar-actions", buttons);

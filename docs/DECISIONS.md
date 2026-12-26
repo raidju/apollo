@@ -15,4 +15,5 @@ One line per decision: date — decision — why.
 - 2026-12-24 — Apollo offers to slow down once ever, and after that the player presses the Slow down button — asking again and again would get in the way
 - 2026-12-25 — achievements open extra launch animations, and never practice features; Rows, Slice and Roll are open to everyone — nobody has to earn something they need to practice
 - 2026-12-26 — recording is off until the player says yes, and a sign shows while it records — a mic can also pick up other people in the room
+- 2026-12-26 — if the chosen guitar input is unplugged, Apollo says so instead of using another mic — a laptop mic would hear the song and give wrong scores without anyone knowing why
 - 2026-12-26 — the lesson plan is Apollo's pick until the player changes it, and then theirs until they give it back — nothing they put together disappears overnight
