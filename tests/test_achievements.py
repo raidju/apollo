@@ -56,6 +56,8 @@ CHORDS = {
 
 def run(section=PART_1, day=1, **changes) -> dict:
     return {
+        "run_id": day,
+        "target": "guitar",
         "start_s": section[0],
         "end_s": section[1],
         "speed_pct": 100,
@@ -63,7 +65,9 @@ def run(section=PART_1, day=1, **changes) -> dict:
         "played_at": f"2027-01-{day:02d}T18:00:00-07:00",
         "finished": True,
         "waited": False,
+        "notes_graded": 10,
         "hit_pct": 90.0,
+        "missed_at_s": [],
         **changes,
     }
 

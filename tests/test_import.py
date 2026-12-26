@@ -3,7 +3,9 @@
 import pathlib
 import shutil
 
+import numpy as np
 import pytest
+import soundfile
 
 from apollo import jobs
 from apollo.ingest import ingest
@@ -71,6 +73,19 @@ def test_a_file_that_is_not_audio_adds_no_song(tmp_path) -> None:
     with pytest.raises(ValueError, match=r"broken\.wav"):
         api.import_path(str(broken))
     assert api.list_songs() == []
+    assert list((tmp_path / "songs").iterdir()) == []  # not even a copy of the file
+
+
+def test_a_surround_file_keeps_the_middle_speaker(tmp_path) -> None:
+    """The separation only hears two channels, and singers and solos are in the middle."""
+    surround = np.zeros((44100, 6))
+    surround[:, 2] = 0.5 * np.sin(np.arange(44100) * 0.06)
+    source = tmp_path / "surround.wav"
+    soundfile.write(str(source), surround, 44100)
+    store = SongStore(tmp_path / "songs")
+    mix, _rate = soundfile.read(str(store.mix_path(ingest(source, store))))
+    assert mix.shape[1] == 2
+    assert np.abs(mix).max(axis=0).min() > 0.1
 
 
 def test_new_gui_does_not_prep_a_finished_song_again(tmp_path, prep_starts) -> None:
