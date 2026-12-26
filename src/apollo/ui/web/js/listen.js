@@ -71,11 +71,11 @@ const Listen = (() => {
   // ---------------- Drawing ----------------
 
   function draw() {
-    if (!take) return make("p", "lead", "No recordings of this song. When recording is on, your last 5 runs are kept here.");
+    if (!take) return make("p", "lead", "No recordings yet");
     const list = make("ul", "takes", song.takes.map(takeRow));
     list.setAttribute("aria-label", "Recordings");
     return make("div", "listen", [
-      make("section", "", [make("h3", "", "Recordings"), list, make("p", "quiet", "Apollo keeps your last 5. Star a recording to keep it.")]),
+      make("section", "", [make("h3", "", "Recordings"), list, make("p", "quiet", "Only the last 5 are kept, plus starred ones.")]),
       player(),
     ]);
   }

@@ -27,7 +27,7 @@ const Achievements = (() => {
     if (!rows.length) return make("p", "quiet", "");
     return [
       make("ul", "achievements", rows.map(row)),
-      make("div", "row push-down", button("btn-glass", "Choose your launch in Appearance", Appearance.open)),
+      make("div", "row push-down", button("btn-glass", "Choose a launch", Appearance.open)),
     ];
   }
 

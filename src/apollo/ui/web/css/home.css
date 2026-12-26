@@ -150,9 +150,11 @@ body.open .add-songs { left: calc(12 * var(--u)); right: auto; top: auto; bottom
 /* ---------- Before the first song ---------- */
 .first-time :is(#tonightEdge, .tonight-title, .tonight, .add-songs) { display: none; }
 .first-steps {
-  position: absolute; left: calc(318 * var(--u)); right: calc(44 * var(--u)); top: calc(176 * var(--u)); bottom: calc(218 * var(--u));
-  display: flex; flex-direction: column; gap: calc(34 * var(--u));
+  position: absolute; left: calc(318 * var(--u)); right: calc(44 * var(--u)); top: calc(176 * var(--u)); bottom: calc(180 * var(--u));
+  display: flex; flex-direction: column; gap: calc(12 * var(--u));
 }
+.first-steps p { margin: 0; text-align: center; text-shadow: 0 0 8px #07051a, 0 0 3px #07051a; }
+.first-time .bar-actions { min-width: 0; }
 .first-steps:empty { display: none; }
 .add-first {
   flex: 1; border: 2px dashed rgba(244, 236, 220, 0.5); border-radius: calc(14 * var(--u)); background: rgba(20, 17, 44, 0.6);
@@ -160,12 +162,6 @@ body.open .add-songs { left: calc(12 * var(--u)); right: auto; top: auto; bottom
 }
 .add-first:hover { border-color: var(--ink); background: rgba(20, 17, 44, 0.8); }
 .add-first b { display: block; margin-bottom: calc(8 * var(--u)); font: 400 calc(46 * var(--u)) / 1.2 var(--font-display); }
-.first-steps ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(28 * var(--u)); }
-.first-steps li { font-size: calc(17 * var(--u)); line-height: 1.4; text-shadow: 0 0 8px #07051a, 0 0 3px #07051a; }
-.first-steps li b { display: block; margin-bottom: calc(6 * var(--u)); font: 400 calc(17 * var(--u)) / 1.25 var(--font-display); white-space: nowrap; }
-.your-guitar { margin-left: calc(56 * var(--u)); display: flex; align-items: center; gap: calc(28 * var(--u)); font-size: calc(17 * var(--u)); }
-.your-guitar p { margin: 0; text-shadow: 0 0 8px #07051a, 0 0 3px #07051a; }
-.your-guitar b { display: block; font: 400 calc(17 * var(--u)) / 1.4 var(--font-display); }
 
 @media (prefers-reduced-transparency: reduce) {
   .edge .glass { background: var(--ground-raised); }

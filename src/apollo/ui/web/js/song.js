@@ -142,9 +142,9 @@ const SongScreen = (() => {
   const LINE_H = 92;
 
   function accuracyLine(days) {
-    if (!days.length) return make("p", "quiet", "No scores yet. Play a part to see your progress here.");
+    if (!days.length) return make("p", "quiet", "No scores yet");
     const last = Math.round(days.at(-1).hit_pct);
-    if (days.length === 1) return make("p", "quiet", `${last}% on your first day. Your progress line starts on your second day.`);
+    if (days.length === 1) return make("p", "quiet", `${last}% on your first day`);
     const y = (pct) => LINE_H - 4 - (pct / 100) * (LINE_H - 8);
     const points = days.map((day, i) => `${(i / (days.length - 1)) * LINE_W},${y(day.hit_pct)}`);
     const box = make("div", "accuracy");
@@ -163,7 +163,7 @@ const SongScreen = (() => {
   }
 
   function recordings() {
-    if (!song.takes.length) return [make("p", "quiet", "Your last 5 runs are kept here, plus any you star.")];
+    if (!song.takes.length) return [make("p", "quiet", "No recordings yet")];
     return song.takes.slice(0, 2).map((take) => make("div", "side-by-side", [
       make("span", "", [make("b", "", take.name), `, ${percent(take.hit_pct)}`, make("br"), when(take.played_at)]),
       named(button("btn-glass", "Listen", () => Listen.open(song, take.take_id)), `Listen to ${take.name}, ${when(take.played_at)}`),

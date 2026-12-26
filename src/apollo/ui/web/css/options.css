@@ -28,11 +28,19 @@
 .tuner.in-tune .tuner-mark { background: var(--ok); }
 
 /* ---------- Settings and Privacy ---------- */
-.group + .group { margin-top: calc(16 * var(--u)); }
-.group h3 { padding-bottom: calc(8 * var(--u)); }
-.setting { display: flex; align-items: center; justify-content: space-between; gap: calc(18 * var(--u)); min-height: calc(60 * var(--u)); padding: calc(6 * var(--u)) 0; border-top: 1px solid rgba(244, 236, 220, 0.14); line-height: 1.35; }
-.setting small { display: block; }
-.setting > :last-child { flex: none; }
+/* A title with the space above it is as tall as one setting, so both columns stay in line */
+.group + .group { margin-top: calc(14 * var(--u)); }
+.group h3, .setting { display: flex; align-items: center; }
+.group h3 { height: calc(36 * var(--u)); }
+.setting { justify-content: space-between; gap: calc(18 * var(--u)); height: calc(50 * var(--u)); white-space: nowrap; }
+.setting.off { color: #bdb7d8; }
+.setting.off .toggle { opacity: 0.4; }
+.setting > b { flex: none; }
+.setting-controls { min-width: 0; display: flex; align-items: center; gap: calc(10 * var(--u)); }
+.setting-controls .btn-glass { flex: none; }
+.setting-controls .btn-glass:not(.square) { min-width: calc(108 * var(--u)); }
+.value { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #cfc9e4; }
+.value.ms { flex: none; min-width: calc(58 * var(--u)); text-align: center; }
 .privacy { display: grid; grid-template-columns: 1fr 1fr; gap: calc(26 * var(--u)) calc(48 * var(--u)); }
 .privacy p { margin-top: calc(6 * var(--u)); overflow-wrap: anywhere; user-select: text; }
 
@@ -68,15 +76,21 @@
 .launch-preview b { display: block; padding: calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u)); font: 400 calc(18 * var(--u)) / 1.2 var(--font-display); }
 .launch-extras { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(9 * var(--u)); }
 .launch-extra {
-  height: calc(46 * var(--u)); padding: 0 calc(14 * var(--u)); display: flex; flex-direction: column; justify-content: center;
-  border: 1.5px solid rgba(244, 236, 220, 0.35); border-radius: calc(9 * var(--u)); text-align: left; font-size: calc(16 * var(--u)); line-height: 1.2; white-space: nowrap;
+  height: calc(46 * var(--u)); display: flex; border: 1.5px solid rgba(244, 236, 220, 0.35); border-radius: calc(9 * var(--u));
+  font-size: calc(16 * var(--u)); line-height: 1.2; white-space: nowrap;
 }
 .launch-extra.locked { border-style: dashed; color: #bdb7d8; }
+.launch-name { flex: 1; min-width: 0; padding: 0 0 0 calc(14 * var(--u)); display: flex; align-items: center; justify-content: space-between; text-align: left; font-size: inherit; }
 .launch-extra small { font-size: calc(14 * var(--u)); }
-:is(.launch-preview, button.launch-extra):hover { border-color: var(--ink); }
-:is(.launch-preview, .launch-extra)[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); }
-:is(.launch-preview, .launch-extra)[aria-pressed="true"]::after { content: "✓"; position: absolute; right: calc(14 * var(--u)); bottom: calc(8 * var(--u)); font-weight: 700; }
-.launch-preview, .launch-extra { position: relative; }
+.launch-play { flex: none; width: calc(44 * var(--u)); display: grid; place-items: center; padding: 0; border-radius: calc(8 * var(--u)); }
+.launch-play i { width: calc(11 * var(--u)); height: calc(14 * var(--u)); background: var(--ink); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.launch-play:hover { background: rgba(244, 236, 220, 0.16); }
+.launch-extra button:focus-visible { outline-offset: -3px; }
+.launch-preview:hover, .launch-extra:has(button.launch-name:hover) { border-color: var(--ink); }
+.launch-preview[aria-pressed="true"], .launch-extra:has([aria-pressed="true"]) { border-color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); }
+.launch-preview { position: relative; }
+:is(.launch-preview, .launch-name)[aria-pressed="true"]::after { content: "✓"; font-weight: 700; }
+.launch-preview[aria-pressed="true"]::after { position: absolute; right: calc(14 * var(--u)); bottom: calc(8 * var(--u)); }
 
 /* ---------- Achievements ---------- */
 .achievements { display: grid; grid-template-columns: 1fr 1fr; column-gap: calc(44 * var(--u)); }

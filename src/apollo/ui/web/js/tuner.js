@@ -41,7 +41,7 @@ const TunerPanel = (() => {
     const meter = make("div", "tuner-meter", [make("i", "tuner-middle"), mark]);
     parts = {
       note: make("div", "tuner-note", "–"),
-      words: make("p", "tuner-words", "Play one string"),
+      words: make("p", "tuner-words", "Play a string"),
       mark,
       meter,
       strings: STRINGS.map((name) => make("span", "", name)),
@@ -55,7 +55,7 @@ const TunerPanel = (() => {
     ends.setAttribute("aria-hidden", "true");
     const box = make("div", "tuner silent", [parts.note, parts.words, meter, ends, strings, parts.said]);
     parts.box = box;
-    say("Play one string");
+    say("Play a string");
     return box;
   }
 
@@ -87,7 +87,7 @@ const TunerPanel = (() => {
     parts.strings.forEach((s, i) => s.classList.toggle("near", i === reading?.string));
     parts.mark.style.left = `${50 + Math.max(-50, Math.min(50, reading?.cents || 0))}%`;   // the whole width is -50 to +50 cents
     const note = reading ? reading.note.replace(/-?\d+$/, "") : "–";
-    const words = reading ? wordsFor(reading) : "Play one string";
+    const words = reading ? wordsFor(reading) : "Play a string";
     if (parts.note.textContent !== note) parts.note.textContent = note;
     if (parts.words.textContent !== words) parts.words.textContent = words;
     if (reading) say(`${note}. ${words}`);
@@ -95,8 +95,8 @@ const TunerPanel = (() => {
 
   function wordsFor({ cents, in_tune: inTune }) {
     if (inTune) return "In tune";
-    const much = Math.abs(cents) < NEAR ? "A little" : "Too";
-    return cents > 0 ? `${much} sharp. Loosen it${much === "Too" ? "." : " slightly."}` : `${much} flat. Tighten it${much === "Too" ? "." : " slightly."}`;
+    const much = Math.abs(cents) < NEAR ? "Slightly" : "Too";
+    return cents > 0 ? `${much} sharp, tune down` : `${much} flat, tune up`;
   }
 
   return { open, toggle, isOpen };
