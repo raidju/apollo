@@ -58,13 +58,23 @@ const Edges = (() => {
     const unit = home.querySelector(".unit").getBoundingClientRect().width / 100;
     const w = window.innerWidth / unit;
     const h = window.innerHeight / unit;
+    const inPx = (points) => points.map(([x, y]) => [x * unit, y * unit]);
+    const outlines = {};
     for (const [id, { line, border }] of Object.entries(shapes(w, h))) {
       const edge = document.getElementById(id);
-      const inPx = (points) => points.map(([x, y]) => [x * unit, y * unit]);
-      const corners = inPx([...line, ...border]).map(([x, y]) => `${x}px ${y}px`);
+      const around = inPx([...line, ...border]);
+      outlines[id] = `M${around.join("L")}Z`;
+      const corners = around.map(([x, y]) => `${x}px ${y}px`);
       edge.querySelector(".glass").style.clipPath = `polygon(${corners.join(", ")})`;
       edge.querySelector("polyline").setAttribute("points", inPx(line).join(" "));
     }
+    // The frost behind the glass, and the holes it leaves in the scanlines (background.css).
+    // Tonight has no frost: the words show through it.
+    const { songsEdge, panelEdge = "" } = outlines;
+    const field = document.getElementById("field").style;
+    field.setProperty("--frost", `path("${songsEdge}")`);
+    field.setProperty("--panel-frost", `path("${panelEdge}")`);
+    field.setProperty("--no-glass", `path(evenodd, "M0,0H${window.innerWidth}V${window.innerHeight}H0Z${songsEdge}${panelEdge}")`);
   }
 
   window.addEventListener("resize", draw);
