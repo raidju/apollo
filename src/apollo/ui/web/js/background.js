@@ -105,7 +105,9 @@ const Background = (() => {
   let bpm = 92;                                   // the open song's tempo (92 until songs report theirs)
   const headerBase = () => (bpm / 60) * 40;       // tagline px per second at 1x
   const TEXT_BASE = 70;                           // field characters px per second at 1x
-  const DRIFT_BASE = 40;                          // field lines px per second at 1x
+  // field lines px per second at 1x. The words slide down as they go left. At this
+  // speed, lines that shift left go up just as fast, so it all glides straight left.
+  const DRIFT_BASE = TEXT_BASE * Math.tan(rad);
   const BOOSTS = { prepping: 0.8, playing: 1.0, idle: 0.5 };
   const activity = { prepping: false, playing: false };
 

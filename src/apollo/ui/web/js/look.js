@@ -4,6 +4,7 @@
 // =====================================================================
 
 const Look = {
-  // Which way the lines of the background pole shift: 1 right, -1 left, 0 not at all
-  poleShift: 1,
+  // Which way the lines of the background pole shift: -1 left, 1 right, 0 not at all.
+  // Left, because with right the whole background seems to slide down the window.
+  poleShift: -1,
 };
