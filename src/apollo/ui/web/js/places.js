@@ -45,8 +45,10 @@ const Places = (() => {
     const note = make("span", "panel-note");
     const close = button("btn-glass", ["Close ", kbd("Esc")], back);
     const inside = make("div", "panel-body");
-    parts = { title, note, inside };
-    const head = make("header", "panel-head", [title, note, make("div", "panel-buttons", [...(next.buttons || []), close])]);
+    const buttons = make("div", "panel-buttons");
+    parts = { title, note, inside, buttons, close };
+    const head = make("header", "panel-head", [title, note, buttons]);
+    drawButtons();
     panel.replaceChildren(head, inside);
     panel.dataset.screen = next.id;
     update();
@@ -60,9 +62,14 @@ const Places = (() => {
     title.focus({ preventScroll: true });
   }
 
+  function drawButtons() {
+    parts.buttons.replaceChildren(...(screen.buttons || []), parts.close);
+  }
+
   // Draw the open screen again, for example after a score or a song changed
   function update(changes = {}) {
     Object.assign(screen, changes);
+    if (changes.buttons) drawButtons();
     parts.title.textContent = screen.title;
     parts.title.title = screen.title;
     parts.note.textContent = screen.note || "";

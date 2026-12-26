@@ -390,7 +390,15 @@ def test_starring_while_a_run_is_saved_loses_neither(store) -> None:
     """Both change takes.json, so they have to take turns."""
     new_take = store.new_take_path(SONG)
     new_take.parent.mkdir(parents=True)
-    take = {"starred": False}
+    take = {
+        "target": "guitar",
+        "start_s": 0.0,
+        "end_s": 1.0,
+        "played_at": "2027-01-01T18:00:00-07:00",
+        "starred": False,
+        "hit_pct": 90.0,
+        "pieces": [],
+    }
 
     def save() -> None:
         new_take.write_bytes(b"sound")
@@ -403,7 +411,7 @@ def test_starring_while_a_run_is_saved_loses_neither(store) -> None:
         save()
         star.join()
     takes = store.read_takes(SONG)["takes"]
-    assert takes[0] == {"take_id": 1, "starred": True}
+    assert takes[0] == {**take, "take_id": 1, "starred": True}
     assert takes[-1]["take_id"] == 21
 
 
