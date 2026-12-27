@@ -99,25 +99,11 @@ const SongScreen = (() => {
   }
 
   function partList() {
-    const list = make("div", "columns", song.parts.map(partColumn));
-    list.setAttribute("role", "group");
-    list.setAttribute("aria-label", "Parts of this song");
-    // A song with many parts scrolls sideways
-    queueMicrotask(() => list.querySelector("[aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+    const list = PartColumns.draw(song, (part) => ({
+      key: `column ${part.part_id}`, name: part.name, isPicked: part === pickedPart(), onPress: () => pick(part),
+    }));
+    for (const b of list.children) b.setAttribute("aria-pressed", b.classList.contains("picked"));
     return list;
-  }
-
-  function partColumn(part) {
-    const score = percent(part.best_hit_pct);
-    const how = easier(part);
-    const b = keyed(button("column", [
-      make("i"), make("b", "", score), make("span", "", part.name), make("small", "", how.replace(/^at /, "")),
-    ], () => pick(part)), `column ${part.part_id}`);
-    b.style.setProperty("--p", part.best_hit_pct || 0);
-    b.style.setProperty("--long", Math.max(1, part.end_s - part.start_s));
-    b.title = part.name;
-    b.setAttribute("aria-pressed", part === pickedPart());
-    return named(b, `${part.name}, ${part.best_hit_pct === null ? "not played yet" : `best ${score} ${how}`}`.trim());
   }
 
   function pick(part) {

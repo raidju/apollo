@@ -60,6 +60,7 @@ const Places = (() => {
     void panel.offsetWidth;    // so the animation starts again
     panel.classList.add(wasOpen ? "swaps" : "slides");
     Edges.draw();
+    Home.scrollToChosen(false);
     markMenu();
     title.focus({ preventScroll: true });
   }
@@ -97,6 +98,7 @@ const Places = (() => {
     screen = null;
     body.classList.remove("open");
     Edges.draw();
+    Home.scrollToChosen(false);
     markMenu();
   }
 
