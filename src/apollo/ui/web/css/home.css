@@ -62,9 +62,8 @@ body.open .add-songs { left: calc(12 * var(--u)); right: auto; top: auto; bottom
 .edge-title { position: absolute; font-size: calc(21 * var(--u)); line-height: 1; }
 .songs-title { left: calc(30 * var(--u)); top: calc(106 * var(--u)); }
 .song-list {
-  position: absolute; left: calc(30 * var(--u)); right: calc(400 * var(--u)); top: calc(154 * var(--u)); bottom: calc(222 * var(--u));
+  position: absolute; left: calc(30 * var(--u)); right: calc(400 * var(--u)); top: calc(154 * var(--u)); bottom: calc(214 * var(--u)); padding-bottom: calc(56 * var(--u));
   transform: skewX(-20deg); transform-origin: 0 100%; overflow-y: auto; scrollbar-width: none;
-  mask-image: linear-gradient(transparent, #000 5%, #000 90%, transparent);
 }
 .song-list::-webkit-scrollbar, .columns::-webkit-scrollbar { display: none; }
 .song-row {
@@ -93,7 +92,7 @@ body:not(.open) .song-row.chosen small { justify-self: start; margin: 0; grid-co
 /* With a screen open, and before the first song, the list is a narrow one on the left edge */
 body.open .song-list, .first-time .song-list {
   left: calc(12 * var(--u)); right: auto; width: calc(230 * var(--u)); top: calc(152 * var(--u)); bottom: calc(100 * var(--u));
-  transform: none; mask-image: none;
+  padding: 0; transform: none;
 }
 body.open .song-row {
   height: calc(44 * var(--u)); padding: 0 calc(14 * var(--u)) 0 calc(16 * var(--u)); display: flex; gap: calc(13 * var(--u));

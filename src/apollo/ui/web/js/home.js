@@ -142,15 +142,18 @@ const Home = (() => {
     home.style.setProperty("--c", colorOf(song || { hue: 0 }));
   }
 
-  // On the menu the chosen song goes to the middle, as far as the list allows. Its row
+  // On the menu the chosen song goes near the middle, with a whole row at the top. Its row
   // is still growing, so where it ends up is worked out here.
   function scrollToChosen(isSmooth = true) {
     const at = [...list.children].findIndex((row) => row.dataset.id === chosenId);
     if (at < 0) return;
     if (Places.isOpen()) return list.children[at].scrollIntoView({ block: "nearest" });
     const unit = home.querySelector(".unit").getBoundingClientRect().width / 100;
-    const top = (at * ROW + CHOSEN_ROW / 2) * unit - list.clientHeight / 2;
-    list.scrollTo({ top, behavior: isSmooth && !Background.reduceMotion.matches ? "smooth" : "instant" });
+    const seen = list.clientHeight / unit;
+    const middle = at * ROW + CHOSEN_ROW / 2 - seen / 2;
+    const last = (list.children.length - 1) * ROW + CHOSEN_ROW - seen;
+    const rows = Math.max(0, Math.min(Math.round(middle / ROW), Math.ceil(last / ROW)));
+    list.scrollTo({ top: rows * ROW * unit, behavior: isSmooth && !Background.reduceMotion.matches ? "smooth" : "instant" });
   }
 
   function drawTonight() {
