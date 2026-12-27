@@ -1,0 +1,256 @@
+// What test_window.py does in the real page, one function for each test.
+// Buttons are found by their id or data-key, so the words on them can change.
+
+const find = (selector) => document.querySelector(selector);
+const key = (name) => `[data-key="${name}"]`;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const python = (name, ...args) => Bridge.call(name, ...args);
+
+// Wait until something is true, and give it back
+async function until(what, isTrue) {
+  const giveUpAt = performance.now() + 15000;
+  while (performance.now() < giveUpAt) {
+    const value = await isTrue();
+    if (value) return value;
+    await wait(20);
+  }
+  throw new Error(`never happened: ${what}`);
+}
+
+const appears = (selector) => until(selector, () => find(`${selector}:not(:disabled)`));
+
+function same(found, expected, what) {
+  const [a, b] = [JSON.stringify(found), JSON.stringify(expected)];
+  if (a !== b) throw new Error(`${what}: ${a}, but it should be ${b}`);
+}
+
+// Press a button the way a mouse does, which also moves the keyboard focus to it
+async function click(selector) {
+  const button = await appears(selector);
+  button.focus();
+  button.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+}
+
+// Gives back whether the page used the key, so the browser doesn't act on it as well
+function press(name) {
+  return !document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+}
+
+const isPlaying = async () => (await python("practice_status"))?.state === "playing";
+async function practiceOpens() {
+  await until("practice plays", isPlaying);
+  await wait(200);                         // the page asks every 50 ms, so now it knows too
+}
+const practiceCloses = () => until("practice closes", () => !Practice.isOpen());
+
+async function openSong() {
+  await click(key("song riff"));
+  await click(`#home ${key("open")}`);
+  await appears(`#panel ${key("play 1")}`);
+}
+
+async function playSong() {
+  await click(key("song riff"));
+  await click(`#home ${key("play")}`);
+}
+
+const checks = {
+  async every_screen_opens_and_closes() {
+    for (const [button, screen] of [
+      ["planBtn", "plan"], ["tunerBtn", "tuner"], ["achievementsBtn", "achievements"], ["settingsBtn", "settings"],
+    ]) {
+      await click(`#${button}`);
+      await until(`${screen} opens`, () => Places.isOpen(screen) && find("#panel .panel-body").childElementCount);
+      same(document.activeElement.id, "panelTitle", `the focus in ${screen}`);
+      same(find(`#${button}`).getAttribute("aria-current"), "page", `the menu in ${screen}`);
+      press("Escape");
+      await until(`${screen} closes`, () => !Places.isOpen());
+    }
+    await openSong();
+    press("Escape");
+    same(Places.isOpen(), false, "the song is open");
+  },
+
+  async first_steps_without_songs() {
+    await appears("#firstTime .add-first");
+    same(find("#home").classList.contains("first-time"), true, "it is the first time");
+  },
+
+  // Everything a new player goes through, from the first press on Play
+  async first_practice() {
+    await playSong();
+    await click("#panel .setup-buttons .main");              // the input that was picked for them
+    await appears(`#panel ${key("start")}`);
+    same((await python("get_settings")).guitar_input, "Microphone Array (Realtek)", "the saved input");
+    await click(`#panel ${key("start")}`);                   // the clicks
+    const leave = await appears(`#panel .main${key("leave")}`);
+    const { latency_ms: ms } = await python("get_settings");
+    if (Math.abs(ms - 90) > 15) throw new Error(`the delay is 90 ms, but it measured ${ms}`);
+    leave.click();
+    await click("#wait button.main");                        // yes, record
+    await until("practice is open", () => python("practice_status"));
+    same((await python("get_settings")).record_practice, true, "recording");
+    press("Escape");
+    await practiceCloses();
+  },
+
+  async picking_the_guitar_with_a_double_click() {
+    Setup.open();
+    const use = await appears("#panel .setup-buttons .main");
+    use.click();
+    use.click();
+    await appears(`#panel ${key("start")}`);
+    await wait(200);
+    same(find("#toast").classList.contains("error"), false, "an error is showing");
+  },
+
+  async looking_for_inputs_again_asks_no_more_often() {
+    // Slow answers, so there is always one on its way when the button is pressed
+    const call = Bridge.call;
+    Bridge.call = async (name, ...args) => {
+      if (name === "inputs_levels") await wait(100);
+      return call(name, ...args);
+    };
+    Setup.open();
+    for (let i = 0; i < 5; i++) {
+      await click(`#panel ${key("look again")}`);
+      await appears("#panel .input-row");
+      await wait(120);
+    }
+    window.asked.inputs_levels = 0;
+    await wait(1000);
+    // Each one takes 100 ms, and then it waits for 50 ms
+    if (window.asked.inputs_levels > 8) throw new Error(`asked ${window.asked.inputs_levels} times in a second`);
+  },
+
+  async leaving_the_clicks_stops_them() {
+    Setup.open({ step: "timing" });
+    await click(`#panel ${key("start")}`);
+    press("Escape");
+    await until("the clicks stop", async () => (await python("timing_status")) === null);
+  },
+
+  async a_guitar_that_is_not_plugged_in() {
+    await playSong();
+    await until("the problem shows", () => find("#wait").textContent.includes("Gone Interface"));
+    press("Escape");
+    await practiceCloses();
+  },
+
+  async practice_and_results() {
+    await openSong();
+    await click(`#panel ${key("play 1")}`);
+    await until("a score", async () => (await python("practice_status"))?.runs.length);
+    press("Escape");
+    await practiceCloses();
+    same((await appears("#panel .result-score")).textContent, "100%", "the score");
+    same(find(`${key("song riff")} b`).textContent, "100", "the score in the song list");
+    same((await python("practice_status")).state, "finished", "practice");
+    await click("#panel .result-actions .last");             // done, so back to the parts
+    await appears(`#panel ${key("play 1")}`);
+    same(Boolean(find("#panel .result-score")), false, "the results are still open");
+  },
+
+  async pausing_with_the_keyboard() {
+    await playSong();
+    await practiceOpens();
+    press(" ");
+    await until("it pauses", async () => (await python("practice_status")).state === "paused");
+    press(" ");
+    await practiceOpens();
+    press("Escape");
+    await practiceCloses();
+  },
+
+  // Practice must never go on with nobody there
+  async leaving_right_as_practice_opens() {
+    for (const ms of [0, 10, 40]) {
+      await playSong();
+      await until("the stage opens", () => find("#practice").classList.contains("show"));
+      await wait(ms);
+      press("Escape");
+      await practiceCloses();
+      await wait(100);
+      same((await python("practice_status"))?.state ?? "finished", "finished", `practice after ${ms} ms`);
+    }
+  },
+
+  async leaving_a_loop_keeps_the_results() {
+    await openSong();
+    await click(`#panel ${key("play 1")}`);
+    await until("a score", async () => (await python("practice_status"))?.runs.length);
+    const piece = await appears("#pieces button");
+    piece.click();
+    press("Escape");
+    await practiceCloses();
+    same((await appears("#panel .result-score")).textContent, "100%", "the score");
+  },
+
+  async renaming_a_part() {
+    await openSong();
+    await click(`#panel ${key("name 1")}`);
+    const box = await appears(`#panel input${key("name 1")}`);
+    box.value = "Solo";
+    // If the browser got it too, it would press the name button and open the box again
+    same(press("Enter"), true, "the page used Enter");
+    await until("it is saved", async () => (await python("song", "riff")).parts[0].name === "Solo");
+    await until("it shows", () => find(`#panel ${key("name 1")}`).textContent === "Solo");
+  },
+
+  async changing_the_lesson_plan() {
+    const planned = async () => (await python("home")).tonight.parts.length;
+    await openSong();
+    const wasPlanned = await planned();
+    await click(`#panel ${key("plan 1")}`);
+    await until("the plan changes", async () => (await planned()) !== wasPlanned);
+    await until("the button shows it", () => find(`#panel ${key("plan 1")}`).getAttribute("aria-pressed") === String(!wasPlanned));
+    await click(`#panel ${key("plan 1")}`);
+    await until("it changes back", async () => (await planned()) === wasPlanned);
+  },
+
+  // A double click on something that can't be undone must only ask
+  async removing_a_song_takes_two_presses() {
+    await openSong();
+    const remove = find("#panel .panel-buttons button");
+    remove.focus();
+    remove.click();
+    remove.click();
+    await wait(300);
+    same(Boolean(await python("song", "riff").then((song) => song.id)), true, "the song is still there");
+    await wait(600);
+    remove.click();
+    await until("it is removed", () => !find(key("song riff")));
+    same(Places.isOpen(), false, "the song is open");
+  },
+
+  async listening_and_then_the_tuner() {
+    await openSong();
+    Listen.open(await python("song", "riff"));
+    await click(`#panel ${key("play")}`);
+    await until("it plays", async () => (await python("listen_status"))?.state === "playing");
+    press("t");
+    await until("the tuner opens", () => Places.isOpen("tuner"));
+    await until("the recording stops", async () => (await python("listen_status")) === null);
+  },
+
+  async starring_a_recording() {
+    Listen.open(await python("song", "riff"));
+    await click(`#panel ${key("star 1")}`);
+    await until("it is kept", async () => (await python("song", "riff")).takes[0].starred);
+    await until("the star shows it", () => find(`#panel ${key("star 1")}`).getAttribute("aria-pressed") === "true");
+  },
+};
+
+// Runs the one that is named in the page's address, and tells test_window.py how it went
+(async () => {
+  let problem = null;
+  try {
+    await until("the home menu is drawn", () => find("#home").dataset.drawn === "yes");
+    await until("the start cover goes away", () => !find("#startCover"));
+    await checks[location.hash.slice(1)]();
+    if (window.pageErrors.length) problem = window.pageErrors.join("\n");
+  } catch (error) {
+    problem = [error.message, ...window.pageErrors].join("\n");
+  }
+  await fetch("/done", { method: "POST", body: JSON.stringify([problem]) });
+})();

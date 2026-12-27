@@ -69,7 +69,7 @@ const Setup = (() => {
     const start = usable.find((i) => i.name === (me.picked ?? saved)) || usable.find((i) => i.is_default) || usable[0];
     me.picked = start?.name ?? null;
     Places.update();
-    if (!me.error) pollLevels(me);
+    if (!me.error) pollLevels(me, me.inputs);
   }
 
   function drawInputs(me) {
@@ -90,7 +90,7 @@ const Setup = (() => {
     const lookAgain = keyed(button("btn-glass", "Look again", () => goToInputs(me)), "look again");
     if (me.error) return make("div", "setup-buttons", lookAgain);
     if (!me.inputs) return null;
-    const use = keyed(button("btn-glass main", "Continue", () => pick(me)), "continue");
+    const use = keyed(button("btn-glass main", "Continue", () => pick(me, use)), "continue");
     use.disabled = me.picked === null;
     return make("div", "setup-buttons", [me.quiet, lookAgain, use]);
   }
@@ -121,13 +121,14 @@ const Setup = (() => {
     if (row.hint.textContent !== text) row.hint.textContent = text;
   }
 
-  async function pollLevels(me) {
+  // opened: the inputs it asks about. Look again opens them anew, and starts its own loop.
+  async function pollLevels(me, opened) {
     const answer = await ask("inputs_levels");
-    if (now !== me || me.step !== "input") return;
+    if (now !== me || me.step !== "input" || me.inputs !== opened) return;
     const inputs = answer.inputs || [];
     if (inputs.length === me.rows.length) inputs.forEach((input, i) => showLevel(me.rows[i], input));
     sayWhatIsHeard(me, inputs);
-    me.timer = setTimeout(pollLevels, POLL_MS, me);
+    me.timer = setTimeout(pollLevels, POLL_MS, me, opened);
   }
 
   // The bars are only for the eyes, so a screen reader gets the name of the loudest one
@@ -143,8 +144,10 @@ const Setup = (() => {
     }
   }
 
-  async function pick(me) {
+  async function pick(me, use) {
+    use.disabled = true;       // a second press would find the inputs already closed
     const isSaved = await change("inputs_pick", me.picked);
+    use.disabled = false;
     if (isSaved && now === me) goToTiming(me);
   }
 
