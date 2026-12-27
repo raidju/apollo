@@ -32,6 +32,7 @@ const Places = (() => {
   //   menu        id of the menu button that stays lit
   //   draw()      the contents: an element, or a list of them
   //   foot()      what to do here, along the bottom edge (left out: no foot)
+  //   isSmall     a small panel on the right edge, instead of the whole space
   //   buttons     more buttons next to Close
   //   onSpace()   what Space does, onClose() what to stop
   // }
@@ -54,6 +55,7 @@ const Places = (() => {
     drawButtons();
     panel.replaceChildren(head, inside, foot);
     panel.dataset.screen = next.id;
+    panel.classList.toggle("small", Boolean(next.isSmall));
     update();
 
     body.classList.add("open");

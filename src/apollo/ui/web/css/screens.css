@@ -15,6 +15,8 @@ body.open .panel {
   display: flex; flex-direction: column; gap: calc(14 * var(--u));
   font-size: calc(17 * var(--u)); line-height: 1.4;
 }
+/* Only as big as it needs to be, with the pole around it. Room at the bottom left for its cut corner. */
+body.open .panel.small { left: auto; width: calc(620 * var(--u)); bottom: auto; height: calc(490 * var(--u)); padding: calc(26 * var(--u)) calc(40 * var(--u)) calc(40 * var(--u)) calc(66 * var(--u)); }
 .panel.slides { animation: slide-in 340ms var(--ease-out); }
 .panel.swaps .panel-body, .panel.swaps .panel-title { animation: swap-in 200ms var(--ease-out); }
 @keyframes slide-in { from { transform: translateX(80px); opacity: 0; } }
@@ -33,13 +35,13 @@ body.open .panel {
 /* Things that stand on the foot, with no space under them */
 .stands { flex: 1 0 auto !important; display: flex; flex-direction: column; gap: calc(22 * var(--u)); }
 .panel-body:has(> .stands) { padding-bottom: 0; margin-bottom: calc(-14 * var(--u)); }
-.panel-body:has(> .tuner) { padding-bottom: 0; margin-bottom: calc(-28 * var(--u)); }
 /* The foot runs along the whole bottom edge, like the bar of the home menu */
 .panel-foot {
   flex: none; height: calc(116 * var(--u)); margin: 0 calc(-40 * var(--u)) calc(-28 * var(--u)) calc(-54 * var(--u)); padding: 0 calc(40 * var(--u)) 0 calc(54 * var(--u));
   display: flex; align-items: center; gap: calc(12 * var(--u)); border-top: 1.5px solid rgba(244, 236, 220, 0.4); background: rgba(12, 9, 29, 0.55);
 }
-.panel-foot h3 { font-size: calc(26 * var(--u)); }
+.panel-foot h3 { font-size: calc(26 * var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-foot .btn-glass { flex: none; }
 .panel-foot .foot-name:has(+ .track) { flex: none; min-width: calc(210 * var(--u)); }
 .panel-foot .track { flex: 1; height: calc(12 * var(--u)); margin-left: calc(20 * var(--u)); }
 .panel-foot[hidden] { display: none; }

@@ -72,8 +72,10 @@
   --space-5: 24px;
   --space-6: 32px;
 
-  /* ---- One unit: 1px in a 1400 x 800 window. It grows with the window, within limits ---- */
-  --u: clamp(0.85px, min(100vw / 1400, 100vh / 800), 1.6px);
+  /* ---- One unit: 1px in a 1400 x 800 window. A smaller window
+     shrinks it. A bigger one mostly gives more room: full screen would look too big otherwise ---- */
+  --fit: min(100vw / 1400, 100vh / 800);
+  --u: clamp(0.85px, min(var(--fit), 0.85px + 0.15 * var(--fit)), 1.6px);
 
   /* ---- Shape: rounded corners (team decision, Dec 20) ---- */
   --radius-lg: 20px;          /* the frosted body and opened screens */
