@@ -173,7 +173,8 @@ const checks = {
     await playSong();
     await practiceOpens();
     press(" ");
-    await until("it pauses", async () => (await python("practice_status")).state === "paused");
+    // Until the page itself knows, Space would only pause it again
+    await until("it pauses", () => find("#pauseBtn").textContent.startsWith("Resume"));
     press(" ");
     await practiceOpens();
     press("Escape");
