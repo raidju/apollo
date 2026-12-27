@@ -30,6 +30,14 @@ body.open .panel {
   display: flex; flex-direction: column; gap: calc(14 * var(--u)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
 }
 .panel-body > * { flex: none; }
+/* The foot runs along the whole bottom edge, like the bar of the home menu */
+.panel-foot {
+  flex: none; height: calc(116 * var(--u)); margin: 0 calc(-40 * var(--u)) calc(-28 * var(--u)) calc(-54 * var(--u)); padding: 0 calc(40 * var(--u)) 0 calc(54 * var(--u));
+  display: flex; align-items: center; gap: calc(12 * var(--u)); border-top: 1.5px solid rgba(244, 236, 220, 0.4); background: rgba(12, 9, 29, 0.55);
+}
+.panel-foot[hidden] { display: none; }
+.panel .panel-foot .btn-glass { padding-block: calc(13 * var(--u)); font-size: calc(17 * var(--u)); }
+.panel .panel-foot .main { min-width: calc(180 * var(--u)); }
 .panel h3 { font-size: calc(20 * var(--u)); line-height: 1.3; }
 .panel p { margin: 0; }
 .panel .btn-glass { padding-block: calc(9 * var(--u)); font-size: calc(16 * var(--u)); }

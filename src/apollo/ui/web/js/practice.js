@@ -186,7 +186,17 @@ const Practice = (() => {
         next: new Set(status?.state === "waiting" ? status.next_note_ids : []),
       });
     }
+    drawPlace(status);
     requestAnimationFrame(frame);
+  }
+
+  // The current piece fills up as the song goes through it
+  function drawPlace(status) {
+    const piece = status?.pieces[status.piece];
+    const fill = piece && $("pieces").children[status.piece]?.querySelector("em");
+    if (!fill) return;
+    const at = (run.time_s - piece.start_s) / (piece.end_s - piece.start_s);
+    fill.style.transform = `scaleX(${Math.max(0, Math.min(1, at)).toFixed(3)})`;
   }
 
   // ---------------- The message over the tab ----------------
@@ -295,6 +305,8 @@ const Practice = (() => {
     if (box.children.length !== pieces.length || before?.start_s !== status.start_s) {
       box.replaceChildren(...pieces.map((p, i) => {
         const b = button("piece", [make("span", "", String(i + 1)), make("i", "", "")], () => loop(p.start_s, p.end_s));
+        b.append(make("em"));                    // how far the song is in this piece
+        b.style.setProperty("--long", Math.max(0.5, p.end_s - p.start_s));
         b.title = "Loop this piece";
         b.tabIndex = i ? -1 : 0;
         return b;

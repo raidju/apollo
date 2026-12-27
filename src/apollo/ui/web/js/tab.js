@@ -16,11 +16,14 @@ const Tab = (() => {
   const UNITS_PER_S = 260;     // how far apart two notes a second apart are
   const LINE_AT = 340;         // where the line is, from the left
   const LINE_GLOW = 40;        // how far its glow reaches to each side
-  const NOTE_W = 46;
-  const NOTE_W_MIN = 22;       // fast notes on one string get narrower boxes
-  const NOTE_H = 38;
-  const TOP = 0.3;             // the strings fill this share of the height
-  const BOTTOM = 0.92;
+  const NOTE_W = 54;
+  const NOTE_W_MIN = 24;       // fast notes on one string get narrower boxes
+  const NOTE_H = 44;
+  const TOP = 0.24;            // the strings fill this share of the height
+  const BOTTOM = 0.9;
+  const NOTE_FILL = "#2b2551";
+  const NOTE_EDGE = "#9a90cf"; // 3 to 1 against the background, so a box can be told apart (WCAG 1.4.11)
+  const HOLD_MIN = 24;         // a note that rings shorter than this past its box gets no tail
   const DRAG_MIN = 8;          // a shorter drag is only a click
 
   // How a grade looks. Each one has its own outline too, not only its own color.
@@ -51,7 +54,7 @@ const Tab = (() => {
     dragged = onDrag;
     drag = null;
     notes = chart.notes.filter((n) => n.start_s >= part.start_s - 8 && n.start_s < part.end_s + 8)
-      .map((n) => ({ ...n, width: NOTE_W }));
+      .map((n) => ({ ...n, width: NOTE_W, room: Infinity }));
     // A box never covers the next one on its string
     const last = {};
     for (const note of notes) {
@@ -61,11 +64,12 @@ const Tab = (() => {
         const fits = Math.max(NOTE_W_MIN, Math.min(NOTE_W, gap));
         before.width = Math.min(before.width, fits);
         note.width = fits;
+        before.room = gap - NOTE_W / 2 - 4;
       }
       last[note.string] = note;
     }
     const style = getComputedStyle(document.documentElement);
-    for (const name of ["--ground", "--ink", "--ink-muted", "--line", "--violet", "--ok", "--warn", "--miss", "--rush"]) {
+    for (const name of ["--ground", "--ink", "--ok", "--warn", "--miss", "--rush"]) {
       colors[name] = style.getPropertyValue(name).trim();
     }
     resize();
@@ -111,8 +115,12 @@ const Tab = (() => {
     const end = xOf(section.end_s) - NOTE_W / 2;
     if (end < width) pen.fillRect(end, 0, width - end, height);
 
-    pen.fillStyle = colors["--line"];
-    for (let s = 0; s < strings; s++) pen.fillRect(0, yOf(s) - 1, width, 2);
+    // The low strings are thicker, like on the guitar
+    pen.fillStyle = "#5b5390";
+    for (let s = 0; s < strings; s++) {
+      const thick = 1.2 + (2.6 * (strings - 1 - s)) / (strings - 1);
+      pen.fillRect(0, yOf(s) - thick / 2, width, thick);
+    }
     pen.fillStyle = "rgba(244, 236, 220, 0.25)";
     for (const piece of pieces) {
       const x = xOf(piece.start_s) - NOTE_W / 2 - 4;
@@ -134,6 +142,7 @@ const Tab = (() => {
 
     pen.textAlign = "center";
     pen.textBaseline = "middle";
+    for (const note of notes) drawTail(note, xOf(note.start_s), yOf(note.string), width, LOOKS[grades[note.id]]);
     for (const note of notes) {
       const x = xOf(note.start_s);
       if (x < -NOTE_W || x > width + NOTE_W) continue;
@@ -146,27 +155,40 @@ const Tab = (() => {
     edge.addColorStop(1, "transparent");
     pen.fillStyle = edge;
     pen.fillRect(0, top - 24, 56, apart * (strings - 1) + 48);
-    pen.font = '700 15px "Space Mono", monospace';
+    pen.font = '700 18px "Space Mono", monospace';
     for (let s = 0; s < strings; s++) {
-      pen.fillStyle = colors["--ink-muted"];
+      pen.fillStyle = colors["--ink"];
       pen.fillText(names[s], 22, yOf(s) + 1);
     }
+  }
+
+  // How long a note rings, up to the next one on its string
+  function drawTail(note, x, y, width, look) {
+    const from = x + note.width / 2;
+    const to = Math.min(x + (note.end_s - note.start_s) * UNITS_PER_S, x + note.room);
+    if (to - from < HOLD_MIN || to < 0 || from > width) return;
+    pen.globalAlpha = 0.45;
+    pen.fillStyle = look ? colors[look.color] : NOTE_EDGE;
+    pen.beginPath();
+    pen.roundRect(from - 8, y - 6, to - from + 8, 12, 6);
+    pen.fill();
+    pen.globalAlpha = 1;
   }
 
   function drawNote(note, x, y, look, isNext) {
     const { width } = note;
     pen.globalAlpha = look?.dashed ? 0.8 : 1;
     pen.beginPath();
-    pen.roundRect(x - width / 2, y - NOTE_H / 2, width, NOTE_H, 9);
-    pen.fillStyle = look?.fill ? colors[look.color] : colors["--ground"];
+    pen.roundRect(x - width / 2, y - NOTE_H / 2, width, NOTE_H, 11);
+    pen.fillStyle = look?.fill ? colors[look.color] : look ? colors["--ground"] : NOTE_FILL;
     pen.fill();
     pen.lineWidth = look?.width || (isNext ? 3 : 2);
-    pen.strokeStyle = look ? colors[look.color] : isNext ? colors["--ink"] : colors["--violet"];
+    pen.strokeStyle = look ? colors[look.color] : isNext ? colors["--ink"] : NOTE_EDGE;
     pen.setLineDash(look?.dashed ? [6, 5] : []);
     pen.stroke();
     pen.setLineDash([]);
     pen.fillStyle = look?.fill ? colors["--ground"] : colors["--ink"];
-    pen.font = `700 ${width < 34 ? 16 : 20}px "Space Mono", monospace`;
+    pen.font = `700 ${width < 36 ? 16 : 24}px "Space Mono", monospace`;
     pen.fillText(note.fret, x, y + 1);
     pen.globalAlpha = 1;
   }

@@ -86,12 +86,14 @@
   <div class="practice-bottom">
     <div class="pieces" id="pieces" role="group" aria-label="Pieces of this part. Arrow keys move, Enter loops one."></div>
     <div class="controls">
+      <div class="controls-side">
+        <button class="btn-glass" id="finishBtn" type="button">Finish <kbd>Esc</kbd></button>
+        <span class="recording-sign" id="recordingSign" hidden><i aria-hidden="true"></i>Recording</span>
+      </div>
+      <button class="btn-glass" id="backBtn" type="button">Go back <kbd>←</kbd></button>
       <button class="btn-glass main" id="pauseBtn" type="button">Pause <kbd>Space</kbd></button>
       <button class="btn-glass" id="restartBtn" type="button">Restart <kbd>R</kbd></button>
-      <button class="btn-glass" id="backBtn" type="button">Go back <kbd>←</kbd></button>
-      <button class="btn-glass" id="finishBtn" type="button">Finish <kbd>Esc</kbd></button>
-      <span class="recording-sign" id="recordingSign" hidden><i aria-hidden="true"></i>Recording</span>
-      <span class="hearing" id="hearing"></span>
+      <span class="controls-side hearing" id="hearing"></span>
     </div>
   </div>
 </section>

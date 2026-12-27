@@ -11,20 +11,20 @@
 .practice:focus { outline: none; }
 
 /* ---------- The top ---------- */
-.practice-top { flex: none; height: calc(64 * var(--u)); display: flex; align-items: stretch; gap: calc(22 * var(--u)); }
+.practice-top { flex: none; height: calc(72 * var(--u)); display: flex; align-items: stretch; gap: calc(22 * var(--u)); }
 .practice-name {
-  min-width: 0; padding: 0 calc(84 * var(--u)) 0 calc(36 * var(--u)); background: rgba(22, 18, 47, 0.92);
-  clip-path: polygon(0 0, calc(100% - 64 * var(--u)) 0, 100% 100%, 0 100%);
-  font-size: calc(27 * var(--u)); line-height: calc(64 * var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  min-width: 0; padding: 0 calc(84 * var(--u)) 0 calc(36 * var(--u)); background: color-mix(in srgb, var(--c) 40%, #14112c);
+  clip-path: polygon(0 0, calc(100% - 72 * var(--u)) 0, 100% 100%, 0 100%);
+  font-size: calc(32 * var(--u)); line-height: calc(72 * var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .score { flex: none; display: flex; align-items: center; gap: calc(14 * var(--u)); font-weight: 700; text-shadow: 0 0 8px #07051a, 0 0 3px #07051a; }
-.score .strong { font: 400 calc(22 * var(--u)) / 1 var(--font-display); }
+.score .strong { font: 400 calc(26 * var(--u)) / 1 var(--font-display); }
 .speed-box {
-  margin-left: auto; padding: 0 calc(28 * var(--u)) 0 calc(84 * var(--u)); background: rgba(22, 18, 47, 0.92);
-  clip-path: polygon(calc(64 * var(--u)) 0, 100% 0, 100% 100%, 0 100%);
+  margin-left: auto; padding: 0 calc(36 * var(--u)) 0 calc(92 * var(--u)); background: rgba(22, 18, 47, 0.92);
+  clip-path: polygon(calc(72 * var(--u)) 0, 100% 0, 100% 100%, 0 100%);
   display: flex; align-items: center; gap: calc(12 * var(--u)); font-weight: 700; white-space: nowrap;
 }
-.speed-box #speed { min-width: calc(52 * var(--u)); text-align: center; }
+.speed-box #speed { min-width: calc(92 * var(--u)); text-align: center; font: 400 calc(28 * var(--u)) / 1 var(--font-display); }
 /* The offer folds up into the button it is about */
 .slow-offer { display: flex; align-items: center; padding: calc(8 * var(--u)) calc(14 * var(--u)); font-size: calc(16 * var(--u)); transition: background 600ms, color 600ms; }
 .slow-offer span { max-width: 0; opacity: 0; overflow: hidden; transition: max-width 900ms cubic-bezier(0.5, 0, 0.1, 1), opacity 500ms; }
@@ -36,7 +36,7 @@
 .tab-box { position: relative; flex: 1; min-height: 0; border-block: 1.5px solid rgba(244, 236, 220, 0.4); background: rgba(11, 8, 32, 0.77); }
 #tab { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .wait {
-  position: absolute; left: calc(380 * var(--u)); top: calc(30 * var(--u)); max-width: min(calc(600 * var(--u)), calc(100% - 420 * var(--u)));
+  position: absolute; left: calc(380 * var(--u)); top: calc(18 * var(--u)); max-width: min(calc(600 * var(--u)), calc(100% - 420 * var(--u)));
   padding: calc(15 * var(--u)) calc(22 * var(--u)); display: flex; flex-direction: column; gap: calc(4 * var(--u));
   border: 1px solid rgba(244, 236, 220, 0.28); border-radius: calc(12 * var(--u)); background: rgba(24, 20, 52, 0.97); line-height: 1.45;
 }
@@ -52,24 +52,29 @@
 .wait-buttons { display: flex; gap: calc(12 * var(--u)); margin-top: calc(12 * var(--u)); }
 
 /* ---------- The pieces and the controls ---------- */
-.practice-bottom { flex: none; padding: calc(20 * var(--u)) calc(36 * var(--u)) calc(24 * var(--u)); background: rgba(20, 17, 44, 0.85); }
-.pieces { display: flex; gap: calc(8 * var(--u)); padding: 4px; margin: -4px; overflow-x: auto; scrollbar-width: none; min-height: calc(46 * var(--u)); }
+.practice-bottom { flex: none; padding: calc(18 * var(--u)) calc(36 * var(--u)) calc(24 * var(--u)); background: rgba(20, 17, 44, 0.85); }
+.pieces { display: flex; gap: calc(4 * var(--u)); padding: 4px; margin: -4px; overflow-x: auto; scrollbar-width: none; min-height: calc(56 * var(--u)); }
 .pieces::-webkit-scrollbar { display: none; }
 .piece {
-  flex: 1; min-width: calc(48 * var(--u)); height: calc(38 * var(--u)); padding: 0 calc(12 * var(--u)); display: flex; align-items: center; justify-content: space-between;
-  border: 2px solid transparent; border-radius: calc(7 * var(--u)); background: rgba(244, 236, 220, 0.09); font-weight: 700; font-size: calc(15 * var(--u));
+  position: relative; overflow: hidden; flex: var(--long) 1 0; min-width: calc(48 * var(--u)); height: calc(48 * var(--u)); padding: 0 calc(12 * var(--u)); display: flex; align-items: center; justify-content: space-between;
+  border: 2px solid transparent; border-radius: calc(7 * var(--u)); background: rgba(244, 236, 220, 0.09); font-weight: 700; font-size: calc(17 * var(--u));
 }
 .piece i { font-style: normal; }
+.piece > :not(em) { position: relative; z-index: 1; }
+.piece em { display: none; position: absolute; inset: 0; background: color-mix(in srgb, var(--c) 55%, transparent); transform: scaleX(0); transform-origin: 0 0; }
+.piece[aria-current] em { display: block; }
 .piece:hover { background: rgba(244, 236, 220, 0.18); }
 .piece.clean { background: color-mix(in srgb, var(--ok) 26%, transparent); }
 .piece.missed { background: color-mix(in srgb, var(--miss) 20%, transparent); }
 .piece[aria-current] { border-color: var(--ink); }
-.controls { display: flex; align-items: center; gap: calc(12 * var(--u)); margin-top: calc(14 * var(--u)); }
-.controls .btn-glass { padding-block: calc(9 * var(--u)); font-size: calc(16 * var(--u)); }
-.controls .main { min-width: calc(150 * var(--u)); }
-.recording-sign { margin-left: calc(14 * var(--u)); display: flex; align-items: center; gap: calc(9 * var(--u)); font-weight: 700; }
+/* Playing is in the middle. Leaving is on the left, and what Apollo hears on the right. */
+.controls { display: flex; align-items: center; gap: calc(12 * var(--u)); margin-top: calc(16 * var(--u)); }
+.controls-side { flex: 1 1 0; display: flex; align-items: center; gap: calc(24 * var(--u)); white-space: nowrap; }
+.controls .btn-glass { padding-block: calc(11 * var(--u)); }
+.controls .main { min-width: calc(220 * var(--u)); }
+.recording-sign { display: flex; align-items: center; gap: calc(9 * var(--u)); font-weight: 700; }
 .recording-sign i { flex: none; width: calc(12 * var(--u)); height: calc(12 * var(--u)); border-radius: 50%; background: var(--miss); }
-.hearing { margin-left: auto; font-weight: 700; }
+.hearing { justify-content: flex-end; font-weight: 700; }
 
 @media (prefers-reduced-motion: reduce) {
   .slow-offer, .slow-offer span { transition: none; }

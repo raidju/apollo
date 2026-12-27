@@ -30,6 +30,7 @@ const Places = (() => {
   //   color       a song's color, or left out
   //   menu        id of the menu button that stays lit
   //   draw()      the contents: an element, or a list of them
+  //   foot()      what to do here, along the bottom edge (left out: no foot)
   //   buttons     more buttons next to Close
   //   onSpace()   what Space does, onClose() what to stop
   // }
@@ -45,11 +46,12 @@ const Places = (() => {
     const note = make("span", "panel-note");
     const close = button("btn-glass", ["Close ", kbd("Esc")], back);
     const inside = make("div", "panel-body");
+    const foot = make("footer", "panel-foot");
     const buttons = make("div", "panel-buttons");
-    parts = { title, note, inside, buttons, close };
+    parts = { title, note, inside, foot, buttons, close };
     const head = make("header", "panel-head", [title, note, buttons]);
     drawButtons();
-    panel.replaceChildren(head, inside);
+    panel.replaceChildren(head, inside, foot);
     panel.dataset.screen = next.id;
     update();
 
@@ -76,6 +78,9 @@ const Places = (() => {
     panel.style.setProperty("--c", screen.color || "var(--ink)");
     body.style.setProperty("--panel-c", screen.color || "#6c8fdc");
     Dom.redraw(parts.inside, () => screen.draw());
+    const foot = screen.foot?.();
+    parts.foot.hidden = !foot;
+    Dom.redraw(parts.foot, () => foot || []);
   }
 
   function back() {
