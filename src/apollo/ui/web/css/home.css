@@ -96,18 +96,19 @@ body.open .song-list, .first-time .song-list, .side .song-list {
   left: calc(12 * var(--u)); right: auto; width: calc(230 * var(--u)); top: calc(152 * var(--u)); bottom: calc(100 * var(--u));
   padding: 0; transform: none;
 }
-.home:is(.side, body.open *) .song-row {
+/* Never end one of these with *: then opening a screen works out every word of the pole again */
+:is(body .home.side, body.open .home) .song-row {
   height: calc(44 * var(--u)); padding: 0 calc(14 * var(--u)) 0 calc(16 * var(--u)); display: flex; gap: calc(13 * var(--u));
   border: 1px solid transparent; border-radius: calc(10 * var(--u)); color: var(--ink); font: 700 calc(18 * var(--u)) / 1.4 var(--font-body); transition: none;
 }
-.home:is(.side, body.open *) .song-row > * { transform: none; text-shadow: none; }
-.home:is(.side, body.open *) .song-row::before { content: ""; flex: none; width: calc(9 * var(--u)); height: calc(20 * var(--u)); border-radius: calc(3 * var(--u)); background: var(--c); transform: skewX(-20deg); }
-.home:is(.side, body.open *) .song-row small, .song-bar .column small { display: none; }
-.home:is(.side, body.open *) .song-row b { margin-left: auto; font-size: calc(18 * var(--u)); }
-.home:is(.side, body.open *) .song-row:hover { background: color-mix(in srgb, var(--c) 20%, transparent); }
-.home:is(.side, body.open *) .song-row.chosen { background: color-mix(in srgb, var(--c) 40%, #14112c); border-color: color-mix(in srgb, var(--c) 70%, #fff); }
-.home:is(.side, body.open *) .song-row.chosen::before { height: calc(28 * var(--u)); }
-.home:is(.side, body.open *) .song-row.chosen b { color: var(--ink); }
+:is(body .home.side, body.open .home) .song-row :is(span, b, small) { transform: none; text-shadow: none; }
+:is(body .home.side, body.open .home) .song-row::before { content: ""; flex: none; width: calc(9 * var(--u)); height: calc(20 * var(--u)); border-radius: calc(3 * var(--u)); background: var(--c); transform: skewX(-20deg); }
+:is(body .home.side, body.open .home) .song-row small, .song-bar .column small { display: none; }
+:is(body .home.side, body.open .home) .song-row b { margin-left: auto; font-size: calc(18 * var(--u)); }
+:is(body .home.side, body.open .home) .song-row:hover { background: color-mix(in srgb, var(--c) 20%, transparent); }
+:is(body .home.side, body.open .home) .song-row.chosen { background: color-mix(in srgb, var(--c) 40%, #14112c); border-color: color-mix(in srgb, var(--c) 70%, #fff); }
+:is(body .home.side, body.open .home) .song-row.chosen::before { height: calc(28 * var(--u)); }
+:is(body .home.side, body.open .home) .song-row.chosen b { color: var(--ink); }
 
 /* ---------- Tonight ---------- */
 .tonight-title { right: calc(36 * var(--u)); width: calc(258 * var(--u)); top: calc(208 * var(--u)); font-size: calc(26 * var(--u)); }

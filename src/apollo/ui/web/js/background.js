@@ -59,11 +59,13 @@ const Background = (() => {
   const REPEAT = ROW_PHRASES.length;
   const REPEAT_H = REPEAT * ROW_H;
 
+  // These are not spans on purpose: a style for the spans in a screen would make the browser
+  // go through every word here too when that screen opens.
   function addWords(track, words) {
     words.forEach((w) => {
-      const word = document.createElement("span");
+      const word = document.createElement("div");
       word.textContent = w;
-      const dot = document.createElement("span");
+      const dot = document.createElement("div");
       dot.className = "dot";
       dot.textContent = "・";
       track.append(word, dot);
