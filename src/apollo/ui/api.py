@@ -484,15 +484,15 @@ class Api:
         """Start practicing. Gives back the first practice_status().
 
         Every option can be left out: start_s and end_s (the whole song),
-        speed_pct (100), chord_mode ("as_played"), hands_free (from the settings)
-        and loop (on).
+        speed_pct (100), chord_mode ("as_played"), hands_free (from the settings),
+        loop (on), and stretch, a few seconds of the section to loop right away.
         """
         options = options or {}
         settings = load_settings(self._settings_path)
         with self._sound_lock:
             self._stop_sound()
             self._results_before = None
-            self._practice = PracticeSession(
+            session = PracticeSession(
                 self._store,
                 song_id,
                 self._section_from(song_id, options),
@@ -503,6 +503,10 @@ class Api:
                 settings,
                 self._remember_slow_down_offer,
             )
+            stretch = options.get("stretch")
+            if stretch is not None:
+                session = session.looping(stretch["start_s"], stretch["end_s"])
+            self._practice = session
             self._practice.start()
             return self._practice.status()
 
@@ -557,7 +561,7 @@ class Api:
     def practice_do(
         self, action: str, speed_pct: int | None = None
     ) -> dict[str, Any] | None:
-        """play, pause, restart, go_back, slower, faster, set_speed or finish."""
+        """play, pause, restart, go_back, hear, slower, faster, set_speed or finish."""
         if action == "finish":
             with self._sound_lock:  # a loop may be opening at the same moment
                 if self._practice is not None:

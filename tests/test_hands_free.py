@@ -4,6 +4,7 @@ import pytest
 
 from apollo.hands_free import (
     FINISHED,
+    HEARING,
     PAUSED,
     PLAYING,
     WAITING,
@@ -249,6 +250,57 @@ def test_stopping_inside_the_hard_piece_keeps_it_slow() -> None:
     assert (player.practice.reason, player.practice.speed_pct) == ("stopped", 90)
 
 
+def test_the_next_loop_starts_slow_until_the_hard_piece_goes_well() -> None:
+    player = slow_down_at_the_same_place()
+    slowed = player.practice.still_slowed()
+    assert slowed is not None
+
+    chart = make_chart(EVEN)
+    next_loop = Player(chart)
+    next_loop.practice = HandsFree(chart, Section(1.0, 21.0), slowed=slowed)
+    assert next_loop.practice.speed_pct == 90
+    next_loop.play_first_note()
+    next_loop.go_on(22)
+    assert next_loop.practice.state == FINISHED
+    assert next_loop.practice.speed_pct == 90  # never changes while it plays
+    assert next_loop.practice.still_slowed() is None
+
+
+def test_hearing_a_piece_comes_back_to_it_without_grading() -> None:
+    player = Player(make_chart(EVEN))
+    player.play_first_note()
+    player.go_on(8.1)
+    practice = player.practice
+    piece, graded = practice.piece, len(practice.score().results)
+    practice.hear(player.now_s)
+    heard_from = practice.piece
+    assert heard_from > piece
+    assert practice.state == HEARING
+
+    player.now_s += 3.0
+    practice.update(player.now_s, [])
+    assert practice.song_time_s(player.now_s) == pytest.approx(
+        practice.pieces[heard_from].start_s + 2.5
+    )
+    assert len(practice.score().results) == graded
+    player.now_s += 30.0
+    practice.update(player.now_s, [])
+    assert (practice.state, practice.piece) == (WAITING, heard_from)
+
+    # Every other key also starts from the piece they asked to hear
+    for key, expected in (
+        (practice.stop_hearing, (WAITING, heard_from)),
+        (practice.pause, (PAUSED, heard_from)),
+        (practice.play, (PLAYING, heard_from)),
+        (practice.go_back, (WAITING, heard_from - 1)),
+    ):
+        practice.hear(player.now_s)
+        player.now_s += 5.0
+        key(player.now_s)
+        assert (practice.state, practice.piece) == expected
+        practice.pause(player.now_s)
+
+
 def test_speeding_back_up_can_be_turned_off() -> None:
     player = slow_down_at_the_same_place(speed_back_up=False)
     player.go_on(14.1)
@@ -375,10 +427,10 @@ def test_keys() -> None:
 
     practice.go_back(player.now_s)
     assert (practice.state, practice.reason) == (WAITING, "by_hand")
-    assert practice.piece == piece - 2  # the lead-in was already in the piece before
+    assert practice.piece == piece - 1  # the lead-in belongs to the piece after it
 
     practice.set_speed(70, player.now_s)
-    assert (practice.piece, practice.speed_pct) == (piece - 2, 70)
+    assert (practice.piece, practice.speed_pct) == (piece - 1, 70)
 
     practice.restart(player.now_s)
     assert practice.piece == 0

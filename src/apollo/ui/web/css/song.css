@@ -72,11 +72,14 @@ button.column b { order: -1; }
 /* Every note of the run, in the order it was played. Early ones sit higher, late ones lower. */
 .run { display: grid; grid-template-columns: calc(84 * var(--u)) minmax(0, 1fr); font-weight: 700; font-size: calc(15 * var(--u)); }
 .run-names { display: grid; grid-template-rows: repeat(3, calc(46 * var(--u))); align-items: center; }
-.run-notes { position: relative; display: flex; gap: calc(3 * var(--u)); height: calc(138 * var(--u)); background: linear-gradient(rgba(244, 236, 220, 0.07), rgba(244, 236, 220, 0.07)) 0 50% / 100% calc(46 * var(--u)) no-repeat; }
+.run-notes { --gap: calc(3 * var(--u)); position: relative; display: flex; gap: var(--gap); height: calc(138 * var(--u)); background: linear-gradient(rgba(244, 236, 220, 0.07), rgba(244, 236, 220, 0.07)) 0 50% / 100% calc(46 * var(--u)) no-repeat; }
 .run-notes i { flex: 1; min-width: 0; height: calc(38 * var(--u)); margin-top: calc(50 * var(--u)); border-radius: calc(5 * var(--u)); background: color-mix(in srgb, var(--c) 88%, #fff); }
 .run-notes i.early { margin-top: calc(4 * var(--u)); opacity: 0.72; }
 .run-notes i.late { margin-top: calc(96 * var(--u)); opacity: 0.72; }
-.run-notes i.missed, .run-key i { background: none; border: 1.5px solid rgba(244, 236, 220, 0.6); }
+.run-notes i.missed, .run-key i { background: none; box-shadow: inset 0 0 0 1.5px rgba(244, 236, 220, 0.6); }
+.run-notes .hardest { position: absolute; inset: calc(-6 * var(--u)) auto calc(-6 * var(--u)); border-radius: calc(8 * var(--u)); background: rgba(244, 236, 220, 0.17); }
+.run-notes i { position: relative; }
+.run-key i.hardest { box-shadow: none; background: rgba(244, 236, 220, 0.3); }
 .run-key { display: flex; gap: calc(28 * var(--u)); padding: calc(8 * var(--u)) 0 0 calc(84 * var(--u)); font-size: calc(15 * var(--u)); }
 .run-key span { display: flex; align-items: center; gap: calc(9 * var(--u)); }
 .run-key i { width: calc(20 * var(--u)); height: calc(16 * var(--u)); border-radius: calc(4 * var(--u)); }

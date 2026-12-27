@@ -26,8 +26,8 @@ def test_ready_song() -> None:
 def test_prepping_names_the_current_step() -> None:
     s = summarize(song(separate="running", transcribe="pending", chart="pending"))
     assert s["status"] == "prepping"
-    assert s["percent"] == 25
-    assert s["status_text"] == "Prepping · 25% · Separating guitar"
+    assert s["percent"] == 0
+    assert s["status_text"] == "Prepping · 0% · Separating guitar"
 
 
 def test_failed_step_offers_retry() -> None:

@@ -31,6 +31,9 @@ from test_playalong import (
     make_recording,
 )
 
+from apollo.guided import read_guided
+from apollo.hands_free import HEAR_LEAD_IN_S
+from apollo.live_hands_free import LiveHandsFree
 from apollo.practice import Section
 from apollo.session import PracticeSession, SpeedTracks
 from apollo.settings import Settings
@@ -62,8 +65,9 @@ class FollowingSoundCard(PretendSoundCard):
                 if hold_at_s is not None and now > hold_at_s * SAMPLE_RATE:
                     time.sleep(0.001)
                     continue
-                if self.playing_along:
-                    guitar = self.player_at[len(track)]
+                # A track of another length is the real guitar, so they only listen
+                guitar = self.player_at.get(len(track))
+                if self.playing_along and guitar is not None:
                     start = now - ROUND_TRIP
                     block = guitar[max(0, start) : max(0, start + BLOCK)]
                     silence = max(0, -start)
@@ -555,3 +559,66 @@ def test_giving_up_late_is_remembered_but_an_early_restart_is_not(
         sound_card.hold_at_song_s = None
         wait_until(lambda s=session: finished(s))
         assert saved_runs(store)[-1]["after_restart"] is late
+
+
+def add_the_guitars_own_track(store: SongStore) -> None:
+    guitar = store.stem_path(SONG, "guitar")
+    guitar.parent.mkdir(parents=True)
+    make_recording(guitar, chart_times())
+
+
+def test_hearing_it_first_and_then_playing_it(open_session, store, sound_card) -> None:
+    add_the_guitars_own_track(store)
+    session = open_session(loop=False)
+    hold_in_the_middle(sound_card, session)
+    session.do("restart")
+    session.do("hear")
+    wait_until(lambda: session.status()["state"] == "hearing")
+    assert session.status()["grades"] == {}
+    sound_card.hold_at_song_s = None
+    # It starts by itself when the real guitar is done, and still counts
+    wait_until(lambda: finished(session))
+    assert session.status()["hear_problem"] is None
+    (run,) = saved_runs(store)
+    assert (run["hit_pct"], run["waited"]) == (100, False)
+
+
+def test_a_song_without_its_guitar_track_says_so(
+    open_session, store, sound_card
+) -> None:
+    session = open_session()
+    hold_in_the_middle(sound_card, session)
+    session.do("hear")
+    wait_until(lambda: session.status()["hear_problem"])
+    assert "missing" in session.status()["hear_problem"]
+    assert session.status()["state"] == "paused"
+    sound_card.hold_at_song_s = None
+    session.do("play")
+    wait_until(lambda: session.status()["runs"])
+
+
+def test_the_real_guitar_starts_at_the_right_moment(store, sound_card) -> None:
+    add_the_guitars_own_track(store)
+    band = np.zeros((int(SONG_END_S * SAMPLE_RATE), 2))
+    soundfile.write(str(store.backing_path(SONG, "guitar")), band, SAMPLE_RATE)
+    section = Section(chart_times()[3][0], SONG_END_S)
+    for speed_pct in (100, 50):
+        heard = read_guided(store, SONG, "guitar", section, speed_pct)[:, 0]
+        first = round(HEAR_LEAD_IN_S * SAMPLE_RATE)
+        around = round(0.04 * SAMPLE_RATE)
+        before = np.abs(heard[first - 3 * around : first - around]).max()
+        after = np.abs(heard[first : first + 2 * around]).max()
+        assert after > 3 * before
+
+
+def test_a_slow_down_goes_on_in_the_next_loop(
+    open_session, sound_card, monkeypatch
+) -> None:
+    """Hands-free practice slowed down, and that piece hasn't gone well yet."""
+    session = open_session(hands_free=False)
+    monkeypatch.setattr(LiveHandsFree, "still_slowed", (50, 1))
+    wait_until(lambda: session.status()["runs"])
+    wait_until(lambda: session.status()["speed_pct"] == 50)
+    monkeypatch.setattr(LiveHandsFree, "still_slowed", None)
+    wait_until(lambda: len(session.status()["runs"]) == 3)
+    assert [run["speed_pct"] for run in session.status()["runs"]] == [100, 50, 100]

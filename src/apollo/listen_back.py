@@ -205,14 +205,14 @@ def _lay_out(
         first = round(piece["at_s"] * sample_rate)
         wanted = min(round(piece["length_s"] * sample_rate), length - first)
         if wanted > 0:
-            part = _read_part(
+            part = read_part(
                 path, piece["song_s"], wanted, piece["speed_pct"], sample_rate
             )
             song[first : first + wanted] = _fade_edges(part, sample_rate)
     return song
 
 
-def _read_part(
+def read_part(
     path: Path, song_s: float, wanted: int, speed_pct: int, sample_rate: int
 ) -> np.ndarray:
     """This many samples of the song at this speed, starting at song_s."""
