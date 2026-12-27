@@ -23,7 +23,7 @@ const Results = (() => {
     const words = make("div", "result-words", [
       make("p", "", `${result.name} at ${Words.speed(run.speed_pct)}`),
       make("p", "", bestText(run, before)),
-      make("p", "", `You hit ${hit} of ${count(marks.length, "note")}.`),
+      make("p", "", `${hit} of ${count(marks.length, "note")}`),
     ]);
     const box = make("section", "results", [
       make("div", "result-score", percent(run.hit_pct)), words, timing(run.usual_timing_error_ms),
@@ -34,18 +34,18 @@ const Results = (() => {
   }
 
   function bestText(run, before) {
-    if (!run.finished) return "You stopped early, so this doesn’t count as a best score.";
-    if (run.waited) return "The song paused along the way, so this doesn’t count as a best score.";
+    if (!run.finished) return "Stopped early, not counted as a best score";
+    if (run.waited) return "Paused along the way, not counted as a best score";
     const up = Math.round(run.hit_pct) - Math.round(before);
-    if (before === null) return "This is your first score.";
-    if (up > 0) return `New best score, up ${count(up, "point")}.`;
-    return up === 0 ? "This matches your best score." : `Your best score is ${percent(before)}.`;
+    if (before === null) return "First score";
+    if (up > 0) return `New best score, up ${count(up, "point")}`;
+    return up === 0 ? "Same as your best score" : `Best score ${percent(before)}`;
   }
 
   function timing(offMs) {
     if (offMs === null) return make("div");
     const at = Math.max(-1, Math.min(1, offMs / METER_MS));
-    const text = Math.abs(offMs) < CLOSE_MS ? "On time" : `Slightly ${offMs < 0 ? "early" : "late"} on average`;
+    const text = Math.abs(offMs) < CLOSE_MS ? "On time" : `Slightly ${offMs < 0 ? "early" : "late"}`;
     const mark = make("i");
     mark.style.left = `${50 + 50 * at}%`;
     const meter = make("div", "timing-meter", mark);
@@ -103,14 +103,14 @@ const Results = (() => {
   // A new achievement is one quiet line, never while someone plays
   function fresh(achievement) {
     if (!achievement) return null;
-    const line = make("p", "fresh", [make("b", "", achievement.name), ` ${achievement.launch_name} is unlocked. `]);
-    line.append(button("btn-glass small", "Use this launch", async (b) => {
+    const line = make("p", "fresh", [make("b", "", achievement.name), make("span", "", `${achievement.launch_name} launch unlocked`)]);
+    line.append(button("btn-glass small", "Use it now", async (b) => {
       const saved = await Launch.choose(achievement.launch);
       if (saved.error) return App.toast(saved.error, true);
       b.remove();
       App.toast(`${achievement.launch_name} is now your launch.`);
     }));
-    if (achievement.others) line.append(` And ${achievement.others} more, under Achievements.`);
+    if (achievement.others) line.append(make("span", "", `${achievement.others} more in Achievements`));
     return line;
   }
 

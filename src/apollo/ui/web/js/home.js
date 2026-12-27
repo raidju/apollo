@@ -51,7 +51,7 @@ const Home = (() => {
         draw();
       }
     }
-    if (songs.length === 0) drawFirstTime();   // the guitar may have been set up
+    if (songs.length === 0) drawBar();         // the guitar may have been set up
     pollLater(failed ? refresh : pollStatus, failed);
   }
 
@@ -148,15 +148,17 @@ const Home = (() => {
     });
     const startAll = (b) => play(songs.find((s) => s.id === plan.parts[0].song_id), plan.parts[0], b, true);
     if (rows.length) rows.push(button("btn-glass start-all", `Start all, ${plan.minutes} min`, startAll));
-    else rows.push(make("p", "no-plan", "Nothing planned yet"));
+    else rows.push(make("p", "no-plan", "No plan yet"));
     redraw(tonight, () => rows);
   }
 
   function drawBar() {
     const song = chosen();
     if (!song) {
-      const welcome = make("div", "chosen-song wide", [songName("Add your first song"), make("p", "", "Use music you own or have permission to use.")]);
-      return redraw(bar, () => welcome);
+      const name = App.settings().guitar_input;     // before the first song, the guitar can be set up here
+      const setUp = keyed(button("btn-glass", name ? "Change" : "Set up", () => Setup.open()), "guitar");
+      const guitar = make("div", "chosen-song wide", [songName("Your guitar"), make("p", "", name || "Not set up")]);
+      return redraw(bar, () => [guitar, actions(Dom.named(setUp, `${setUp.textContent} your guitar`))]);
     }
     const about = make("div", "chosen-song", [songName(song.title), make("p", "", nextText(song))]);
     if (!isReady(song)) {
@@ -169,31 +171,19 @@ const Home = (() => {
     bar.querySelector(".next")?.scrollIntoView({ block: "nearest", inline: "center" });
   }
 
-  // Before the first song, the open space says how Apollo works
+  // Before the first song, the open space is one big button to add songs
   function drawFirstTime() {
     const isFirst = songs.length === 0;
     home.classList.toggle("first-time", isFirst);
     redraw($("firstTime"), () => (isFirst ? firstTime() : []));
+    Edges.draw();
   }
 
   function firstTime() {
-    const steps = [
-      ["Add any song", "An audio or video file you already have."],
-      ["Apollo finds the guitar", "It separates the guitar from the rest of the song."],
-      ["It writes the tab", "Every note, with its string and fret."],
-      ["You play along", "The band plays, and you take the guitar part."],
-    ];
-    return [
-      button("add-first", [make("b", "", "Add songs"), "MP3, WAV or video file"], addSong),
-      make("ol", "", steps.map(([name, text]) => make("li", "", [make("b", "", name), text]))),
-      yourGuitar(),
-    ];
-  }
-
-  function yourGuitar() {
-    const name = App.settings().guitar_input;
-    const setUp = keyed(button("btn-glass", name ? "Check it again" : "Set up now", () => Setup.open()), "guitar");
-    return make("div", "your-guitar", [make("p", "", [make("b", "", "Your guitar"), name || "Not set up yet. It takes about a minute."]), setUp]);
+    const add = button("add-first", [make("b", "", "Add songs"), "MP3, WAV or video file"], addSong);
+    add.insertAdjacentHTML("afterbegin", '<svg aria-hidden="true"><polygon/></svg>');   // its shape, from edges.js
+    add.append(make("small", "", "Use music you own or have permission to use."));
+    return add;
   }
 
   const actions = (...buttons) => make("div", "bar-actions", buttons);

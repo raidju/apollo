@@ -1,7 +1,8 @@
 // =====================================================================
 // appearance.js: picking the launch, and turning movement off.
 // The first three launches are open to everyone and show a small preview.
-// Achievements unlock the others (achievements.py).
+// Achievements unlock the others (achievements.py). Those have a button that
+// plays them once over the whole window, also while they are locked.
 // =====================================================================
 
 const Appearance = (() => {
@@ -52,9 +53,9 @@ const Appearance = (() => {
       ]),
       group("launch-extras", extras.map(extra)),
       make("div", "three-columns push-down", [
-        toggle("Rotate launches", "A different one each time.", Launch.takesTurns(), (on) => change(() => Launch.takeTurns(on))),
-        toggle("Skip launches", "Practice opens right away.", Launch.isSkipped(), (on) => change(() => Launch.skipAll(on))),
-        toggle("Still background", "Stops the moving words.", Boolean(settings.still_background), (on) => change(() => Bridge.call("save_settings", { still_background: on }))),
+        toggle("Different launch each time", Launch.takesTurns(), (on) => change(() => Launch.takeTurns(on))),
+        toggle("Turn off launches", Launch.isSkipped(), (on) => change(() => Launch.skipAll(on))),
+        toggle("Turn off background motion", Boolean(settings.still_background), (on) => change(() => Bridge.call("save_settings", { still_background: on }))),
       ]),
     ];
   }
@@ -72,19 +73,26 @@ const Appearance = (() => {
     return b;
   }
 
+  const songToShow = () => Home.chosen() || { title: "Your song", hue: 10 };
+
   function preview(launch) {
     const canvas = make("canvas");
     canvas.setAttribute("aria-hidden", "true");
-    const song = Home.chosen() || { title: "Your song", hue: 10 };
+    const song = songToShow();
     const box = { left: 0, top: 0, width: PREVIEW_W, height: PREVIEW_H, right: PREVIEW_W, bottom: PREVIEW_H };
     previews.push(Launch.drawOn(canvas, PREVIEW_W, PREVIEW_H, launch.id, song.title, Words.colorOf(song), box));
     return pickButton("launch-preview", launch, [canvas, make("b", "", launch.name)]);
   }
 
   function extra(launch) {
-    if (launch.unlocked) return pickButton("launch-extra", launch, launch.name);
-    const locked = make("div", "launch-extra locked", [launch.name, make("small", "", `Locked: ${launch.unlocked_by}`)]);
-    return locked;
+    const name = launch.unlocked
+      ? pickButton("launch-name", launch, launch.name)
+      : make("div", "launch-name", make("span", "", [launch.name, make("small", "", `Locked: ${launch.unlocked_by}`)]));
+    const show = named(keyed(button("launch-play", make("i"), (b) => {
+      const song = songToShow();
+      Launch.preview(launch.id, { title: song.title, color: Words.colorOf(song), from: b.parentElement.getBoundingClientRect() });
+    }), `preview ${launch.id}`), `Preview ${launch.name}`);
+    return make("div", launch.unlocked ? "launch-extra" : "launch-extra locked", [name, show]);
   }
 
   async function change(save) {

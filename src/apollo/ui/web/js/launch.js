@@ -10,6 +10,7 @@
 //   Launch.takeTurns(true)   a different one each time, and save the choice
 //   Launch.skipAll(true)     no launch at all, and save the choice
 //   await Launch.play({ title, color, from, onCovered })
+//   Launch.preview("wave", { title, color, from })   show one, without choosing it
 //
 // The player's choices are the settings "launch" and "launch_turns" (settings.py).
 //
@@ -347,14 +348,13 @@ const Launch = (() => {
 
   // ---------------- Playing one ----------------
 
-  // A canvas over the whole window. draw(t, exit) paints one moment on it.
   // A canvas over the whole window, with one launch ready to draw on it
   function makeScene(launch, title, color, from) {
     const canvas = document.createElement("canvas");
     canvas.className = "launch-canvas";
     canvas.setAttribute("aria-hidden", "true");
     document.body.append(canvas);
-    return { draw: drawOn(canvas, innerWidth, innerHeight, launch, title, color, from), remove: () => canvas.remove() };
+    return { draw: drawOn(canvas, innerWidth, innerHeight, launch, title, color, from), canvas, remove: () => canvas.remove() };
   }
 
   // Get one launch ready on a canvas of this size. Gives back draw(t, exit).
@@ -384,16 +384,25 @@ const Launch = (() => {
   }
 
   // Ends when the opened screen is fully uncovered
-  function play({ title, color, from, onCovered }) {
+  function play(look) {
     if (Background.reduceMotion.matches || skipped) {
-      onCovered();
+      look.onCovered();
       return Promise.resolve();
     }
+    const launch = next;
+    if (turns) next = unlocked[(unlocked.indexOf(next) + 1) % unlocked.length];
+    return run(launch, look);
+  }
+
+  // Play any launch once, over what is open now. It saves nothing, and works for locked
+  // ones. It also plays when launches are off, because the player asked to see this one.
+  function preview(launch, look) {
+    return playing ? Promise.resolve() : run(launch, { ...look, onCovered: () => {}, isPreview: true });
+  }
+
+  function run(launch, { title, color, from, onCovered, isPreview = false }) {
     return new Promise((resolve) => {
-      const scene = makeScene(next, title, color, from);
-      if (turns) {
-        next = unlocked[(unlocked.indexOf(next) + 1) % unlocked.length];
-      }
+      const scene = makeScene(launch, title, color, from);
       const started = performance.now();
       let covered = false;
       let over = false;
@@ -422,6 +431,10 @@ const Launch = (() => {
         requestAnimationFrame(frame);
       }
       playing = { skip: end };
+      if (isPreview) {
+        scene.canvas.classList.add("preview");
+        scene.canvas.addEventListener("click", end);
+      }
       requestAnimationFrame(frame);
     });
   }
@@ -467,7 +480,7 @@ const Launch = (() => {
   }
 
   return {
-    play, warmUp, use, choose, takeTurns, skipAll, drawOn, COVER_S, EXIT_S,
+    play, preview, warmUp, use, choose, takeTurns, skipAll, drawOn, COVER_S, EXIT_S,
     skip: () => playing?.skip(),
     isPlaying: () => playing !== null,
     chosen: () => chosen,

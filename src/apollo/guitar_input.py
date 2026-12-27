@@ -2,7 +2,7 @@
 Which input is the guitar: lists the computer's inputs, shows how loud each one
 is, and finds the chosen one again later.
 
-InputMeters is for the "Which one is your guitar?" screen. It listens to every
+InputMeters is for the "Guitar input" screen. It listens to every
 input at once, so the player can strum and see which one jumps. Nothing it hears
 is kept.
 

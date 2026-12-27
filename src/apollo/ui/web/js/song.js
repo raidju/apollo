@@ -5,8 +5,10 @@
 // =====================================================================
 
 const SongScreen = (() => {
-  const { make, button, named, keyed, choices } = Dom;
+  const { make, button, named, keyed, kbd, choices } = Dom;
   const { colorOf, percent, easier, when } = Words;
+
+  const NEWEST_TAKES = 3;      // the others are behind All
 
   let song = null;             // from song(id)
   let chordMode = null;        // what the player picked here, or null for "as last time"
@@ -54,12 +56,14 @@ const SongScreen = (() => {
 
   function draw() {
     if (song.status !== "ready") return Prep.draw(song);
-    if (result) return [Results.draw(song, result, { playAgain, done }), partList(true)];
-    const bottom = make("div", "song-bottom", [
-      make("section", "", [make("h3", "", "Accuracy over time"), accuracyLine(song.accuracy_by_day)]),
-      make("section", "", [recordingsHead(), ...recordings()]),
-    ]);
-    return [partList(false), bottom, playRow()];
+    if (result) return Results.draw(song, result, { playAgain, done });
+    return [nextUp(), make("div", "song-columns", [
+      make("section", "", [head("Parts"), partList()]),
+      make("section", "", [
+        head("Recordings", song.takes.length ? named(button("btn-glass", "All", () => Listen.open(song)), "All recordings") : null), recordings(),
+        head("Accuracy over time"), accuracyLine(song.accuracy_by_day),
+      ]),
+    ])];
   }
 
   function done() {
@@ -67,10 +71,26 @@ const SongScreen = (() => {
     Places.update();
   }
 
+  const head = (title, control = null) => make("div", "song-head", [make("h3", "", title), control]);
+
+  // ---------------- What to play next ----------------
+
+  function nextUp() {
+    const next = song.next_up;
+    const picked = chordMode || next?.chord_mode || "as_played";
+    const strip = choices("Chords", Object.entries(Words.CHORDS), picked, (value) => { chordMode = value; });
+    const all = button(next ? "btn-glass" : "btn-glass main", "Play from the start", (b) => start(null, b));
+    const play = next && keyed(button("btn-glass main", ["Play ", kbd("Space")], (b) => start(next, b)), "play next");
+    const about = next
+      ? [make("b", "", next.name), make("span", "", `Next up, at ${Words.speed(next.speed_pct)}`)]
+      : [make("b", "", "Whole song")];
+    return make("section", "next-up", [make("div", "next-name", about), strip, all, play]);
+  }
+
   // ---------------- Parts ----------------
 
-  function partList(compact) {
-    const list = make("ul", "part-rows" + (compact ? " compact" : ""), song.parts.map(partRow));
+  function partList() {
+    const list = make("ul", "part-rows", song.parts.map(partRow));
     list.setAttribute("aria-label", "Parts of this song");
     return list;
   }
@@ -79,15 +99,15 @@ const SongScreen = (() => {
     const track = make("span", "track", make("i"));
     track.style.setProperty("--p", part.best_hit_pct || 0);
     track.setAttribute("aria-hidden", "true");
-    const score = make("span", "part-score", [
-      make("b", "", percent(part.best_hit_pct)), easier(part) ? make("small", "", easier(part)) : null,
-    ]);
+    const score = make("b", "score", percent(part.best_hit_pct));
+    const how = make("small", "", easier(part));
+    how.title = how.textContent;
     const planned = Home.isPlanned(song.id, part);
     const plan = named(keyed(button("btn-glass", planned ? "In plan" : "Add to plan", () => togglePlan(part)), `plan ${part.part_id}`),
       `${part.name} in the lesson plan`);
     plan.setAttribute("aria-pressed", planned);
     const play = named(keyed(button("btn-glass", "Play", (b) => start(part, b)), `play ${part.part_id}`), `Play ${part.name}`);
-    return make("li", "part-row", [renaming === part.part_id ? nameBox(part) : nameButton(part), track, score, plan, play]);
+    return make("li", "part-row", [renaming === part.part_id ? nameBox(part) : nameButton(part), track, score, how, plan, play]);
   }
 
   function nameButton(part) {
@@ -98,7 +118,7 @@ const SongScreen = (() => {
       box.focus();
       box.select();
     }), `name ${part.part_id}`);
-    b.title = "Rename";
+    b.title = `Rename ${part.name}`;
     return named(b, `${part.name}. Rename`);
   }
 
@@ -119,7 +139,9 @@ const SongScreen = (() => {
       change(await Bridge.call("save_part", song.id, name, part.start_s, part.end_s));
     }
     box.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === "Escape") finish(e.key === "Enter");
+      if (e.key !== "Enter" && e.key !== "Escape") return;
+      e.preventDefault();                       // or Enter would also press the name, and open this again
+      finish(e.key === "Enter");
     });
     box.addEventListener("blur", () => finish(true));
     return box;
@@ -142,9 +164,9 @@ const SongScreen = (() => {
   const LINE_H = 92;
 
   function accuracyLine(days) {
-    if (!days.length) return make("p", "quiet", "No scores yet. Play a part to see your progress here.");
+    if (!days.length) return make("p", "quiet", "No scores yet");
     const last = Math.round(days.at(-1).hit_pct);
-    if (days.length === 1) return make("p", "quiet", `${last}% on your first day. Your progress line starts on your second day.`);
+    if (days.length === 1) return make("p", "quiet", `${last}% on your first day`);
     const y = (pct) => LINE_H - 4 - (pct / 100) * (LINE_H - 8);
     const points = days.map((day, i) => `${(i / (days.length - 1)) * LINE_W},${y(day.hit_pct)}`);
     const box = make("div", "accuracy");
@@ -157,27 +179,16 @@ const SongScreen = (() => {
 
   // ---------------- Recordings ----------------
 
-  function recordingsHead() {
-    const all = song.takes.length ? named(button("btn-glass small", "All", () => Listen.open(song)), "All recordings") : null;
-    return make("div", "side-by-side", [make("h3", "", "Recordings"), all]);
-  }
-
   function recordings() {
-    if (!song.takes.length) return [make("p", "quiet", "Your last 5 runs are kept here, plus any you star.")];
-    return song.takes.slice(0, 2).map((take) => make("div", "side-by-side", [
-      make("span", "", [make("b", "", take.name), `, ${percent(take.hit_pct)}`, make("br"), when(take.played_at)]),
+    if (!song.takes.length) return make("p", "quiet", "No recordings yet");
+    return make("ul", "", song.takes.slice(0, NEWEST_TAKES).map((take) => make("li", "take-row", [
+      make("span", "", [make("b", "", take.name), make("small", "", when(take.played_at, false))]),
+      make("b", "score", percent(take.hit_pct)),
       named(button("btn-glass", "Listen", () => Listen.open(song, take.take_id)), `Listen to ${take.name}, ${when(take.played_at)}`),
-    ]));
+    ])));
   }
 
   // ---------------- Playing ----------------
-
-  function playRow() {
-    const picked = chordMode || song.next_up?.chord_mode || "as_played";
-    const strip = choices("Chords", Object.entries(Words.CHORDS), picked, (value) => { chordMode = value; });
-    const all = button("btn-glass main", "Play from the start", (b) => start(null, b));
-    return make("div", "play-row", [strip, all]);
-  }
 
   // place: a part, or null for the whole song
   function start(place, source) {
