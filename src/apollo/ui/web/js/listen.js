@@ -1,11 +1,11 @@
 // =====================================================================
-// listen.js: listening back to a recording. The list of recordings on the
-// left, and the picked one as three rows of bars on the right.
+// listen.js: listening back to a recording. The picked one as three rows of
+// bars, and the list of recordings on the right.
 // Python plays the sound (take_player.py); this shows where it is.
 // =====================================================================
 
 const Listen = (() => {
-  const { make, button, named, keyed, choices, confirmed } = Dom;
+  const { make, button, named, keyed, kbd, choices, confirmed } = Dom;
   const { colorOf, percent, when } = Words;
 
   const POLL_MS = 100;
@@ -26,7 +26,7 @@ const Listen = (() => {
     take = song.takes.find((t) => t.take_id === takeId) || song.takes[0];
     status = bars = null;
     Places.show({
-      id: "listen", title: song.title, color: colorOf(song), draw, onSpace: playOrPause, onClose: stop,
+      id: "listen", title: song.title, color: colorOf(song), draw, foot, onSpace: playOrPause, onClose: stop,
       buttons: [button("btn-glass", "Back to the song", () => SongScreen.open(song.id))],
     });
     if (takeId === null || song.takes.some((t) => t.take_id === takeId)) loadBars();
@@ -74,9 +74,9 @@ const Listen = (() => {
     if (!take) return make("p", "lead", "No recordings yet");
     const list = make("ul", "takes", song.takes.map(takeRow));
     list.setAttribute("aria-label", "Recordings");
-    return make("div", "listen", [
-      make("section", "", [make("h3", "", "Recordings"), list, make("p", "quiet", "Only the last 5 are kept, plus starred ones.")]),
+    return make("div", "song-page", [
       player(),
+      make("section", "song-side", [make("div", "song-head", make("h3", "", "Recordings")), list, make("p", "quiet", "Only the last 5 are kept, plus starred ones.")]),
     ]);
   }
 
@@ -90,26 +90,29 @@ const Listen = (() => {
   }
 
   function player() {
-    live = { play: keyed(button("btn-glass main", "", playOrPause), "play"), line: make("i", "lane-line"), seek: seekBox() };
+    live = { play: make("span"), line: make("i", "lane-line"), seek: seekBox() };
     const lanes = make("div", "lanes", [
       ...ROWS.map(([id, name]) => make("div", `lane ${id}`, [make("span", "", name), laneBars(bars?.[id])])),
       make("div", "lane-seek", [live.line, live.seek]),
     ]);
     showTime();
-    const again = button("btn-glass", "Play this part again", (b) => Practice.start(song, {
-      name: take.name, start_s: take.start_s, end_s: take.end_s, speed_pct: take.speed_pct, chord_mode: take.chord_mode,
-    }, b));
-    const box = make("section", "player", [
-      make("h3", "", `${take.name}, ${when(take.played_at)}`),
-      choices("What you hear", WAYS, way, (value) => { way = value; if (status) act("listen_to", value); }),
-      lanes,
-      make("div", "side-by-side", [live.play, volumeBox()]),
-      make("div", "side-by-side push-down", [
-        confirmed("btn-glass", "Delete this recording", "Delete it permanently?", () => change("delete_take", take)), again,
-      ]),
+    const ways = choices("What you hear", WAYS, way, (value) => { way = value; if (status) act("listen_to", value); });
+    const box = make("section", "song-main", [
+      make("div", "song-head", [make("h3", "", `${take.name}, ${when(take.played_at)}`), ways]), lanes,
     ]);
     box.setAttribute("aria-label", "The picked recording");
     return box;
+  }
+
+  function foot() {
+    if (!take) return null;
+    const again = keyed(button("btn-glass", "Play this part again", (b) => Practice.start(song, {
+      name: take.name, start_s: take.start_s, end_s: take.end_s, speed_pct: take.speed_pct, chord_mode: take.chord_mode,
+    }, b)), "again");
+    return [
+      volumeBox(), confirmed("btn-glass", "Delete this recording", "Delete it permanently?", () => change("delete_take", take)), again,
+      keyed(button("btn-glass main", [live.play, " ", kbd("Space")], playOrPause), "play"),
+    ];
   }
 
   function laneBars(levels) {

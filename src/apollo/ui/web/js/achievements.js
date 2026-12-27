@@ -4,19 +4,18 @@
 // =====================================================================
 
 const Achievements = (() => {
-  const { make, button } = Dom;
+  const { make, button, keyed } = Dom;
 
   let rows = [];
 
   async function open() {
     rows = [];
-    Places.show({ id: "achievements", title: "Achievements", menu: "achievementsBtn", draw });
+    Places.show({ id: "achievements", title: "Achievements", menu: "achievementsBtn", draw, foot });
     const answer = await Bridge.call("list_achievements").catch((err) => ({ error: err.message }));
     if (!Places.isOpen("achievements")) return;
     if (answer.error) return App.toast(answer.error, true);
     rows = answer.achievements;
-    const earned = rows.filter((a) => a.earned_at).length;
-    Places.update({ note: `${earned} of ${rows.length}` });
+    Places.update();
     if (rows.some((a) => a.is_new)) {
       await Bridge.call("achievements_seen");
       Launch.use(await Bridge.call("get_settings"));   // a new launch can be used right away
@@ -25,29 +24,34 @@ const Achievements = (() => {
 
   function draw() {
     if (!rows.length) return make("p", "quiet", "");
+    const list = make("ul", "achievements", rows.map(tile));
+    list.classList.toggle("many", rows.length > 6);
+    return list;
+  }
+
+  function foot() {
+    if (!rows.length) return null;
     return [
-      make("ul", "achievements", rows.map(row)),
-      make("div", "row push-down", button("btn-glass", "Choose a launch", Appearance.open)),
+      make("div", "foot-name", make("h3", "", `${rows.filter((a) => a.earned_at).length} of ${rows.length} earned`)),
+      keyed(button("btn-glass main", "Choose a launch", Appearance.open), "look"),
     ];
   }
 
-  function row(a) {
-    const mark = make("i");
-    mark.setAttribute("aria-hidden", "true");
-    const reward = a.earned_at
-      ? [`${a.launch_name} unlocked`, make("br"), Words.when(a.earned_at, false)]
-      : [`Unlocks ${a.launch_name}`, a.need > 1 ? progress(a) : null];
-    return make("li", a.earned_at ? "earned" : "", [
-      mark, make("span", "", [make("b", "", a.name), make("small", "", a.how)]), make("em", "", reward),
-    ]);
+  // Filled when it is earned, and before that as far as the player has come
+  function tile(a) {
+    const reward = a.earned_at ? [make("span", "", a.launch_name), make("span", "", Words.when(a.earned_at, false))] : `Unlocks ${a.launch_name}`;
+    const li = make("li", a.earned_at ? "earned" : "", [progress(a), make("b", "", a.name), make("span", "", a.how), make("small", "", reward)]);
+    li.style.setProperty("--p", a.earned_at ? 100 : (100 * a.have) / a.need);
+    return li;
   }
 
   function progress(a) {
-    const bar = make("span", "track", make("i"));
-    bar.style.setProperty("--p", (100 * a.have) / a.need);
-    bar.setAttribute("role", "img");
-    bar.setAttribute("aria-label", `${Math.floor(a.have)} of ${a.need}`);
-    return bar;
+    const fill = make("i");
+    if (!a.earned_at && a.need > 1) {
+      fill.setAttribute("role", "img");
+      fill.setAttribute("aria-label", `${Math.floor(a.have)} of ${a.need}`);
+    }
+    return fill;
   }
 
   return { open };

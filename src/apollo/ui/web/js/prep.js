@@ -1,10 +1,10 @@
 // =====================================================================
 // prep.js: what an open song shows while Apollo gets it ready, or when
-// that stopped. The four steps come from library.py.
+// that stopped: one column for each step. The four steps come from library.py.
 // =====================================================================
 
 const Prep = (() => {
-  const { make, button, confirmed } = Dom;
+  const { make, button, keyed, confirmed } = Dom;
 
   // library.py's short names, in words a player would use
   const STEPS = { File: "Copying your file", Split: "Separating the guitar", Notes: "Finding the notes", Tab: "Writing the tab" };
@@ -18,22 +18,26 @@ const Prep = (() => {
     return song.error || "Apollo could not finish preparing this song.";
   }
 
+  const isStuck = (song) => song.status === "failed" || isLeftOver(song);
+
   function draw(song) {
-    const isStuck = song.status === "failed" || isLeftOver(song);
-    const bar = make("div", "track prep-track", make("i"));
-    bar.style.setProperty("--p", song.percent);
-    bar.setAttribute("role", "progressbar");
-    bar.setAttribute("aria-label", "Preparing this song");
-    bar.setAttribute("aria-valuenow", song.percent);
-    const steps = make("ol", "prep-steps", song.steps.map((step) => {
-      const mark = make("i", "", { done: "✓", failed: "!" }[step.state] || "");
-      mark.setAttribute("aria-hidden", "true");
-      return make("li", step.state, [mark, make("span", "", STEPS[step.name] || step.name), make("b", "", STATES[step.state])]);
+    const steps = make("ol", "columns", song.steps.map((step) => {
+      const li = make("li", `column step ${step.state}`, [make("i"), make("b", "", STEPS[step.name] || step.name), make("span", "", STATES[step.state])]);
+      li.style.setProperty("--p", step.state === "done" ? 100 : 0);
+      return li;
     }));
-    return [
-      isStuck ? make("p", "lead", problem(song)) : bar, steps,
-      make("div", "row prep-actions push-down", [isStuck ? button("btn-glass main", "Try again", (b) => retry(song, b)) : null, removeButton(song)]),
-    ];
+    return make("div", "stands", [isStuck(song) ? make("p", "lead", problem(song)) : null, steps]);
+  }
+
+  function foot(song) {
+    if (isStuck(song)) return [make("div", "foot-name", make("h3", "", "This song could not be prepared")), keyed(button("btn-glass main", "Try again", (b) => retry(song, b)), "retry")];
+    const at = song.steps.findIndex((step) => step.state === "running");
+    const track = make("div", "track", make("i"));
+    track.style.setProperty("--p", song.percent);
+    track.setAttribute("role", "progressbar");
+    track.setAttribute("aria-label", "Preparing this song");
+    track.setAttribute("aria-valuenow", song.percent);
+    return [make("h3", "", at < 0 ? "Preparing" : `Step ${at + 1} of ${song.steps.length}`), track];
   }
 
   async function retry(song, b) {
@@ -54,5 +58,5 @@ const Prep = (() => {
     });
   }
 
-  return { draw, removeButton };
+  return { draw, foot, removeButton };
 })();

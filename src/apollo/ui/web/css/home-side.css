@@ -1,0 +1,57 @@
+/* =====================================================================
+   The home menu with the songs on the left edge, picked in Appearance: the
+   chosen song along the bottom and tonight's plan on the right edge. The
+   pole owns the middle. Only what differs from home.css is here.
+   ===================================================================== */
+
+.side #tonightEdge { display: block; }
+body:not(.open) .side .song-list { bottom: calc(166 * var(--u)); }
+
+/* ---------- Tonight ---------- */
+.side .tonight-title { right: calc(119 * var(--u)); width: auto; top: calc(212 * var(--u)); font-size: calc(21 * var(--u)); }
+.side .tonight {
+  width: calc(292 * var(--u));
+  top: calc(251 * var(--u)); bottom: calc(158 * var(--u));
+  padding: 0 calc(16 * var(--u)) calc(18 * var(--u)) calc(20 * var(--u));
+  gap: calc(6 * var(--u));
+}
+.side .tonight-row { max-height: calc(92 * var(--u)); padding: 0 calc(14 * var(--u)); font-size: calc(16 * var(--u)); }
+.side .tonight-row b { font-size: calc(19 * var(--u)); }
+.side .tonight-row i { font-size: calc(20 * var(--u)); }
+.side .start-all { margin: auto 0 0; }
+.side .no-plan { margin: calc(24 * var(--u)) calc(14 * var(--u)); font-size: calc(17 * var(--u)); }
+
+/* ---------- The chosen song ---------- */
+.side .song-bar {
+  right: calc(36 * var(--u));
+  bottom: calc(22 * var(--u)); height: calc(114 * var(--u));
+  align-items: center; gap: calc(34 * var(--u));
+}
+.side .chosen-song { flex: none; width: calc(360 * var(--u)); }
+.side .chosen-song h2 { font-size: calc(var(--size) * var(--u)); line-height: 1; white-space: nowrap; }
+.side .chosen-song h2.long {
+  white-space: normal; line-height: 1.1; overflow: hidden; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
+.side .chosen-song p { margin: calc(10 * var(--u)) 0 0; font-weight: 700; font-size: calc(17 * var(--u)); white-space: nowrap; }
+.side .parts {
+  min-width: 0; margin-left: auto; padding: 3px;   /* room for the focus ring */
+  display: flex; gap: calc(8 * var(--u)); overflow-x: auto; scrollbar-width: none;
+}
+.side .part {
+  flex: none; width: calc(74 * var(--u)); height: calc(78 * var(--u)); padding: calc(9 * var(--u)) calc(8 * var(--u));
+  display: flex; flex-direction: column; justify-content: space-between;
+  border-radius: calc(10 * var(--u)); text-align: left;
+  font-weight: 700; font-size: calc(14 * var(--u)); line-height: 1.1;
+  overflow: hidden; overflow-wrap: anywhere;
+}
+.side .part {
+  border: 1px solid rgba(244, 236, 220, 0.21);
+  background: linear-gradient(0deg, color-mix(in srgb, var(--c) 44%, transparent) calc(var(--p) * 1%), transparent calc(var(--p) * 1%));
+}
+.side .part b { font: 400 calc(19 * var(--u)) / 1 var(--font-display); white-space: nowrap; }
+.side .part:hover { border-color: var(--ink); }
+.side .part.next { border: 2px solid var(--ink); }
+.side .bar-actions { min-width: calc(288 * var(--u)); padding: 0; flex-direction: row; }
+.side .chosen-song + .bar-actions { margin-left: auto; }
+.side .bar-actions .main { font: 700 calc(17 * var(--u)) / 1.45 var(--font-body); }

@@ -1,6 +1,7 @@
 // =====================================================================
-// home.js: the home menu. Your songs down the left edge, the chosen song
-// along the bottom, and tonight's plan on the right edge.
+// home.js: the home menu. Your songs in big type, the chosen song's parts
+// along the bottom, and tonight's plan on the right. Appearance can put the songs
+// on the left edge instead (home-side.js).
 //
 // Python works out every score, what is next and the plan (api.py, home()).
 // This file only shows them. While a song is prepping it asks again every
@@ -19,14 +20,17 @@ const Home = (() => {
 
   const POLL_MS = 1000;
   const WHEEL_MS = 110;        // one song per notch, however fast the wheel spins
-  const NAME_SIZE = 62;        // units (see edges.js): the song name's size, and how far
-  const NAME_SIZE_MIN = 28;    // it may shrink so a long name still fits
-  const NAME_WIDTH = 350;
+  const NAME_SIZE = 96;        // units (see edges.js): the chosen song's name, and how far
+  const NAME_SIZE_MIN = 40;    // it may shrink; a longer name takes two lines
+  const NAME_WIDTH = 690;
+  const ROW = 56;              // units: a song in the list, and the chosen one (home.css)
+  const CHOSEN_ROW = 158;
 
   let songs = null;            // null until the first list arrives
   let plan = { parts: [], minutes: 0, made_by_player: false };
   let worthAdding = [];        // parts the plan could use, for the lesson plan screen
   let chosenId = null;
+  let isSide = false;          // the songs are on the left edge, not in the middle
   let searching = "";
   let pollTimer = null;
   let wheelAt = 0;
@@ -102,6 +106,7 @@ const Home = (() => {
 
   function draw() {
     if (!chosen()) chosenId = songs.length ? songs[0].id : null;
+    home.classList.toggle("side", isSide && songs.length > 0);
     drawList();
     drawTonight();
     drawBar();
@@ -109,12 +114,21 @@ const Home = (() => {
     home.dataset.drawn = "yes";            // the packaged app's self-check waits for this
   }
 
+  function putSongsOnSide(next) {
+    if (next === isSide) return;
+    isSide = next;
+    if (songs !== null) draw();
+  }
+
   function drawList() {
     const rows = shown().map((song) => {
       const marks = { ready: percent(song.score_pct).replace("%", ""), failed: "!" };
-      const row = keyed(button("song-row", [make("span", "", song.title), make("b", "", marks[song.status] || "…")], () => pick(song.id)), `song ${song.id}`);
+      const row = keyed(button("song-row", [
+        make("span", "", song.title), make("b", "", marks[song.status] || "…"), make("small", "", nextText(song)),
+      ], () => pick(song.id)), `song ${song.id}`);
       row.dataset.id = song.id;
       row.style.setProperty("--c", colorOf(song));
+      row.style.setProperty("--size", nameSize(song.title));
       row.title = song.title;
       const words = { failed: "needs attention", prepping: "being prepared" }[song.status]
         || (song.score_pct === null ? "new" : `average best ${percent(song.score_pct)}`);
@@ -131,10 +145,24 @@ const Home = (() => {
       const isChosen = row.dataset.id === chosenId;
       row.classList.toggle("chosen", isChosen);
       row.setAttribute("aria-current", isChosen);
-      if (isChosen) row.scrollIntoView({ block: "nearest" });
     }
+    scrollToChosen();
     const song = chosen();
     home.style.setProperty("--c", colorOf(song || { hue: 0 }));
+  }
+
+  // On the menu the chosen song goes near the middle, with a whole row at the top. Its row
+  // is still growing, so where it ends up is worked out here.
+  function scrollToChosen(isSmooth = true) {
+    const at = [...list.children].findIndex((row) => row.dataset.id === chosenId);
+    if (at < 0) return;
+    if (isSide || Places.isOpen()) return list.children[at].scrollIntoView({ block: "nearest" });
+    const unit = home.querySelector(".unit").getBoundingClientRect().width / 100;
+    const seen = list.clientHeight / unit;
+    const middle = at * ROW + CHOSEN_ROW / 2 - seen / 2;
+    const last = (list.children.length - 1) * ROW + CHOSEN_ROW - seen;
+    const rows = Math.max(0, Math.min(Math.round(middle / ROW), Math.ceil(last / ROW)));
+    list.scrollTo({ top: rows * ROW * unit, behavior: isSmooth && !Background.reduceMotion.matches ? "smooth" : "instant" });
   }
 
   function drawTonight() {
@@ -157,17 +185,22 @@ const Home = (() => {
     if (!song) {
       const name = App.settings().guitar_input;     // before the first song, the guitar can be set up here
       const setUp = keyed(button("btn-glass", name ? "Change" : "Set up", () => Setup.open()), "guitar");
-      const guitar = make("div", "chosen-song wide", [songName("Your guitar"), make("p", "", name || "Not set up")]);
+      const guitar = make("div", "chosen-song wide", [make("h2", "", "Your guitar"), make("p", "", name || "Not set up")]);
       return redraw(bar, () => [guitar, actions(Dom.named(setUp, `${setUp.textContent} your guitar`))]);
     }
-    const about = make("div", "chosen-song", [songName(song.title), make("p", "", nextText(song))]);
     if (!isReady(song)) {
+      const track = make("div", "track", make("i"));
+      track.style.setProperty("--p", song.percent);
+      const about = isSide ? HomeSide.about(song, nextText(song)) : make("div", "chosen-song", [make("h2", "", nextText(song)), track]);
       const see = button("btn-glass main", ["View progress ", kbd("Space")], () => SongScreen.open(song.id));
       return redraw(bar, () => [about, actions(keyed(see, "open"))]);
     }
     const playButton = keyed(button("btn-glass main", ["Play ", kbd("Space")], (b) => play(song, song.next_up, b)), "play");
     const allParts = keyed(button("btn-glass", "All parts", () => SongScreen.open(song.id)), "open");
-    redraw(bar, () => [about, partTiles(song), actions(playButton, allParts)]);
+    const parts = isSide
+      ? [HomeSide.about(song, nextText(song)), HomeSide.partTiles(song, (part, b) => play(song, part, b))]
+      : [partColumns(song)];
+    redraw(bar, () => [...parts, actions(playButton, allParts)]);
     bar.querySelector(".next")?.scrollIntoView({ block: "nearest", inline: "center" });
   }
 
@@ -188,16 +221,11 @@ const Home = (() => {
 
   const actions = (...buttons) => make("div", "bar-actions", buttons);
 
-  // The song's name as big as fits. A very long one gets two smaller lines.
-  function songName(title) {
-    const h = make("h2", "", title);
-    const pen = (songName.canvas ||= document.createElement("canvas")).getContext("2d");
+  // As big as fits
+  const pen = document.createElement("canvas").getContext("2d");
+  function nameSize(title) {
     pen.font = '100px "Dela Gothic One"';
-    const size = Math.min(NAME_SIZE, (NAME_WIDTH / pen.measureText(title).width) * 100);
-    h.style.setProperty("--size", Math.max(NAME_SIZE_MIN, Math.floor(size)));
-    h.classList.toggle("long", size < NAME_SIZE_MIN);
-    h.title = title;
-    return h;
+    return Math.floor(Math.max(NAME_SIZE_MIN, Math.min(NAME_SIZE, (NAME_WIDTH / pen.measureText(title).width) * 100)));
   }
 
   function nextText(song) {
@@ -213,20 +241,12 @@ const Home = (() => {
     return `Next up: ${name} at ${speed === 100 ? "full" : speed + "%"} speed`;
   }
 
-  // One tile for each part, filled up to its best score
-  function partTiles(song) {
-    const tiles = make("div", "parts");
-    for (const part of song.parts) {
-      const score = percent(part.best_hit_pct);
-      const tile = keyed(button("part", [part.name, make("b", "", score)], (b) => play(song, part, b)), `part ${part.part_id}`);
-      tile.style.setProperty("--p", part.best_hit_pct || 0);
-      tile.classList.toggle("next", Boolean(song.next_up) && Words.isSamePlace(song.next_up, part));
-      const easier = Words.easier(part);
-      tile.title = part.best_hit_pct === null ? `${part.name}, not played yet` : `${part.name}, best ${score}${easier && ` ${easier}`}`;
-      Dom.named(tile, `Play ${tile.title}`);
-      tiles.append(tile);
-    }
-    return tiles;
+  function partColumns(song) {
+    return PartColumns.draw(song, (part) => ({
+      key: `part ${part.part_id}`, name: `Play ${part.name}`,
+      isPicked: Boolean(song.next_up) && Words.isSamePlace(song.next_up, part),
+      onPress: (b) => play(song, part, b),
+    }));
   }
 
   // ---------------- Choosing a song ----------------
@@ -254,7 +274,7 @@ const Home = (() => {
   }
 
   home.addEventListener("wheel", (e) => {
-    if (songs === null || Places.isOpen() || e.target.closest(".song-list, .parts, .tonight")) return;
+    if (songs === null || Places.isOpen() || e.target.closest(isSide ? ".song-list, .parts, .tonight" : ".columns, .tonight")) return;
     const now = performance.now();
     if (now - wheelAt < WHEEL_MS || Math.abs(e.deltaY) < 4) return;
     wheelAt = now;
@@ -370,7 +390,7 @@ const Home = (() => {
   $("settingsBtn").addEventListener("click", () => SettingsScreen.open());
 
   return {
-    refresh, onKey, songById, chosen, choose, isPlanned, changePlan, nextInPlan,
+    refresh, onKey, putSongsOnSide, scrollToChosen, songById, chosen, choose, isPlanned, changePlan, nextInPlan,
     plan: () => plan,
     worthAdding: () => worthAdding,
   };

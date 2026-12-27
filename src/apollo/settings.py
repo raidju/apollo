@@ -26,6 +26,9 @@ offers once. After that the player uses the Slow down button.
 launch is the animation that plays when a song starts. launch_turns says whether a
 different one plays each time instead, and skip_launch that none plays at all.
 
+songs_on_side picks the home menu that lists the songs down the left edge, instead of
+the one with the songs in the middle.
+
 still_background stops the moving background. letter_keys says whether single letters
 (T, R and S) are shortcuts. Someone who controls the computer by voice needs them off,
 because spoken words can arrive as letters.
@@ -85,6 +88,7 @@ class Settings:
     launch: str = LAUNCHES[0]
     launch_turns: bool = False
     skip_launch: bool = False
+    songs_on_side: bool = False
     still_background: bool = False
     letter_keys: bool = True
 

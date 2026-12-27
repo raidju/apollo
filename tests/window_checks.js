@@ -71,6 +71,24 @@ const checks = {
     same(Places.isOpen(), false, "the song is open");
   },
 
+  // Both home menus open and play the same song
+  async choosing_the_home_menu() {
+    for (const [choice, isSide] of [["songs left", true], ["songs middle", false]]) {
+      Appearance.open();
+      await click(`#panel ${key(choice)}`);
+      await until("it is saved", async () => (await python("get_settings")).songs_on_side === isSide);
+      await until("the menu changes", () => find("#home").classList.contains("side") === isSide);
+      press("Escape");
+      await openSong();
+      press("Escape");
+      await playSong();
+      await practiceOpens();
+      press("Escape");
+      await practiceCloses();
+      Places.back();
+    }
+  },
+
   async first_steps_without_songs() {
     await appears("#firstTime .add-first");
     same(find("#home").classList.contains("first-time"), true, "it is the first time");

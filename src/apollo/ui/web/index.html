@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/background.css">
 <link rel="stylesheet" href="css/home.css">
+<link rel="stylesheet" href="css/home-side.css">
 <link rel="stylesheet" href="css/screens.css">
 <link rel="stylesheet" href="css/song.css">
 <link rel="stylesheet" href="css/practice.css">
@@ -38,7 +39,6 @@
   <div class="home-glow" aria-hidden="true"></div>
   <div class="edge" id="songsEdge" aria-hidden="true"><div class="glass"></div><svg><polyline/></svg></div>
   <div class="edge" id="tonightEdge" aria-hidden="true"><div class="glass"></div><svg><polyline/></svg></div>
-
   <div class="edge" id="panelEdge" aria-hidden="true"><div class="glass"></div><svg><polyline/></svg></div>
 
   <nav class="nav" id="nav" aria-label="Menu">
@@ -86,12 +86,14 @@
   <div class="practice-bottom">
     <div class="pieces" id="pieces" role="group" aria-label="Pieces of this part. Arrow keys move, Enter loops one."></div>
     <div class="controls">
+      <div class="controls-side">
+        <button class="btn-glass" id="finishBtn" type="button">Finish <kbd>Esc</kbd></button>
+        <span class="recording-sign" id="recordingSign" hidden><i aria-hidden="true"></i>Recording</span>
+      </div>
+      <button class="btn-glass" id="backBtn" type="button">Go back <kbd>←</kbd></button>
       <button class="btn-glass main" id="pauseBtn" type="button">Pause <kbd>Space</kbd></button>
       <button class="btn-glass" id="restartBtn" type="button">Restart <kbd>R</kbd></button>
-      <button class="btn-glass" id="backBtn" type="button">Go back <kbd>←</kbd></button>
-      <button class="btn-glass" id="finishBtn" type="button">Finish <kbd>Esc</kbd></button>
-      <span class="recording-sign" id="recordingSign" hidden><i aria-hidden="true"></i>Recording</span>
-      <span class="hearing" id="hearing"></span>
+      <span class="controls-side hearing" id="hearing"></span>
     </div>
   </div>
 </section>
@@ -111,6 +113,7 @@
 <script src="js/launches-earned.js"></script>
 <script src="js/launch.js"></script>
 <script src="js/places.js"></script>
+<script src="js/parts.js"></script>
 <script src="js/prep.js"></script>
 <script src="js/edges.js"></script>
 <script src="js/song.js"></script>
@@ -124,6 +127,7 @@
 <script src="js/settings.js"></script>
 <script src="js/tab.js"></script>
 <script src="js/practice.js"></script>
+<script src="js/home-side.js"></script>
 <script src="js/home.js"></script>
 <script src="js/main.js"></script>
 </body>

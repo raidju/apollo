@@ -11,13 +11,17 @@ const Edges = (() => {
   const LIST_TOP = 86;        // where the song list starts, under the header
   const LIST_WIDTH = 254;
   const BAR_HEIGHT = 158;     // the bar along the bottom
-  const SLANT = [124, 86];    // the corner where the list meets the bar: this far across and up
   // Before the first song, that corner is drawn out so it reaches past both ends of the
   // cut corner of the big Add songs button inside it. Both run at 45 degrees.
   const FIRST_SLANT = [152, 152];
   const ADD_CUT = 100;
-  const TONIGHT_TOP = 186;
-  const TONIGHT_WIDTH = 292;
+  const HOME_BAR = 214;       // the home menu's one glass: a bar for the chosen song, which
+  const TONIGHT_TOP = 156;    // turns up into tonight's plan on the right (home.css has the same numbers)
+  const TONIGHT_WIDTH = 330;
+  // The home menu with the songs on the side (home-side.css has the same numbers)
+  const SIDE_SLANT = [124, 86];   // the corner where the list meets the bar: this far across and up
+  const SIDE_TONIGHT_TOP = 186;
+  const SIDE_TONIGHT_WIDTH = 292;
   const PANEL_LEFT = 282;     // the open screen (screens.css has the same numbers)
   const PANEL_TOP = 160;
 
@@ -28,7 +32,8 @@ const Edges = (() => {
   function shapes(w, h) {
     const barTop = h - BAR_HEIGHT;
     const tonightLeft = w - TONIGHT_WIDTH;
-    const [across, up] = home.classList.contains("first-time") ? FIRST_SLANT : SLANT;
+    const isSide = home.classList.contains("side");
+    const [across, up] = isSide ? SIDE_SLANT : FIRST_SLANT;
     // With a screen open, only the song list is left, down to the bottom of the window
     if (document.body.classList.contains("open")) {
       return {
@@ -42,20 +47,31 @@ const Edges = (() => {
         },
       };
     }
+    if (isSide || home.classList.contains("first-time")) {
+      const left = w - SIDE_TONIGHT_WIDTH;
+      const tonightEdge = {
+        line: [[w, SIDE_TONIGHT_TOP], [left + 60, SIDE_TONIGHT_TOP], [left, SIDE_TONIGHT_TOP + 60], [left, barTop]],
+        border: [[w, barTop]],
+      };
+      return {
+        ...(isSide && { tonightEdge }),
+        songsEdge: {
+          line: [
+            [0, LIST_TOP], [196, LIST_TOP], [LIST_WIDTH, LIST_TOP + 58],
+            [LIST_WIDTH, barTop - up], [LIST_WIDTH + across, barTop], [w, barTop],
+          ],
+          border: [[w, h], [0, h]],
+        },
+      };
+    }
+    const top = h - HOME_BAR;
     return {
       songsEdge: {
         line: [
-          [0, LIST_TOP], [196, LIST_TOP], [LIST_WIDTH, LIST_TOP + 58],
-          [LIST_WIDTH, barTop - up], [LIST_WIDTH + across, barTop], [w, barTop],
+          [0, top], [tonightLeft - 60, top], [tonightLeft, top - 60],
+          [tonightLeft, TONIGHT_TOP + 60], [tonightLeft + 60, TONIGHT_TOP], [w, TONIGHT_TOP],
         ],
         border: [[w, h], [0, h]],
-      },
-      tonightEdge: {
-        line: [
-          [w, TONIGHT_TOP], [tonightLeft + 60, TONIGHT_TOP],
-          [tonightLeft, TONIGHT_TOP + 60], [tonightLeft, barTop],
-        ],
-        border: [[w, barTop]],
       },
     };
   }
@@ -75,8 +91,8 @@ const Edges = (() => {
       edge.querySelector("polyline").setAttribute("points", inPx(line).join(" "));
     }
     drawAddFirst(unit);
+    // Tonight has no frost when the songs are on the side: the words show through it.
     // The frost behind the glass, and the holes it leaves in the scanlines (background.css).
-    // Tonight has no frost: the words show through it.
     const { songsEdge, panelEdge = "" } = outlines;
     const field = document.getElementById("field").style;
     field.setProperty("--frost", `path("${songsEdge}")`);

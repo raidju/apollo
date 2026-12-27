@@ -76,7 +76,7 @@ const Fake = (() => {
   const isNewGuitar = ["#new-guitar", "#no-songs", "#no-input"].includes(location.hash);
   const fakeSettings = {
     launch: "rows", launch_turns: false, launches: ["rows", "slice", "roll", "letters", "echo", "wave"],
-    skip_launch: false, still_background: false, letter_keys: true, latency_ms: 40,
+    skip_launch: false, songs_on_side: false, still_background: false, letter_keys: true, latency_ms: 40,
     guitar_input: isNewGuitar ? "" : "Guitar interface", guitar_channel: 1, guitar_asked: !isNewGuitar,
     recording_asked: location.hash !== "#ask", record_practice: location.hash !== "#ask", slow_down_offered: false,
     hands_free: location.hash === "#hands-free", start_on_first_note: true, wait_when_stopped: true, go_back_on_misses: true, slow_down: true,

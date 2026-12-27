@@ -1,6 +1,6 @@
 /* =====================================================================
-   The home menu: songs on the left edge, the chosen song along the
-   bottom, tonight's plan on the right edge. The pole owns the middle.
+   The home menu: your songs in big type over the pole, the chosen song's
+   parts along the bottom, and tonight's plan on the right.
 
    Sizes are in --u (see tokens.css), so the menu grows with the window.
    js/edges.js cuts the slanted corners and draws their outline.
@@ -18,8 +18,8 @@
 body.away .home { opacity: 0; visibility: hidden; transition: opacity 200ms, visibility 0s 200ms; }
 
 /* A screen is open: the song list stays, everything else makes room for it */
+#tonightEdge { display: none; }
 body.open :is(.home-glow, #tonightEdge, .tonight-title, .tonight, .song-bar, .first-steps) { visibility: hidden; }
-body.open .song-list { bottom: calc(100 * var(--u)); }
 body.open .add-songs { left: calc(12 * var(--u)); right: auto; top: auto; bottom: calc(20 * var(--u)); width: calc(230 * var(--u)); }
 
 /* A little of the chosen song's color in the open space */
@@ -57,102 +57,102 @@ body.open .add-songs { left: calc(12 * var(--u)); right: auto; top: auto; bottom
   padding: calc(11 * var(--u)) calc(16 * var(--u)); font-size: calc(16 * var(--u));
 }
 
-/* ---------- Your songs ---------- */
+/* ---------- Your songs, big ---------- */
+/* The list leans like the pole, so each song starts a little to the left of the one above.
+   The words are turned back upright. */
 .edge-title { position: absolute; font-size: calc(21 * var(--u)); line-height: 1; }
 .songs-title { left: calc(30 * var(--u)); top: calc(106 * var(--u)); }
 .song-list {
-  position: absolute; left: calc(12 * var(--u)); width: calc(230 * var(--u));
-  top: calc(152 * var(--u)); bottom: calc(166 * var(--u));
-  overflow-y: auto; scrollbar-width: none;
+  position: absolute; left: calc(30 * var(--u)); right: calc(400 * var(--u)); top: calc(154 * var(--u)); bottom: calc(214 * var(--u)); padding-bottom: calc(56 * var(--u));
+  transform: skewX(-20deg); transform-origin: 0 100%; overflow-y: auto; scrollbar-width: none;
 }
-.song-list::-webkit-scrollbar, .parts::-webkit-scrollbar { display: none; }
+.song-list::-webkit-scrollbar, .columns::-webkit-scrollbar { display: none; }
 .song-row {
-  width: 100%; height: calc(44 * var(--u)); padding: 0 calc(14 * var(--u)) 0 calc(16 * var(--u));
-  display: flex; align-items: center; gap: calc(13 * var(--u));
-  border-radius: calc(10 * var(--u)); text-align: left;
-  font-weight: 700; font-size: calc(18 * var(--u));
+  --c-light: color-mix(in srgb, var(--c) 62%, #fff);
+  width: 100%; height: calc(56 * var(--u)); padding: 0 calc(26 * var(--u));
+  display: grid; grid-template-columns: minmax(0, auto) auto 1fr; align-items: center; column-gap: calc(18 * var(--u));
+  text-align: left; font: 400 calc(29 * var(--u)) / 1.3 var(--font-display); color: #cbc4dd;
+  transition: height 220ms var(--ease-out), font-size 220ms var(--ease-out);
 }
-.song-row { border: 1px solid transparent; }
-.song-row:focus-visible { outline-offset: -2px; }
-.song-row::before {
-  content: ""; flex: none; width: calc(9 * var(--u)); height: calc(20 * var(--u));
-  border-radius: calc(3 * var(--u)); background: var(--c); transform: skewX(-20deg);
-  transition: height var(--medium) var(--ease-out);
+.song-row > * { transform: skewX(20deg); }
+.song-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 0 10px #07051a, 0 0 4px #07051a; }
+.song-row b { font: 400 calc(20 * var(--u)) / 1 var(--font-display); color: var(--c-light); text-shadow: 0 0 8px #07051a; }
+/* The list leans to the right at the top, so this stays clear of the glass there */
+.song-row small { justify-self: end; margin-right: calc(100 * var(--u)); font: 700 calc(16 * var(--u)) / 1.4 var(--font-body); color: #cbc4dd; text-shadow: 0 0 8px #07051a, 0 0 4px #07051a; white-space: nowrap; }
+.song-row:focus-visible { outline-offset: -3px; }
+.song-row:hover { color: var(--ink); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 30%, transparent), transparent 80%); }
+body:not(.open) .home:not(.side) .song-row.chosen {
+  height: calc(158 * var(--u)); align-content: center; row-gap: calc(7 * var(--u)); color: var(--ink); font-size: calc(var(--size) * var(--u)); line-height: 1.15;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 62%, #14112c), color-mix(in srgb, var(--c) 30%, transparent) 60%, transparent);
 }
-.song-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
-.song-row b { margin-left: auto; font: 400 calc(18 * var(--u)) / 1 var(--font-display); color: var(--c-light); }
-.song-row:hover { background: color-mix(in srgb, var(--c) 20%, transparent); }
-.song-row.chosen { background: color-mix(in srgb, var(--c) 40%, #14112c); border-color: color-mix(in srgb, var(--c) 70%, #fff); }
-.song-row.chosen::before { height: calc(28 * var(--u)); }
-.song-row.chosen b { color: var(--ink); }
+body:not(.open) .home:not(.side) .song-row.chosen span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; padding-bottom: 0.08em; }
+body:not(.open) .home:not(.side) .song-row.chosen b { font-size: calc(46 * var(--u)); }
+body:not(.open) .home:not(.side) .song-row.chosen small { justify-self: start; margin: 0; grid-column: 1 / -1; color: var(--ink); font: 700 calc(18 * var(--u)) / 1.4 var(--font-body); }
 .no-songs { margin: calc(12 * var(--u)) calc(18 * var(--u)); font-size: calc(17 * var(--u)); }
 
-/* A song's color, lighter, for text. Worked out again wherever --c is set. */
-.song-row, .tonight-row { --c-light: color-mix(in srgb, var(--c) 62%, #fff); }
+/* The list is a narrow one on the left edge with a screen open, before the first song,
+   and when Appearance puts it there */
+body.open .song-list, .first-time .song-list, .side .song-list {
+  left: calc(12 * var(--u)); right: auto; width: calc(230 * var(--u)); top: calc(152 * var(--u)); bottom: calc(100 * var(--u));
+  padding: 0; transform: none;
+}
+.home:is(.side, body.open *) .song-row {
+  height: calc(44 * var(--u)); padding: 0 calc(14 * var(--u)) 0 calc(16 * var(--u)); display: flex; gap: calc(13 * var(--u));
+  border: 1px solid transparent; border-radius: calc(10 * var(--u)); color: var(--ink); font: 700 calc(18 * var(--u)) / 1.4 var(--font-body); transition: none;
+}
+.home:is(.side, body.open *) .song-row > * { transform: none; text-shadow: none; }
+.home:is(.side, body.open *) .song-row::before { content: ""; flex: none; width: calc(9 * var(--u)); height: calc(20 * var(--u)); border-radius: calc(3 * var(--u)); background: var(--c); transform: skewX(-20deg); }
+.home:is(.side, body.open *) .song-row small, .song-bar .column small { display: none; }
+.home:is(.side, body.open *) .song-row b { margin-left: auto; font-size: calc(18 * var(--u)); }
+.home:is(.side, body.open *) .song-row:hover { background: color-mix(in srgb, var(--c) 20%, transparent); }
+.home:is(.side, body.open *) .song-row.chosen { background: color-mix(in srgb, var(--c) 40%, #14112c); border-color: color-mix(in srgb, var(--c) 70%, #fff); }
+.home:is(.side, body.open *) .song-row.chosen::before { height: calc(28 * var(--u)); }
+.home:is(.side, body.open *) .song-row.chosen b { color: var(--ink); }
 
 /* ---------- Tonight ---------- */
-.tonight-title { right: calc(119 * var(--u)); top: calc(212 * var(--u)); }
+.tonight-title { right: calc(36 * var(--u)); width: calc(258 * var(--u)); top: calc(208 * var(--u)); font-size: calc(26 * var(--u)); }
 .tonight {
-  position: absolute; right: 0; width: calc(292 * var(--u));
-  top: calc(251 * var(--u)); bottom: calc(158 * var(--u));
-  padding: 0 calc(16 * var(--u)) calc(18 * var(--u)) calc(20 * var(--u));
-  display: flex; flex-direction: column; gap: calc(6 * var(--u));
+  position: absolute; right: 0; width: calc(330 * var(--u)); top: calc(250 * var(--u)); bottom: 0;
+  padding: 0 calc(28 * var(--u)) calc(28 * var(--u)) calc(18 * var(--u)); display: flex; flex-direction: column;
 }
 .tonight-row {
-  flex: 1; min-height: 0; max-height: calc(92 * var(--u)); padding: 0 calc(14 * var(--u));
+  --c-light: color-mix(in srgb, var(--c) 62%, #fff);
+  flex: 1; min-height: 0; max-height: calc(132 * var(--u)); padding: 0 calc(12 * var(--u)) 0 calc(18 * var(--u));
   display: flex; align-items: center; justify-content: space-between; gap: calc(12 * var(--u));
-  border-radius: calc(10 * var(--u)); text-align: left;
-  font-size: calc(16 * var(--u)); line-height: 1.35;
+  border-radius: calc(10 * var(--u)); text-align: left; font-size: calc(17 * var(--u)); line-height: 1.35;
 }
-.tonight-row:hover { background: color-mix(in srgb, var(--c) 20%, transparent); }
+.tonight-row:hover { background: color-mix(in srgb, var(--c) 24%, transparent); }
 .tonight-row span { min-width: 0; }
-.tonight-row b { display: block; font-size: calc(19 * var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tonight-row i { font: 400 calc(20 * var(--u)) / 1 var(--font-display); color: var(--c-light); }
-.start-all { margin-top: auto; }
-.no-plan { margin: calc(24 * var(--u)) calc(14 * var(--u)); font-size: calc(17 * var(--u)); }
+.tonight-row b { display: block; font-size: calc(21 * var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tonight-row i { font: 400 calc(32 * var(--u)) / 1 var(--font-display); color: var(--c-light); }
+.start-all { margin: auto 0 0 calc(10 * var(--u)); }
+.no-plan { margin: calc(24 * var(--u)) calc(18 * var(--u)); font-size: calc(17 * var(--u)); }
 
-/* ---------- The chosen song ---------- */
+/* ---------- The chosen song's parts ---------- */
+/* The columns stand on the bottom of the window */
 .song-bar {
-  position: absolute; left: calc(36 * var(--u)); right: calc(36 * var(--u));
-  bottom: calc(22 * var(--u)); height: calc(114 * var(--u));
-  display: flex; align-items: center; gap: calc(34 * var(--u));
+  position: absolute; left: calc(36 * var(--u)); right: calc(362 * var(--u)); bottom: 0; height: calc(196 * var(--u));
+  display: flex; align-items: stretch; gap: calc(26 * var(--u));
 }
-.chosen-song { flex: none; width: calc(360 * var(--u)); }
-.chosen-song.wide { width: auto; }
-.chosen-song h2 { font-size: calc(var(--size) * var(--u)); line-height: 1; white-space: nowrap; }
-.chosen-song h2.long {
-  white-space: normal; line-height: 1.1; overflow: hidden; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-}
-.chosen-song p { margin: calc(10 * var(--u)) 0 0; font-weight: 700; font-size: calc(17 * var(--u)); white-space: nowrap; }
-.parts {
-  min-width: 0; margin-left: auto; padding: 3px;   /* room for the focus ring */
-  display: flex; gap: calc(8 * var(--u)); overflow-x: auto; scrollbar-width: none;
-}
-.part {
-  flex: none; width: calc(74 * var(--u)); height: calc(78 * var(--u)); padding: calc(9 * var(--u)) calc(8 * var(--u));
-  display: flex; flex-direction: column; justify-content: space-between;
-  border-radius: calc(10 * var(--u)); text-align: left;
-  font-weight: 700; font-size: calc(14 * var(--u)); line-height: 1.1;
-  overflow: hidden; overflow-wrap: anywhere;
-}
-.part {
-  border: 1px solid rgba(244, 236, 220, 0.21);
-  background: linear-gradient(0deg, color-mix(in srgb, var(--c) 44%, transparent) calc(var(--p) * 1%), transparent calc(var(--p) * 1%));
-}
-.part b { font: 400 calc(19 * var(--u)) / 1 var(--font-display); white-space: nowrap; }
-.part:hover { border-color: var(--ink); }
-.part.next { border: 2px solid var(--ink); }
-.bar-actions { flex: none; min-width: calc(288 * var(--u)); display: flex; gap: calc(12 * var(--u)); }
-.chosen-song + .bar-actions { margin-left: auto; }
-.bar-actions .main { flex: 1; }
+.song-bar .columns { min-width: 0; }
+.song-bar .column b { font-size: min(calc(26 * var(--u)), 35cqw); }
+.chosen-song { flex: 1; min-width: 0; align-self: center; }
+.chosen-song h2 { font-size: calc(28 * var(--u)); line-height: 1.3; }
+.chosen-song .track { max-width: calc(560 * var(--u)); height: calc(12 * var(--u)); margin-top: calc(16 * var(--u)); }
+.bar-actions { flex: none; min-width: calc(196 * var(--u)); padding: calc(4 * var(--u)) 0 calc(28 * var(--u)); display: flex; flex-direction: column; justify-content: flex-end; gap: calc(12 * var(--u)); }
+.bar-actions .main { flex: 1; max-height: calc(92 * var(--u)); font: 400 calc(26 * var(--u)) / 1.2 var(--font-display); }
+
+/* Before the first song, the bar is about the guitar */
+.first-time .song-bar { right: calc(36 * var(--u)); bottom: calc(22 * var(--u)); height: calc(114 * var(--u)); align-items: center; }
+.first-time .chosen-song h2 { font-size: calc(62 * var(--u)); line-height: 1; }
+.first-time .chosen-song p { margin: calc(10 * var(--u)) 0 0; font-weight: 700; font-size: calc(17 * var(--u)); }
+.first-time .bar-actions { min-width: 0; padding: 0; }
 
 /* ---------- Before the first song ---------- */
-.first-time :is(#tonightEdge, .tonight-title, .tonight, .add-songs) { display: none; }
+.first-time :is(.tonight-title, .tonight, .add-songs) { display: none; }
 /* 40 units from the glass, the nav and the window. js/edges.js draws the shape. */
 .first-steps { position: absolute; left: calc(294 * var(--u)); right: calc(40 * var(--u)); top: calc(174 * var(--u)); bottom: calc(198 * var(--u)); }
 .first-steps:empty { display: none; }
-.first-time .bar-actions { min-width: 0; }
 .add-first { position: relative; z-index: 0; width: 100%; height: 100%; font-weight: 700; font-size: calc(18 * var(--u)); line-height: 1.4; }
 .add-first svg { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; }
 .add-first polygon { fill: rgba(20, 17, 44, 0.6); stroke: rgba(244, 236, 220, 0.5); stroke-width: 1.5; }
