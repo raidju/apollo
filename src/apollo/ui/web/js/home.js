@@ -21,8 +21,10 @@ const Home = (() => {
   const POLL_MS = 1000;
   const WHEEL_MS = 110;        // one song per notch, however fast the wheel spins
   const NAME_SIZE = 96;        // units (see edges.js): the chosen song's name, and how far
-  const NAME_SIZE_MIN = 40;    // it may shrink; a longer name takes two lines
-  const NAME_WIDTH = 690;
+  const NAME_SIZE_MIN = 40;    // it may shrink; a longer name takes more lines
+  const NAME_SIZE_LEAST = 26;
+  const NAME_WIDTH = 650;      // (home.css)
+  const FEW_SONGS = 3;         // this few leave the chosen one room for a third line
   const ROW = 56;              // units: a song in the list, and the chosen one (home.css)
   const CHOSEN_ROW = 158;
 
@@ -124,6 +126,7 @@ const Home = (() => {
   }
 
   function drawList() {
+    const lines = shown().length <= FEW_SONGS ? 3 : 2;
     const rows = shown().map((song) => {
       const marks = { ready: percent(song.score_pct).replace("%", ""), failed: "!" };
       const row = keyed(button("song-row", [
@@ -131,7 +134,8 @@ const Home = (() => {
       ], () => pick(song.id)), `song ${song.id}`);
       row.dataset.id = song.id;
       row.style.setProperty("--c", colorOf(song));
-      row.style.setProperty("--size", nameSize(song.title));
+      row.style.setProperty("--size", nameSize(song.title, lines));
+      row.style.setProperty("--lines", lines);
       row.title = song.title;
       const score = isReady(song) ? `, ${percent(song.score_pct).replace("%", "")}` : "";
       Dom.named(row, `${song.title}${score}. ${nextText(song)}${song.score_pct === null ? "" : `. Average best ${percent(song.score_pct)}`}`);
@@ -228,11 +232,13 @@ const Home = (() => {
 
   const actions = (...buttons) => make("div", "bar-actions", buttons);
 
-  // As big as fits
+  // As big as fits on one line, or on all its lines for a long name
   const pen = document.createElement("canvas").getContext("2d");
-  function nameSize(title) {
+  function nameSize(title, lines) {
     pen.font = '100px "Dela Gothic One"';
-    return Math.floor(Math.max(NAME_SIZE_MIN, Math.min(NAME_SIZE, (NAME_WIDTH / pen.measureText(title).width) * 100)));
+    const oneLine = (NAME_WIDTH / pen.measureText(title).width) * 100;
+    const size = oneLine >= NAME_SIZE_MIN ? oneLine : Math.min(oneLine * lines * 0.85, lines * 20);   // lines never fill up fully
+    return Math.floor(Math.max(NAME_SIZE_LEAST, Math.min(NAME_SIZE, size)));
   }
 
   function nextText(song) {
