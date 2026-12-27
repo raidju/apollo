@@ -141,6 +141,7 @@ const Fake = (() => {
   }
 
   const PIECE_S = 3;
+  const SPEEDS = [50, 60, 70, 75, 80, 90, 100];
   let practice = null;
 
   function openPractice(options, cameFrom = null) {
@@ -160,14 +161,16 @@ const Fake = (() => {
     const passed = ((now - p.at) / 1000) * (p.speed / 100);
     p.at = now;
     if (p.state === "waiting" && now > p.readyAt) p.state = "playing";
-    if (p.state === "playing") p.song_time_s += passed;
+    if (p.state === "playing" || p.state === "hearing") p.song_time_s += passed;
+    if (p.state === "hearing" && p.song_time_s >= p.end_s) hearIt(p);
     const notes = fakeChart().notes.filter((n) => n.start_s >= p.start_s && n.start_s < p.end_s);
     const isBad = p.runs.length === 1;
+    const isHard = (note) => note.start_s >= p.start_s + 3 && note.start_s < p.start_s + 9;
     for (const [i, note] of notes.entries()) {
-      if (note.start_s + 0.2 > p.song_time_s || p.grades[note.id]) continue;
-      p.grades[note.id] = i % (isBad ? 2 : 9) === 1 ? "miss" : i % 7 === 3 ? "late" : i % 13 === 5 ? "early" : "perfect";
+      if (p.state !== "playing" || note.start_s + 0.2 > p.song_time_s || p.grades[note.id]) continue;
+      p.grades[note.id] = (isBad && isHard(note) ? i % 5 !== 0 : i % 9 === 1) ? "miss" : i % 7 === 3 ? "late" : i % 13 === 5 ? "early" : "perfect";
     }
-    if (p.song_time_s >= p.end_s) endLoop(true);
+    if (p.state === "playing" && p.song_time_s >= p.end_s) endLoop(true);
     const pieces = [];
     for (let at = p.start_s; at < p.end_s; at += PIECE_S) {
       const mine = notes.filter((n) => n.start_s >= at && n.start_s < at + PIECE_S).map((n) => p.grades[n.id]);
@@ -178,10 +181,16 @@ const Fake = (() => {
       state: p.state, reason: p.reason, getting_ready: false, hands_free: fakeSettings.hands_free, start_s: p.start_s, end_s: p.end_s,
       song_time_s: p.song_time_s, speed_pct: p.speed, chord_mode: p.chord_mode, pieces, piece: Math.max(0, Math.min(pieces.length - 1, Math.floor((p.song_time_s - p.start_s) / PIECE_S))),
       next_note_ids: notes.filter((n) => n.start_s >= p.song_time_s).slice(0, 1).map((n) => n.id), grades: { ...p.grades }, runs: [...p.runs],
-      faster_speed_pct: p.runs.length === 1 && p.speed < 100 ? p.speed + 5 : null, slower_speed_pct: p.runs.length === 2 ? Math.max(50, p.speed - 15) : null,
+      faster_speed_pct: p.runs.length === 1 && p.speed < 100 ? p.speed + 5 : null, slower_speed_pct: p.runs.length === 2 ? SPEEDS.findLast((s) => s <= p.speed - 10) || null : null,
       trouble_spot: p.runs.length > 1 ? { start_s: p.start_s + 3, end_s: p.start_s + 9 } : null, recording: fakeSettings.record_practice && p.state === "playing",
-      came_from: p.came_from, suggested_latency_ms: 55, error: null, save_problem: null,
+      came_from: p.came_from, suggested_latency_ms: 55, error: null, save_problem: null, hear_problem: null,
     };
+  }
+
+  // Plays from the current piece, and comes back to it
+  function hearIt(p) {
+    if (p.state !== "hearing") return Object.assign(p, { state: "hearing", heard_from_s: p.song_time_s, song_time_s: p.song_time_s - 0.5 });
+    return Object.assign(p, { state: "waiting", song_time_s: p.heard_from_s, readyAt: Date.now() + 900 });
   }
 
   function endLoop(finished) {
@@ -278,7 +287,10 @@ const Fake = (() => {
       });
     },
     plan_reset() { playersPlan = null; return Fake.home(); },
-    practice_open(id, options) { return openPractice(options); },
+    practice_open(id, options) {
+      const { start_s = 0, end_s = 160, stretch } = options;
+      return openPractice({ ...options, ...stretch }, stretch ? { start_s, end_s } : null);
+    },
     practice_loop(from, to) {
       const { start_s, end_s, came_from: first, speed } = practice;
       if (from === null) return openPractice({ ...first, speed_pct: speed });
@@ -288,6 +300,8 @@ const Fake = (() => {
     practice_do(action, value) {
       const p = practice;
       practiceStatus();
+      if (action === "hear") hearIt(p);
+      else if (p.state === "hearing") hearIt(p);
       if (action === "play") p.state = "playing";
       if (action === "pause") p.state = "paused";
       if (action === "restart") Object.assign(p, { grades: {}, song_time_s: p.start_s - 1, state: "playing" });

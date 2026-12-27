@@ -10,6 +10,9 @@ The player has both hands on the guitar, so practice runs itself:
     played cleanly, the speed comes back the next time the song waits.
 Each of these can be turned off or adjusted in HandsFreeSettings.
 
+The player can also ask to hear a piece first. Then the real guitar plays from
+there, nothing is graded, and practice waits at the same piece afterward.
+
 How it tells a rest from the player stopping: silence alone never counts. The
 player has stopped only when the chart had notes to play and none were heard. In
 a rest, or while a long note rings, there is nothing to play, so nothing happens.
@@ -51,6 +54,7 @@ from apollo.scoring import (
 WAITING = "waiting"  # quiet, and starts when the player plays
 PLAYING = "playing"
 PAUSED = "paused"  # quiet, and only play() starts it
+HEARING = "hearing"  # the real guitar plays, for the player to listen to
 FINISHED = "finished"
 
 # Why it is waiting.
@@ -72,6 +76,9 @@ CLEAN_PCT = 80.0
 # it may have had this share of its notes. See _sounded_right().
 SOUNDED_RIGHT_S = 0.08
 SOUNDED_RIGHT_SHARE = 0.5
+
+# How long after the player asks to hear a piece its first note comes.
+HEAR_LEAD_IN_S = 0.5
 
 _EARLY_S = TIMING_WINDOW_MS / 1000.0
 _RECENT_S = 0.5
@@ -155,6 +162,8 @@ class HandsFree:
     After each call, read state, piece and speed_pct. When run_number has gone
     up, the song has just started again: note number one of the current piece
     belongs at first_note_at_s, in mic time.
+
+    slowed carries a slow-down over from the last loop: what still_slowed() gave.
     """
 
     def __init__(
@@ -163,6 +172,7 @@ class HandsFree:
         section: Section,
         speed_pct: int = 100,
         settings: HandsFreeSettings | None = None,
+        slowed: tuple[int, int] | None = None,
     ) -> None:
         practice.check_speed(speed_pct)
         self.settings = settings or HandsFreeSettings()
@@ -174,6 +184,8 @@ class HandsFree:
         self.first_note_at_s = 0.0
         self._chart = chart
         self._forget_everything()
+        if slowed is not None:
+            self.speed_pct, self._slowed_for = slowed
         self._hold(WAITING, FIRST_NOTE, piece=0, now_s=float("-inf"))
 
     def _forget_everything(self) -> None:
@@ -195,13 +207,31 @@ class HandsFree:
 
     def play(self, now_s: float) -> None:
         """Start without waiting for a note, after a short lead-in."""
+        if self.state == HEARING:
+            self._hold(WAITING, BY_HAND, self.piece, now_s)
         if self.state in (WAITING, PAUSED):
             self._start(now_s + LEAD_IN_S)
 
     def pause(self, now_s: float) -> None:
         """Stop at the current piece until play() is called."""
-        if self.state in (WAITING, PLAYING):
-            self._hold(PAUSED, BY_HAND, self.piece_at(now_s), now_s)
+        if self.state in (WAITING, PLAYING, HEARING):
+            self._hold(PAUSED, BY_HAND, self._piece_to_play(now_s), now_s)
+
+    def hear(self, now_s: float) -> None:
+        """Play the real guitar from the current piece on, without grading."""
+        if self.state == FINISHED:
+            return
+        self._hold(HEARING, BY_HAND, self._piece_to_play(now_s), now_s)
+        self.run_number += 1
+        self.first_note_at_s = now_s + HEAR_LEAD_IN_S
+        self._clock = PracticeClock(self.pieces[self.piece].start_s, self.speed_pct)
+
+    def stop_hearing(self, now_s: float) -> None:
+        """Wait at the piece the player asked to hear, so they can play it."""
+        if self.state == HEARING:
+            self._hold(WAITING, BY_HAND, self.piece, now_s)
+            # The end of the real guitar can still ring in the mic.
+            self._listen_from_s = now_s + self.settings.ignore_after_go_back_s
 
     def restart(self, now_s: float) -> None:
         """Go back to the beginning of the section and forget the score."""
@@ -211,12 +241,13 @@ class HandsFree:
 
     def go_back(self, now_s: float) -> None:
         """Go back one piece and wait."""
-        self._hold(WAITING, BY_HAND, max(0, self.piece_at(now_s) - 1), now_s)
+        piece = max(0, self._piece_to_play(now_s) - 1)
+        self._hold(WAITING, BY_HAND, piece, now_s)
 
     def set_speed(self, speed_pct: int, now_s: float) -> None:
         """Change the speed, and wait at the start of the current piece."""
         practice.check_speed(speed_pct)
-        piece = self.piece_at(now_s)
+        piece = self._piece_to_play(now_s)
         self.speed_pct = speed_pct
         self.chosen_speed_pct = speed_pct
         self._slowed_for = None
@@ -237,6 +268,8 @@ class HandsFree:
         elif self.state == PLAYING:
             self._grade(now_s)
             self._check_run(now_s)
+        elif self.state == HEARING and self.song_time_s(now_s) >= self.section.end_s:
+            self.stop_hearing(now_s)
 
     def _start_if_played(self, now_s: float) -> None:
         """Start the song at the moment the player played its first note."""
@@ -354,11 +387,21 @@ class HandsFree:
 
     def _speed_back_up_if_clean(self) -> None:
         """Return to the player's speed if the slowed piece has gone well since."""
-        if not self.settings.speed_back_up or self._slowed_for is None:
-            return
-        if self.pieces_so_far()[self._slowed_for]["state"] == "clean":
+        if self.settings.speed_back_up and self.still_slowed() is None:
             self.speed_pct = self.chosen_speed_pct
             self._slowed_for = None
+
+    def still_slowed(self) -> tuple[int, int] | None:
+        """The slower speed and the piece it is for, until that piece goes well.
+
+        Give it to the next loop, so it doesn't start too fast again.
+        """
+        if self._slowed_for is None:
+            return None
+        is_clean = self.pieces_so_far()[self._slowed_for]["state"] == "clean"
+        if is_clean and self.settings.speed_back_up:
+            return None
+        return self.speed_pct, self._slowed_for
 
     # ── starting and holding ─────────────────────────────────────────────
 
@@ -474,7 +517,7 @@ class HandsFree:
         """Where in the song the player is."""
         if self.state == FINISHED:
             return self.section.end_s
-        if self.state != PLAYING:
+        if self.state not in (PLAYING, HEARING):
             return self.pieces[self.piece].start_s
         song_time_s = self._clock.to_song_time(now_s - self.first_note_at_s + LEAD_IN_S)
         return min(song_time_s, self.section.end_s)
@@ -483,7 +526,12 @@ class HandsFree:
         """Which piece is being played, or waited at."""
         song_time_s = self.song_time_s(now_s)
         begun = [i for i, p in enumerate(self.pieces) if p.start_s <= song_time_s]
-        return begun[-1] if begun else 0
+        # The lead-in comes from the piece before, but this is where the run starts
+        return max([self.piece, *begun])
+
+    def _piece_to_play(self, now_s: float) -> int:
+        """Where the player is. Hearing the guitar play on doesn't move them."""
+        return self.piece if self.state == HEARING else self.piece_at(now_s)
 
     def next_notes(self) -> list[dict]:
         """The note or strum that starts the current piece."""

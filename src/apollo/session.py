@@ -25,6 +25,7 @@ from typing import Any
 import numpy as np
 
 from apollo import chords, history
+from apollo.guided import read_guided
 from apollo.hands_free import BY_HAND, PLAYING, HandsFreeSettings, next_speed_down
 from apollo.live_hands_free import LiveHandsFree
 from apollo.practice import (
@@ -53,6 +54,7 @@ ACTIONS = (
     "pause",
     "restart",
     "go_back",
+    "hear",
     "slower",
     "faster",
     "set_speed",
@@ -233,6 +235,7 @@ class PracticeSession:
                 "trouble_spot": asdict(self._trouble_spot)
                 if self._trouble_spot
                 else None,
+                "hear_problem": live["hear_problem"],
                 "recording": self._ready and self._live.recorder is not None,
                 "came_from": asdict(self._came_from) if self._came_from else None,
                 "suggested_latency_ms": self._suggested_latency_ms(),
@@ -287,7 +290,7 @@ class PracticeSession:
     # ── what the player does by hand ─────────────────────────────────────
 
     def _press(self, action: str) -> None:
-        """Play, pause, restart, or go back. Ignored until the song is loaded."""
+        """Play, pause, restart, go back or hear it. Ignored until the song is loaded."""
         with self._lock:
             if not self._ready or self._closing.is_set():
                 return
@@ -302,6 +305,8 @@ class PracticeSession:
                 self._note_interruption()
                 if action == "pause":
                     self._live.pause()
+                elif action == "hear":
+                    self._live.hear()
                 else:
                     self._live.go_back()
 
@@ -355,15 +360,18 @@ class PracticeSession:
                     self._ready = False
                     self._interrupted = False
                     if not self._closing.is_set():
-                        self._live = self._new_live()
+                        self._live = self._new_live(self._live.still_slowed)
         except Exception as problem:  # noqa: BLE001 - shown to the player instead
             self._error = f"Practice stopped unexpectedly. ({problem})"
             self._live.stop()
         finally:
             self._finished = True
 
-    def _new_live(self) -> LiveHandsFree:
-        """Set up the next loop, with the current speed and settings."""
+    def _new_live(self, slowed: tuple[int, int] | None = None) -> LiveHandsFree:
+        """Set up the next loop, with the current speed and settings.
+
+        slowed is a slow-down that the last loop made and that is still needed.
+        """
         record = self._settings.record_practice
         return LiveHandsFree(
             self._chart,
@@ -374,6 +382,8 @@ class PracticeSession:
             self._automatic_parts(),
             record_to=self._store.new_take_path(self._song_id) if record else None,
             guitar_input=self._settings.guitar(),
+            load_guided=self._tracks.load_guided,
+            slowed=slowed,
         )
 
     def _wait_for_the_end(self) -> None:
@@ -436,6 +446,8 @@ class PracticeSession:
             self._store.add_run(self._song_id, run)
             data = self._store.read_history(self._song_id)
             faster_pct = history.faster_speed_offer(data, chart["notes"])
+            if faster_pct is not None and faster_pct <= self._speed_pct:
+                faster_pct = None  # hands-free slowed down, and speeds up by itself
             slower_pct = self._slower_speed_offer(data, chart["notes"])
             trouble_spot = find_trouble_spot(
                 self._chart["notes"],
@@ -517,6 +529,7 @@ class SpeedTracks:
         self._store = store
         self._song_id = song_id
         self._loaded: dict[int, tuple[np.ndarray, int]] = {}  # last used is last
+        self._guided: tuple[Section, int, np.ndarray] | None = None
 
     def load(self, speed_pct: int) -> tuple[np.ndarray, int]:
         """The backing track at this speed, as (audio, sample rate)."""
@@ -528,3 +541,13 @@ class SpeedTracks:
             while len(self._loaded) > self.KEEP:
                 del self._loaded[next(iter(self._loaded))]
             return track
+
+    def load_guided(self, section: Section, speed_pct: int) -> np.ndarray:
+        """The section with the real guitar in it. Remembers the last one made."""
+        with self._one_at_a_time:
+            if self._guided is None or self._guided[:2] != (section, speed_pct):
+                audio = read_guided(
+                    self._store, self._song_id, TARGET, section, speed_pct
+                )
+                self._guided = (section, speed_pct, audio)
+            return self._guided[2]

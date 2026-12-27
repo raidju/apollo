@@ -30,7 +30,7 @@ songs_on_side picks the home menu that lists the songs down the left edge, inste
 the one with the songs in the middle.
 
 still_background stops the moving background. letter_keys says whether single letters
-(T, R and S) are shortcuts. Someone who controls the computer by voice needs them off,
+(T, R, S, H and L) are shortcuts. Someone who controls the computer by voice needs them off,
 because spoken words can arrive as letters.
 """
 

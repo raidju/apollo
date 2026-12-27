@@ -2,7 +2,7 @@
 Runs hands-free practice live: hands_free.py decides, and this plays and listens.
 
 A screen calls start(), then status() a few times a second, then stop(). The
-player's keys call play(), pause(), restart(), go_back() and set_speed().
+player's keys call play(), pause(), restart(), go_back(), set_speed() and hear().
 Everything it gets back is plain data, so any GUI can use it.
 
 The mic stays on while the song waits. When the player plays the first note, the
@@ -25,6 +25,8 @@ from apollo.audio_io import PlayOnCue, why_no_sound
 from apollo.guitar_input import GuitarInput
 from apollo.hands_free import (
     FINISHED,
+    HEAR_LEAD_IN_S,
+    HEARING,
     PLAYING,
     WAITING,
     HandsFree,
@@ -37,6 +39,9 @@ from apollo.take_recorder import TakeRecorder
 
 # Gives the backing track at a speed, as (audio, sample rate).
 LoadTrack = Callable[[int], tuple[np.ndarray, int]]
+
+# Gives a section at a speed with the real guitar in it. See guided.py.
+LoadGuided = Callable[[Section, int], np.ndarray]
 
 # How long after a recorded guitar ends its last note can still start the song.
 _LAST_NOTE_S = 1.0
@@ -51,6 +56,8 @@ class LiveHandsFree:
 
     record_to is a file to save the player's own guitar in, without the waiting.
     guitar_input is the input to listen to, or None for the computer's default.
+    load_guided gives the section with the real guitar in it, for hear().
+    slowed is what still_slowed gave at the end of the last loop.
     """
 
     def __init__(
@@ -64,9 +71,16 @@ class LiveHandsFree:
         load_recording: Callable[[int], np.ndarray] | None = None,
         record_to: Path | None = None,
         guitar_input: GuitarInput | None = None,
+        load_guided: LoadGuided | None = None,
+        slowed: tuple[int, int] | None = None,
     ) -> None:
         section = fit_section(chart["notes"], section)
-        self._practice = HandsFree(chart, section, speed_pct, settings)
+        self._practice = HandsFree(chart, section, speed_pct, settings, slowed)
+        self._load_guided = load_guided
+        self._guided: tuple[int, np.ndarray] | None = None  # its speed and audio
+        self._hear_request = 0  # goes up when the player does something else
+        self._loading_guided = False
+        self._hear_problem: str | None = None
         self._load_recording = load_recording
         self._guitar_input = guitar_input
         self._recording_ends_s = float("inf")  # in mic time
@@ -84,7 +98,7 @@ class LiveHandsFree:
         self._ended = False
         self._error: str | None = None
         self._last_run = 0
-        self._last_speed_pct = speed_pct
+        self._last_speed_pct = self._practice.speed_pct
         # Guards everything above that more than one thread changes.
         self._lock = threading.RLock()
 
@@ -133,6 +147,7 @@ class LiveHandsFree:
     def play(self) -> None:
         """Start without waiting for a note, after a 2 second lead-in."""
         with self._lock:
+            self._forget_hearing()
             if self._track_ready():
                 self._practice.play(self._now_s())
                 self._follow()
@@ -155,6 +170,51 @@ class LiveHandsFree:
     def go_back(self) -> None:
         """Back one piece. Waits for the first note of it."""
         self._do(self._practice.go_back)
+
+    def hear(self) -> None:
+        """Play the real guitar from the current piece. Again to stop it.
+
+        Practice pauses while the sound is made, which can take a few seconds.
+        """
+        with self._lock:
+            if self._ended or self._load_guided is None:
+                return
+            if self._practice.state == HEARING or self._loading_guided:
+                self._forget_hearing()
+                if self._practice.state != HEARING:
+                    return
+                self._practice.stop_hearing(self._now_s())
+                self._follow()
+                return
+            self._do(self._practice.pause)
+            self._loading_guided = True
+            self._hear_problem = None
+            request = self._hear_request
+        threading.Thread(target=self._hear, args=(request,), daemon=True).start()
+
+    def _hear(self, request: int) -> None:
+        """Runs on its own thread: get the real guitar, then play it."""
+        speed_pct = self._practice.speed_pct
+        problem = None
+        try:
+            if self._guided is None or self._guided[0] != speed_pct:
+                audio = self._load_guided(self._practice.section, speed_pct)
+                self._guided = (speed_pct, audio)
+        except Exception as error:  # noqa: BLE001 - shown to the player instead
+            problem = f"The guitar for this song can't be played. ({error})"
+        with self._lock:
+            if self._ended or request != self._hear_request:
+                return  # the player did something else in the meantime
+            self._loading_guided = False
+            self._hear_problem = problem
+            if problem is None:
+                self._practice.hear(self._now_s())
+                self._follow()
+
+    def _forget_hearing(self) -> None:
+        """The player did something else, so a guitar that is loading isn't wanted."""
+        self._hear_request += 1
+        self._loading_guided = False
 
     def set_speed(self, speed_pct: int) -> None:
         """Change the speed. Waits at the start of the current piece."""
@@ -179,7 +239,8 @@ class LiveHandsFree:
             return {
                 "state": practice.state,
                 "reason": None if practice.state == PLAYING else practice.reason,
-                "getting_ready": not self._ended and not self._track_ready(),
+                "getting_ready": not self._ended
+                and (self._loading_guided or not self._track_ready()),
                 "song_time_s": practice.song_time_s(now_s),
                 "speed_pct": practice.speed_pct,
                 "piece": practice.piece_at(now_s),
@@ -189,6 +250,7 @@ class LiveHandsFree:
                 "go_backs": practice.go_backs,
                 "finished": self._ended or practice.state == FINISHED,
                 "error": self._error,
+                "hear_problem": self._hear_problem,
                 "from_recording": self._load_recording is not None,
                 # The latest try at every note, and how the first tries went.
                 "score": practice.score().to_dict(),
@@ -206,6 +268,12 @@ class LiveHandsFree:
         """True while the song is ready and waits for the player's first note."""
         with self._lock:
             return self._practice.state == WAITING and self._track_ready()
+
+    @property
+    def still_slowed(self) -> tuple[int, int] | None:
+        """The slower speed the next loop should start with, and what it is for."""
+        with self._lock:
+            return self._practice.still_slowed()
 
     @property
     def score(self) -> SessionScore:
@@ -250,6 +318,7 @@ class LiveHandsFree:
     def _do(self, action: Callable[[float], None]) -> None:
         """Do something the player asked for by hand."""
         with self._lock:
+            self._forget_hearing()
             if not self._ended:
                 action(self._now_s())
                 self._follow()
@@ -260,7 +329,7 @@ class LiveHandsFree:
         if practice.speed_pct != self._last_speed_pct:
             self._last_speed_pct = practice.speed_pct
             self._tracks_wanted.set()
-        if practice.state != PLAYING:
+        if practice.state not in (PLAYING, HEARING):
             if self._audio is not None:
                 self._audio.go_quiet()
             if self.recorder is not None:
@@ -268,6 +337,17 @@ class LiveHandsFree:
         elif practice.run_number != self._last_run:
             self._last_run = practice.run_number
             piece_start_s = practice.pieces[practice.piece].start_s
+            if practice.state == HEARING:
+                begins_s = practice.section.start_s
+                into_it_s = (piece_start_s - begins_s) * 100 / practice.speed_pct
+                self._audio.play(
+                    self._guided[1],
+                    track_time_s=HEAR_LEAD_IN_S + into_it_s,
+                    at_mic_time_s=practice.first_note_at_s - self._latency_s,
+                )
+                if self.recorder is not None:
+                    self.recorder.song_stops()
+                return
             self._audio.play(
                 self._tracks[practice.speed_pct],
                 # A slowed track is longer, so the same moment comes later in it.

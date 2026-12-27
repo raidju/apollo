@@ -77,7 +77,7 @@ Wear headphones if you can, so the mic hears the guitar and not the song.
 | --- | --- |
 | Songs | The home menu: songs on the left, the chosen song along the bottom, and tonight's plan on the right |
 | An open song | Its parts with best scores, accuracy over time, and recordings. Click a part's name to rename it |
-| Practice | The scrolling tab, with speed, pause, restart, and go back. Drag over the tab or press a numbered piece to loop it |
+| Practice | The scrolling tab, with speed, pause, restart, and go back. Drag over the tab or press a numbered piece to loop it. Hear it plays the song's own guitar |
 | Lesson plan | The parts to work on. Apollo picks them until you change the plan |
 | Achievements | What you have earned, and the launch animation each one unlocks |
 | Settings | Guitar input, timing, recording, appearance, hands-free practice, and keyboard shortcuts |
@@ -91,6 +91,7 @@ Wear headphones if you can, so the mic hears the guitar and not the song.
 | `T` | Open or close the tuner |
 | `Esc` | Close what is open, or finish practicing |
 | In practice: `Space`, `R`, `←`, `S` | Pause, restart, go back, slow down |
+| In practice: `H`, `L` | Hear it with the song's guitar, loop the hardest section or go back to the whole part |
 
 `T`, `R` and `S` can be turned off in Settings.
 

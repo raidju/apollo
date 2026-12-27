@@ -77,6 +77,9 @@ button.column b { order: -1; }
 .run-notes i.early { margin-top: calc(4 * var(--u)); opacity: 0.72; }
 .run-notes i.late { margin-top: calc(96 * var(--u)); opacity: 0.72; }
 .run-notes i.missed, .run-key i { background: none; border: 1.5px solid rgba(244, 236, 220, 0.6); }
+.run-notes .hardest { position: absolute; inset: calc(-6 * var(--u)) auto calc(-6 * var(--u)); border-radius: calc(8 * var(--u)); background: rgba(244, 236, 220, 0.17); }
+.run-notes i { position: relative; }
+.run-key i.hardest { border-color: transparent; background: rgba(244, 236, 220, 0.3); }
 .run-key { display: flex; gap: calc(28 * var(--u)); padding: calc(8 * var(--u)) 0 0 calc(84 * var(--u)); font-size: calc(15 * var(--u)); }
 .run-key span { display: flex; align-items: center; gap: calc(9 * var(--u)); }
 .run-key i { width: calc(20 * var(--u)); height: calc(16 * var(--u)); border-radius: calc(4 * var(--u)); }

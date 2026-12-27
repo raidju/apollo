@@ -4,7 +4,7 @@
 // =====================================================================
 
 const Results = (() => {
-  const { make, button, kbd } = Dom;
+  const { make, button, keyed, kbd } = Dom;
   const { percent, count } = Words;
 
   const CLOSE_MS = 25;         // nobody can hear a timing error this small
@@ -16,14 +16,17 @@ const Results = (() => {
   // result: { best: results() from Python, status: the last practice status, name, notes, place, fromPlan, fresh }
   function draw(result) {
     const { run, best_before_pct: before } = result.best;
-    const marks = result.notes.filter((n) => n.id in result.best.grades).map((n) => MARKS[result.best.grades[n.id]]);
+    const played = result.notes.filter((n) => n.id in result.best.grades);
+    const marks = played.map((n) => MARKS[result.best.grades[n.id]]);
+    const spot = result.status.trouble_spot;
+    const hard = played.map((n) => Boolean(spot) && n.start_s >= spot.start_s && n.start_s < spot.end_s);
     const hit = marks.filter((m) => m !== "missed").length;
     const words = make("div", "result-words", [
       make("b", "", bestText(run, before)), make("p", "", [`${hit} of ${count(marks.length, "note")}`, timing(run.usual_timing_error_ms)].filter(Boolean).join(", ")),
     ]);
     const box = make("section", "results", [
       make("div", "result-top", [make("div", "result-score", percent(run.hit_pct)), words]),
-      noteChart(marks), fresh(result.fresh),
+      noteChart(marks, hard), fresh(result.fresh),
     ]);
     box.setAttribute("aria-label", "Your results");
     return box;
@@ -43,11 +46,21 @@ const Results = (() => {
     return Math.abs(offMs) < CLOSE_MS ? "on time" : `usually slightly ${offMs < 0 ? "early" : "late"}`;
   }
 
-  // One block for each note, or for a few notes when there are many
-  function noteChart(marks) {
+  // One block for each note, or for a few notes when there are many. hard says which
+  // notes are in the hardest section, which is lit up.
+  function noteChart(marks, hard) {
     const each = Math.ceil(marks.length / MOST_BLOCKS);
     const total = (mark, some = marks) => some.filter((m) => m === mark).length;
     const blocks = make("div", "run-notes");
+    const isHard = hard.includes(true);
+    if (isHard) {
+      const count = Math.ceil(marks.length / each);
+      const [from, to] = [Math.floor(hard.indexOf(true) / each), Math.floor(hard.lastIndexOf(true) / each) + 1];
+      const lit = make("span", "hardest");
+      lit.style.left = `${(100 * from) / count}%`;
+      lit.style.width = `${(100 * (to - from)) / count}%`;
+      blocks.append(lit);
+    }
     for (let i = 0; i < marks.length; i += each) {
       const some = marks.slice(i, i + each);
       const usual = ["early", "late"].find((mark) => total(mark, some) * 2 > some.length) || "";
@@ -55,6 +68,7 @@ const Results = (() => {
     }
     const names = make("div", "run-names", [make("span", "", "Early"), make("span", "", "On time"), make("span", "", "Late")]);
     const key = make("div", "run-key", [
+      isHard ? make("span", "", [make("i", "hardest"), "Hardest section"]) : null,
       total("missed") ? make("span", "", [make("i"), "Missed"]) : null, each > 1 ? make("span", "", `One block is ${each} notes`) : null,
     ]);
     const chart = make("div", "", [make("div", "run", [names, blocks]), key]);
@@ -70,7 +84,8 @@ const Results = (() => {
     const takeId = result.best.run.take_id;
     if (takeId !== null) row.append(button("btn-glass", "Listen back", () => Listen.open(song, takeId)));
     if (status.trouble_spot) {
-      row.append(button("btn-glass", "Loop the hardest section", () => playAgain({ ...status.trouble_spot, name: "The hardest section" })));
+      row.append(keyed(button("btn-glass", "Loop the hardest section",
+        (b) => Practice.start(song, result.part, b, { fromPlan: result.fromPlan, loop: status.trouble_spot })), "loop hardest"));
     }
     const faster = status.faster_speed_pct;
     if (faster) row.append(button("btn-glass", `Try at ${faster}%`, () => playAgain({ speed_pct: faster })));

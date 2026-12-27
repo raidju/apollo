@@ -231,6 +231,73 @@ const checks = {
     same((await appears("#panel .result-score")).textContent, "100%", "the score");
   },
 
+  // Drag to the edge, so the loop is longer than what fits, then go back to the part
+  async dragging_a_loop_and_going_back() {
+    await openSong();
+    await click(`#panel ${key("play 1")}`);
+    await practiceOpens();
+    const whole = await python("practice_status");
+    const box = find("#tab").getBoundingClientRect();
+    const point = (type, share) => find("#tab").dispatchEvent(new PointerEvent(type, {
+      pointerId: 1, button: 0, bubbles: true, clientX: box.left + box.width * share, clientY: box.top + box.height / 2,
+    }));
+    find("#tab").setPointerCapture = () => {};              // only a real pointer can be captured
+    point("pointerdown", 0.3);
+    point("pointermove", 0.5);
+    await until("the song stops", async () => (await python("practice_status")).state === "paused");
+    point("pointermove", 0.6);
+    point("pointerup", 0.6);
+    const looped = await until("it loops", async () => {
+      const status = await python("practice_status");
+      return status.came_from && status;
+    });
+    if (looped.end_s - looped.start_s >= whole.end_s - whole.start_s) throw new Error("the loop is as long as the part");
+    await until("the button goes back", () => find("#loopBtn").textContent.startsWith("Whole part"));
+    press("l");
+    await until("the whole part is back", async () => (await python("practice_status")).came_from === null);
+    await until("the page knows", () => !find("#practiceTitle").textContent.includes("loop"));
+    press("Escape");
+    await practiceCloses();
+  },
+
+  async hearing_it_first() {
+    await playSong();
+    await practiceOpens();
+    press("h");
+    await until("the guitar plays", () => find("#hearBtn").textContent.startsWith("Stop"));
+    press("h");
+    await until("it is their turn", () => find("#hearBtn").textContent.startsWith("Hear it"));
+    await until("it goes on by itself", isPlaying);
+    press("Escape");
+    await practiceCloses();
+  },
+
+  // It comes once, turns into the button, and pressing that button takes the offer
+  async the_offer_to_slow_down() {
+    await playSong();
+    await until("the offer", () => !find("#slowAsk").hidden);
+    const { slower_speed_pct: offered } = await python("practice_status");
+    find("#slowAsk").click();
+    await until("the speed changes", async () => (await python("practice_status")).speed_pct === offered);
+    await until("only the button is left", () => find("#slowAsk").hidden && !find("#slowOffer").hidden);
+    press("Escape");
+    await practiceCloses();
+  },
+
+  async looping_the_hardest_section_from_the_results() {
+    await openSong();
+    await click(`#panel ${key("play 1")}`);
+    await until("a hard section", async () => (await python("practice_status"))?.trouble_spot);
+    press("Escape");
+    await practiceCloses();
+    await appears("#panel .run-notes .hardest");
+    await click(`#panel ${key("loop hardest")}`);
+    await until("it loops", async () => (await python("practice_status"))?.came_from);
+    await until("the button goes back", () => find("#loopBtn").textContent.startsWith("Whole part"));
+    press("Escape");
+    await practiceCloses();
+  },
+
   async renaming_a_part() {
     await openSong();
     await click(`#panel ${key("name 1")}`);

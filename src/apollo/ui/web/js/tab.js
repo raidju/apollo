@@ -5,7 +5,8 @@
 //   Tab.draw({ time_s, grades, next, pieces })     once for every frame
 //
 // It is one canvas, because a whole song has too many notes for elements.
-// Drag over it to pick a few seconds: onDrag(from_s, to_s).
+// Drag over it to pick a few seconds: onDrag(from_s, to_s, time_s). The tab holds still
+// while you drag, and moves along when you get to an edge.
 // =====================================================================
 
 const Tab = (() => {
@@ -25,6 +26,8 @@ const Tab = (() => {
   const NOTE_EDGE = "#9a90cf"; // 3 to 1 against the background, so a box can be told apart (WCAG 1.4.11)
   const HOLD_MIN = 24;         // a note that rings shorter than this past its box gets no tail
   const DRAG_MIN = 8;          // a shorter drag is only a click
+  const EDGE = 130;            // dragging this close to an edge moves the tab along
+  const EDGE_SPEED = 4;        // in seconds of the song each second, right at the edge
 
   // How a grade looks. Each one has its own outline too, not only its own color.
   const LOOKS = {
@@ -40,7 +43,7 @@ const Tab = (() => {
   let section = { start_s: 0, end_s: 0 };
   let unit = 1;
   let time = 0;
-  let drag = null;             // { from_s, to_s, x, moved }
+  let drag = null;             // { from_s, to_s, x, moved, time_s, at, isDone }
   let dragged = () => {};
   let started = () => {};
   const colors = {};
@@ -100,11 +103,12 @@ const Tab = (() => {
   const timeAt = (x) => time + (x - LINE_AT) / UNITS_PER_S;
 
   function draw({ time_s, grades, next, pieces }) {
-    time = time_s;
+    time = drag?.moved ? drag.time_s : time_s;
     pen.setTransform(devicePixelRatio * unit, 0, 0, devicePixelRatio * unit, 0, 0);
     const width = canvas.width / devicePixelRatio / unit;
     const height = canvas.height / devicePixelRatio / unit;
     pen.clearRect(0, 0, width, height);
+    if (drag?.moved && !drag.isDone) moveAlong(width);
     const top = height * TOP;
     const apart = (height * (BOTTOM - TOP)) / (strings - 1);
     const yOf = (string) => top + (strings - 1 - string) * apart;   // the lowest string is at the bottom
@@ -127,9 +131,9 @@ const Tab = (() => {
       if (x > 0 && x < width) pen.fillRect(x, top - 24, 1, apart * (strings - 1) + 48);
     }
 
+    const [from_s, to_s] = drag?.moved ? [drag.from_s, drag.to_s].sort((a, b) => a - b) : [0, 0];
     if (drag?.moved) {
-      const from = xOf(Math.min(drag.from_s, drag.to_s));
-      const to = xOf(Math.max(drag.from_s, drag.to_s));
+      const [from, to] = [xOf(from_s), xOf(to_s)];
       pen.fillStyle = "rgba(244, 236, 220, 0.16)";
       pen.fillRect(from, 0, to - from, height);
       pen.fillStyle = colors["--ink"];
@@ -146,7 +150,7 @@ const Tab = (() => {
     for (const note of notes) {
       const x = xOf(note.start_s);
       if (x < -NOTE_W || x > width + NOTE_W) continue;
-      drawNote(note, x, yOf(note.string), LOOKS[grades[note.id]], next.has(note.id));
+      drawNote(note, x, yOf(note.string), LOOKS[grades[note.id]], next.has(note.id) || (note.start_s >= from_s && note.start_s < to_s));
     }
 
     // The string names stay at the left edge, over the notes that have gone by
@@ -195,28 +199,44 @@ const Tab = (() => {
 
   // ---------------- Dragging ----------------
 
+  // Near an edge, the song goes on under the pointer, up to the end of the part
+  function moveAlong(width) {
+    const now = performance.now();
+    const passed_s = Math.min(0.1, (now - drag.at) / 1000);
+    drag.at = now;
+    const into = Math.max(0, Math.min(EDGE, drag.x - (width - EDGE))) - Math.max(0, Math.min(EDGE, EDGE - drag.x));
+    const first_s = Math.min(section.start_s - 1, drag.time_s);
+    const last_s = Math.max(section.end_s - 1, drag.time_s);
+    drag.time_s = Math.max(first_s, Math.min(last_s, drag.time_s + (into / EDGE) * EDGE_SPEED * passed_s));
+    time = drag.time_s;
+    drag.to_s = timeAt(drag.x);
+  }
+
   const unitsAt = (e) => (e.clientX - canvas.getBoundingClientRect().left) / unit;
 
   canvas.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
     const x = unitsAt(e);
-    drag = { from_s: timeAt(x), to_s: timeAt(x), x, moved: false };
+    drag = { from_s: timeAt(x), to_s: timeAt(x), x, moved: false, time_s: time, at: 0, isDone: false };
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener("pointermove", (e) => {
-    if (!drag) return;
+    if (!drag || drag.isDone) return;
     const x = unitsAt(e);
     if (!drag.moved && Math.abs(x - drag.x) < DRAG_MIN) return;
-    if (!drag.moved) started();            // the song stops, so the notes stay put
-    drag.moved = true;
+    if (!drag.moved) {
+      Object.assign(drag, { moved: true, time_s: time, at: performance.now() });
+      started();                           // the song stops
+    }
+    drag.x = x;
     drag.to_s = timeAt(x);
   });
   canvas.addEventListener("pointerup", () => {
-    const done = drag;
-    drag = null;
-    if (done?.moved) dragged(Math.min(done.from_s, done.to_s), Math.max(done.from_s, done.to_s));
+    if (!drag?.moved || drag.isDone) return drag?.isDone || (drag = null);
+    drag.isDone = true;                    // it stays on the tab until open() shows the loop
+    if (!dragged(Math.min(drag.from_s, drag.to_s), Math.max(drag.from_s, drag.to_s), drag.time_s)) drag = null;
   });
-  canvas.addEventListener("pointercancel", () => { drag = null; });
+  canvas.addEventListener("pointercancel", () => { if (!drag?.isDone) drag = null; });
 
   window.addEventListener("resize", resize);
   return { open, draw, resize };
