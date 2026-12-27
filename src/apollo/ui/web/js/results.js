@@ -57,8 +57,8 @@ const Results = (() => {
       const count = Math.ceil(marks.length / each);
       const [from, to] = [Math.floor(hard.indexOf(true) / each), Math.floor(hard.lastIndexOf(true) / each) + 1];
       const lit = make("span", "hardest");
-      lit.style.left = `${(100 * from) / count}%`;
-      lit.style.width = `${(100 * (to - from)) / count}%`;
+      lit.style.left = `calc((100% + var(--gap)) * ${from / count})`;
+      lit.style.width = `calc((100% + var(--gap)) * ${(to - from) / count} - var(--gap))`;
       blocks.append(lit);
     }
     for (let i = 0; i < marks.length; i += each) {

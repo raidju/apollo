@@ -64,10 +64,10 @@ uv run python -m apollo ui
 
 1. **Add a song.** Click "Add songs" and pick a file, such as an MP3, WAV, or MP4. Apollo prepares it by itself, which takes a few minutes. See [While a song is prepared](#while-a-song-is-prepared).
 2. **Tune.** Click "Tuner", or press `T`, and play one string at a time. It shows the note and how sharp or flat it is.
-3. **Play.** Choose the song and press "Play", or "All parts" to pick a part, change the chords, or play from the start.
-4. **Set up the guitar.** This opens by itself before the first practice, and later from Settings. Play a few notes and pick the input whose bar jumps. Then play a note on each of 8 clicks, so Apollo can measure this computer's audio delay.
+3. **Play.** Choose the song and press "Play" to start the part Apollo suggests, or click any part along the bottom. "All parts" opens the song, where you can also change the chords or play from the start.
+4. **Set up the guitar.** This opens by itself before the first practice, and later from Settings. Play a few notes and choose the input that moves. Then play a note on each of 8 clicks, so Apollo can measure this computer's audio delay.
 5. **Choose if Apollo records.** Recording is off until you say yes. You can change it in Settings.
-6. **Finish.** Press `Esc` to stop and see the results. From there you can play again, loop the hardest section, or listen back if the run was recorded.
+6. **Finish.** Press `Esc` to stop and see the results, with the notes that were early, on time, late, or missed. From there you can play again, loop the hardest section, or listen back if the run was recorded.
 
 Wear headphones if you can, so the mic hears the guitar and not the song.
 
@@ -75,12 +75,13 @@ Wear headphones if you can, so the mic hears the guitar and not the song.
 
 | Screen | What it is for |
 | --- | --- |
-| Songs | The home menu: songs on the left, the chosen song along the bottom, and tonight's plan on the right |
-| An open song | Its parts with best scores, accuracy over time, and recordings. Click a part's name to rename it |
+| Songs | The home menu: your songs, the parts of the chosen song along the bottom, and tonight's plan on the right |
+| An open song | Its parts as columns, each filled up to its best score, with recordings and accuracy over time. Click a part to choose it. The bar along the bottom then plays it, adds it to the plan, or renames it |
 | Practice | The scrolling tab, with speed, pause, restart, and go back. Drag over the tab or press a numbered piece to loop it. Hear it plays the song's own guitar |
-| Lesson plan | The parts to work on. Apollo picks them until you change the plan |
+| Lesson plan | The parts to work on. Apollo picks them until you change the plan. Choose a part to move or remove it |
 | Achievements | What you have earned, and the launch animation each one unlocks |
-| Settings | Guitar input, timing, recording, appearance, hands-free practice, and keyboard shortcuts |
+| Settings | Guitar input, timing, recording, hands-free practice, shortcut keys, and privacy |
+| Appearance | Opens from Settings. The home menu (big songs or a song list), the launch animation, and background motion. Any launch can be previewed, even a locked one |
 
 ### Keys
 
@@ -93,11 +94,11 @@ Wear headphones if you can, so the mic hears the guitar and not the song.
 | In practice: `Space`, `R`, `←`, `S` | Pause, restart, go back, slow down |
 | In practice: `H`, `L` | Hear it with the song's guitar, loop the hardest section or go back to the whole part |
 
-`T`, `R` and `S` can be turned off in Settings.
+`T`, `R`, `S`, `H` and `L` can be turned off with "Shortcut keys" in Settings.
 
 ### While a song is prepared
 
-An open song shows a progress bar and four steps:
+Open the song to see its four steps, with a progress bar along the bottom:
 
 | Step | What it does | How long |
 | --- | --- | --- |
@@ -191,7 +192,7 @@ Open the song to see which step stopped and why, and press "Try again" once it's
 
 ### Apollo can't hear the guitar
 
-Open Settings and press "Change" next to "Guitar input". Play a few notes and pick the input whose bar jumps. If you just plugged something in, press "Look again". If no bar moves:
+Open Settings and press "Change" next to "Guitar input". Play a few notes and choose the input that moves. If you just plugged something in, press "Look again". If nothing moves:
 
 - **Windows** — make sure your microphone is not disabled in Settings → System → Sound → Input.
 - **macOS** — Terminal (or your IDE) needs microphone permission: System Settings → Privacy & Security → Microphone.
