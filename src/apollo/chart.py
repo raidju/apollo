@@ -46,6 +46,10 @@ _FIFTH = 7
 _SHIFT_MIN_AMPLITUDE = 0.40
 
 
+class NoNotesError(ValueError):
+    """There is nothing to play in this song. The message is for the player."""
+
+
 def build_chart(song_id: str, target: str, store: SongStore) -> None:
     """Build a chart from the raw note list and write chart/<target>.json.
 
@@ -57,7 +61,8 @@ def build_chart(song_id: str, target: str, store: SongStore) -> None:
        low_note_mode="shift" it stays in standard tuning and its low notes move
        up an octave, then any same-pitch overlaps the shift created are merged.
     5. Assign string and fret, staying within 4 frets of the previous position.
-    All 5 chart guarantees from ARCHITECTURE.md are satisfied.
+    All 5 chart guarantees from ARCHITECTURE.md are satisfied. Raises NoNotesError
+    when no notes are left.
     """
     song_data = store.read_song(song_id)
     low_note_mode = song_data.get("low_note_mode", "drop")
@@ -112,6 +117,9 @@ def build_chart(song_id: str, target: str, store: SongStore) -> None:
             }
         )
         last_note[assigned_string] = chart_notes[-1]
+
+    if not chart_notes:
+        raise NoNotesError("Apollo found no guitar notes in this song.")
 
     store.write_chart(
         song_id,

@@ -51,6 +51,9 @@ _RUN_NEEDS = {
 
 # How long to keep trying when another program has a file open.
 _BUSY_WAIT_S = 0.01
+
+# Prep saves how far it is every second. Quiet for this long means that it has ended.
+_PREP_IS_QUIET_S = 15
 _BUSY_TRIES = 200
 
 
@@ -94,6 +97,10 @@ class SongStore:
     def backing_path(self, song_id: str, target: str) -> pathlib.Path:
         """The song without the instrument the player is learning."""
         return self.song_dir(song_id) / "backing" / f"{target}.wav"
+
+    def prep_progress_path(self, song_id: str) -> pathlib.Path:
+        """How far prep is. Only there while the song is being prepared."""
+        return self.song_dir(song_id) / "prep_progress.json"
 
     def notes_path(self, song_id: str, target: str) -> pathlib.Path:
         """The raw notes, before the chart is made."""
@@ -152,6 +159,26 @@ class SongStore:
     def write_song(self, song_id: str, data: dict[str, Any]) -> None:
         """Save the song's title, length, and prep steps."""
         self._atomic_write(self.song_path(song_id), data)
+
+    def read_prep_progress(self, song_id: str) -> dict[str, Any] | None:
+        """How far prep is, or None if no Apollo is preparing this song right now."""
+        path = self.prep_progress_path(song_id)
+        try:
+            if time.time() - path.stat().st_mtime > _PREP_IS_QUIET_S:
+                return None
+            return self._read_json(path)
+        except (OSError, ValueError):
+            return None
+
+    def write_prep_progress(self, song_id: str, progress: dict[str, Any]) -> None:
+        """Save how far prep is."""
+        path = self.prep_progress_path(song_id)
+        self._atomic_write(path, {"schema_version": SCHEMA_VERSION, **progress})
+
+    def clear_prep_progress(self, song_id: str) -> None:
+        """Prep has stopped or finished."""
+        path = self.prep_progress_path(song_id)
+        _when_not_busy(lambda: path.unlink(missing_ok=True))
 
     def read_notes(self, song_id: str, target: str) -> dict[str, Any]:
         """The raw notes, before the chart is made."""

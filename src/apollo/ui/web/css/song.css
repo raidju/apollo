@@ -90,7 +90,7 @@ button.column b { order: -1; }
 .step { flex: 1 1 0; padding: 0 calc(18 * var(--u)) calc(20 * var(--u)); color: #cbc4dd; }
 .step b { font-size: calc(23 * var(--u)); white-space: normal; }
 .step span { min-height: 1.3em; margin-top: calc(6 * var(--u)); }
-.step.pending i, .step.running i, .step.failed i { display: none; }
+.step.pending i, .step.failed i { display: none; }
 .step:is(.done, .running, .failed) { color: var(--ink); }
 .step.running { background: rgba(244, 236, 220, 0.13); box-shadow: inset 0 0 0 2px var(--ink); }
 .step.failed { box-shadow: inset 0 0 0 2px var(--miss); }

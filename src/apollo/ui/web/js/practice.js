@@ -157,7 +157,7 @@ const Practice = (() => {
     if (status.error) return showProblem(status.error);
     drawWait(status);
     const heard = performance.now() - run.heardAt < HEARD_MS;
-    setText($("hearing"), status.state === "waiting" ? "Listening for your guitar" : status.state === "playing" && heard ? "Guitar detected" : "");
+    setText($("hearing"), status.no_input ? "No guitar or mic, so nothing is scored" : status.state === "waiting" ? "Listening for your guitar" : status.state === "playing" && heard ? "Guitar detected" : "");
   }
 
   function setText(element, text) {

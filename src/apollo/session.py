@@ -218,6 +218,7 @@ class PracticeSession:
                 "state": state,
                 "reason": live["reason"] if state == live["state"] else None,
                 "getting_ready": live["getting_ready"],
+                "no_input": live["no_input"],
                 "song_time_s": live["song_time_s"],
                 "speed_pct": live["speed_pct"],
                 "piece": live["piece"],

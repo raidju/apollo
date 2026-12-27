@@ -33,6 +33,7 @@ const Home = (() => {
   let isSide = false;          // the songs are on the left edge, not in the middle
   let searching = "";
   let pollTimer = null;
+  let isAdding = false;
   let wheelAt = 0;
 
   const isReady = (song) => song.status === "ready";
@@ -64,6 +65,8 @@ const Home = (() => {
     const isSame = JSON.stringify([latest.songs, latest.tonight, latest.worth_adding]) === JSON.stringify([songs, plan, worthAdding]);
     if (isSame) return;
     if (songs === null && latest.continue) chosenId = latest.continue.song_id;
+    const finished = latest.songs.filter((s) => isReady(s) && songs?.find((old) => old.id === s.id)?.status === "prepping");
+    if (finished.length && !Places.isAway()) App.toast(`“${finished[0].title}” is ready to play.`);
     songs = latest.songs;
     plan = latest.tonight;
     worthAdding = latest.worth_adding;
@@ -185,14 +188,19 @@ const Home = (() => {
       const name = App.settings().guitar_input;     // before the first song, the guitar can be set up here
       const setUp = keyed(button("btn-glass", name ? "Change" : "Set up", () => Setup.open()), "guitar");
       const guitar = make("div", "chosen-song wide", [make("h2", "", "Your guitar"), make("p", "", name || "Not set up")]);
-      return redraw(bar, () => [guitar, actions(Dom.named(setUp, `${setUp.textContent} your guitar`))]);
+      const sample = keyed(button("btn-glass", "Add a sample song", (b) => addSample(b)), "sample");
+      return redraw(bar, () => [guitar, actions(Dom.named(setUp, `${setUp.textContent} your guitar`), sample)]);
     }
     if (!isReady(song)) {
       const track = make("div", "track", make("i"));
       track.style.setProperty("--p", song.percent);
-      const about = isSide ? HomeSide.about(song, nextText(song)) : make("div", "chosen-song", [make("h2", "", nextText(song)), track]);
+      const left = song.status === "prepping" ? Prep.timeLeft(song) : "";
+      const about = isSide
+        ? HomeSide.about(song, [nextText(song), left].filter(Boolean).join(". "))
+        : make("div", "chosen-song", [make("h2", "", nextText(song)), track, make("p", "", left)]);
       const see = button("btn-glass main", ["View progress ", kbd("Space")], () => SongScreen.open(song.id));
-      return redraw(bar, () => [about, actions(keyed(see, "open"))]);
+      const guitar = song.status === "prepping" ? [Prep.guitarButton()].filter(Boolean) : [];
+      return redraw(bar, () => [about, actions(keyed(see, "open"), ...guitar)]);
     }
     const playButton = keyed(button("btn-glass main", ["Play ", kbd("Space")], (b) => play(song, song.next_up, b)), "play");
     const allParts = keyed(button("btn-glass", "All parts", () => SongScreen.open(song.id)), "open");
@@ -303,23 +311,47 @@ const Home = (() => {
     Practice.start(song, place, source, { fromPlan });
   }
 
+  // The player picks one or more files. Each is copied in turn, and the first one is chosen.
   async function addSong() {
+    if (isAdding) return;
+    isAdding = true;
+    const added = [];
+    const problems = [];
     try {
-      const result = await Bridge.call("import_song");
-      if (result?.planned) return App.toast(result.planned);
-      if (!result) return;                 // the file picker was closed
-      if (result.error && !result.id) return App.toast(result.error, true);
-      if (result.status === "ready") App.toast(`“${result.title}” is already in your songs.`);
-      else App.toast(`Added “${result.title}”. Preparing it now.`);
-      endSearch();
-      chosenId = result.id;
-      await refresh();
-      markChosen();
-      drawBar();
-      if (Places.isOpen()) SongScreen.open(result.id);
+      const paths = await Bridge.call("pick_songs");
+      if (paths.planned) return App.toast(paths.planned);
+      for (const path of paths) {
+        App.toast(`Adding ${path.split(/[\\/]/).at(-1)}`);
+        const song = await Bridge.call("import_path", path).catch((err) => ({ error: err.message }));
+        if (song.id) added.push(song);
+        else problems.push(song.error);
+      }
+      if (added.length) await showAdded(added[0]);
+      if (problems.length) App.toast(problems.join(" "), true);
+      else if (added.length > 1) App.toast(`Added ${added.length} songs. Preparing them now.`);
+      else if (added.length) App.toast(added[0].status === "ready" ? `“${added[0].title}” is already in your songs.` : `Added “${added[0].title}”. Preparing it now.`);
     } catch (err) {
-      App.toast("Could not add that file: " + err.message, true);
+      App.toast("Could not open the file picker: " + err.message, true);
+    } finally {
+      isAdding = false;
     }
+  }
+
+  async function addSample(b) {
+    b.disabled = true;
+    const song = await Bridge.call("add_sample_song").catch((err) => ({ error: err.message }));
+    b.disabled = false;
+    if (song.error && !song.id) return App.toast(song.error, true);
+    await showAdded(song);
+  }
+
+  async function showAdded(song) {
+    endSearch();
+    chosenId = song.id;
+    await refresh();
+    markChosen();
+    drawBar();
+    if (Places.isOpen()) SongScreen.open(song.id);
   }
 
   // ---------------- The lesson plan ----------------

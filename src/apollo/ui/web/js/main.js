@@ -11,7 +11,7 @@ const App = (() => {
   let toastTimer = null;
   let settings = {};           // the latest from get_settings()
 
-  // A short message at the bottom of the window. Longer ones stay longer.
+  // A short message at the top of the window. Longer ones stay longer.
   function toast(message, isError = false) {
     toastEl.textContent = message;
     toastEl.classList.toggle("error", isError);

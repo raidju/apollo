@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import os
+from collections.abc import Callable
 
 import soundfile as sf
 
@@ -22,7 +23,12 @@ class ModelNotDownloadedError(RuntimeError):
     """The separation model has not been saved to this machine yet."""
 
 
-def separate(song_id: str, target: str, store: SongStore) -> None:
+def separate(
+    song_id: str,
+    target: str,
+    store: SongStore,
+    on_progress: Callable[[float], None] = lambda share: None,
+) -> None:
     """Split mix.wav into per-stem WAVs and write a backing track.
 
     Uses htdemucs_6s on CPU, loaded only from the copy saved on this machine;
@@ -31,6 +37,8 @@ def separate(song_id: str, target: str, store: SongStore) -> None:
     except the one the chart is made from, summed and clamped, written to
     backing/<target>.wav. That is the <target> stem, unless find_source_stem
     picks another one because the song has no guitar.
+
+    on_progress is told how much is done, from 0 to 1, after every piece of the song.
     """
     use_offline_mode()
     check_model_downloaded()
@@ -38,7 +46,17 @@ def separate(song_id: str, target: str, store: SongStore) -> None:
     import torch
     from demucs.api import Separator
 
-    sep = Separator(MODEL_NAME, device="cpu")
+    def on_piece(piece: dict) -> None:
+        """Demucs calls this at the start and the end of each piece."""
+        if piece["state"] == "start" and piece["segment_offset"] == 0:
+            on_progress(0)
+        if piece["state"] == "end":
+            done = piece["segment_offset"] + piece_length
+            on_progress(min(1.0, done / piece["audio_length"]))
+
+    sep = Separator(MODEL_NAME, device="cpu", callback=on_piece)
+    # Pieces overlap by a quarter, so each one gets this much further
+    piece_length = 0.75 * float(sep.model.max_allowed_segment) * sep.samplerate
     _origin, separated = sep.separate_audio_file(store.mix_path(song_id))
     sample_rate = sep.samplerate
 

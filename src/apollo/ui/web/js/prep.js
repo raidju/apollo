@@ -14,7 +14,7 @@ const Prep = (() => {
   const isLeftOver = (song) => song.status === "prepping" && song.in_hand === false;
 
   function problem(song) {
-    if (isLeftOver(song)) return "Apollo was closed before this song was ready.";
+    if (isLeftOver(song)) return "Apollo stopped before this song was ready.";
     return song.error || "Apollo could not finish preparing this song.";
   }
 
@@ -23,7 +23,7 @@ const Prep = (() => {
   function draw(song) {
     const steps = make("ol", "columns", song.steps.map((step) => {
       const li = make("li", `column step ${step.state}`, [make("i"), make("b", "", STEPS[step.name] || step.name), make("span", "", STATES[step.state])]);
-      li.style.setProperty("--p", step.state === "done" ? 100 : 0);
+      li.style.setProperty("--p", { done: 100, running: song.step_pct || 0 }[step.state] || 0);
       return li;
     }));
     return make("div", "stands", [isStuck(song) ? make("p", "lead", problem(song)) : null, steps]);
@@ -36,8 +36,23 @@ const Prep = (() => {
     track.style.setProperty("--p", song.percent);
     track.setAttribute("role", "progressbar");
     track.setAttribute("aria-label", "Preparing this song");
-    track.setAttribute("aria-valuenow", song.percent);
-    return [make("h3", "", at < 0 ? "Preparing" : `Step ${at + 1} of ${song.steps.length}`), track];
+    track.setAttribute("aria-valuenow", Math.round(song.percent));
+    const about = make("div", "foot-name", [make("h3", "", at < 0 ? "Preparing" : `Step ${at + 1} of ${song.steps.length}`), make("p", "", timeLeft(song))]);
+    return [about, track, guitarButton()];
+  }
+
+  // Python measures it once the first piece of the song is separated
+  function timeLeft(song) {
+    if (song.left_s === null || song.left_s === undefined) return "";
+    if (song.left_s < 50) return "Less than a minute left";
+    const minutes = Math.max(1, Math.round(song.left_s / 60));
+    return `About ${minutes} min left`;
+  }
+
+  // The wait is a good time for this. It is gone once the guitar is set up.
+  function guitarButton() {
+    if (App.settings().guitar_asked !== false) return null;
+    return keyed(button("btn-glass", "Set up your guitar", () => Setup.open()), "guitar");
   }
 
   async function retry(song, b) {
@@ -58,5 +73,5 @@ const Prep = (() => {
     });
   }
 
-  return { draw, foot, removeButton };
+  return { draw, foot, timeLeft, guitarButton, removeButton };
 })();

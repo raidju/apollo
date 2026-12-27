@@ -80,11 +80,11 @@ kbd {
   color: var(--ink-muted);
 }
 
-/* A short message at the bottom (errors, "not built yet" notes) */
+/* A short message over the header, where it never covers a button */
 .toast {
-  position: fixed; z-index: 8; left: 50%; bottom: 48px;
-  transform: translate(-50%, 12px);
-  padding: var(--space-3) var(--space-5);
+  position: fixed; z-index: 8; left: 50%; top: calc(10 * var(--u));
+  transform: translate(-50%, calc(-12 * var(--u)));
+  max-width: 60vw; padding: calc(10 * var(--u)) var(--space-5);
   background: var(--ground-raised); border: 1px solid var(--line-strong); border-radius: var(--radius);
   font-size: calc(16 * var(--u));
   opacity: 0; pointer-events: none;

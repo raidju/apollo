@@ -40,6 +40,7 @@ body.open .panel {
   display: flex; align-items: center; gap: calc(12 * var(--u)); border-top: 1.5px solid rgba(244, 236, 220, 0.4); background: rgba(12, 9, 29, 0.55);
 }
 .panel-foot h3 { font-size: calc(26 * var(--u)); }
+.panel-foot .foot-name:has(+ .track) { flex: none; min-width: calc(210 * var(--u)); }
 .panel-foot .track { flex: 1; height: calc(12 * var(--u)); margin-left: calc(20 * var(--u)); }
 .panel-foot[hidden] { display: none; }
 .panel .panel-foot .btn-glass { padding-block: calc(13 * var(--u)); font-size: calc(17 * var(--u)); }
