@@ -31,8 +31,9 @@ async function click(selector) {
   button.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
 }
 
+// Gives back whether the page used the key, so the browser doesn't act on it as well
 function press(name) {
-  document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+  return !document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
 }
 
 const isPlaying = async () => (await python("practice_status"))?.state === "playing";
@@ -190,7 +191,8 @@ const checks = {
     await click(`#panel ${key("name 1")}`);
     const box = await appears(`#panel input${key("name 1")}`);
     box.value = "Solo";
-    press("Enter");
+    // If the browser got it too, it would press the name button and open the box again
+    same(press("Enter"), true, "the page used Enter");
     await until("it is saved", async () => (await python("song", "riff")).parts[0].name === "Solo");
     await until("it shows", () => find(`#panel ${key("name 1")}`).textContent === "Solo");
   },
