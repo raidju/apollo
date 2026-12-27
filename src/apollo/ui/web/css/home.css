@@ -149,7 +149,7 @@ body.open .add-songs { left: calc(12 * var(--u)); right: auto; top: auto; bottom
 
 /* ---------- Before the first song ---------- */
 .first-time :is(#tonightEdge, .tonight-title, .tonight, .add-songs) { display: none; }
-/* 40 units from the glass, the nav and the window. js/edges.js has the same number, and draws the shape. */
+/* 40 units from the glass, the nav and the window. js/edges.js draws the shape. */
 .first-steps { position: absolute; left: calc(294 * var(--u)); right: calc(40 * var(--u)); top: calc(174 * var(--u)); bottom: calc(198 * var(--u)); }
 .first-steps:empty { display: none; }
 .first-time .bar-actions { min-width: 0; }
