@@ -118,7 +118,7 @@ const SongScreen = (() => {
       box.focus();
       box.select();
     }), `name ${part.part_id}`);
-    b.title = "Rename";
+    b.title = `Rename ${part.name}`;
     return named(b, `${part.name}. Rename`);
   }
 
@@ -139,7 +139,9 @@ const SongScreen = (() => {
       change(await Bridge.call("save_part", song.id, name, part.start_s, part.end_s));
     }
     box.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === "Escape") finish(e.key === "Enter");
+      if (e.key !== "Enter" && e.key !== "Escape") return;
+      e.preventDefault();                       // or Enter would also press the name, and open this again
+      finish(e.key === "Enter");
     });
     box.addEventListener("blur", () => finish(true));
     return box;

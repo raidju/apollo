@@ -26,7 +26,7 @@ ul + .song-head, .quiet + .song-head { margin-top: calc(12 * var(--u)); }
 .part-rows { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 .part-row {
   display: grid; align-items: center; gap: calc(16 * var(--u)); height: var(--row);
-  grid-template-columns: calc(84 * var(--u)) minmax(0, 1fr) calc(54 * var(--u)) calc(108 * var(--u)) calc(112 * var(--u)) var(--button);
+  grid-template-columns: minmax(calc(84 * var(--u)), 1fr) minmax(0, 1fr) calc(54 * var(--u)) calc(108 * var(--u)) calc(112 * var(--u)) var(--button);
 }
 .part-row .btn-glass[aria-pressed="true"] { background: rgba(244, 236, 220, 0.2); border-color: var(--ink); }
 .part-name { padding: calc(4 * var(--u)) 0; text-align: left; font-weight: 700; font-size: calc(17 * var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
