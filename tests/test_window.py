@@ -181,6 +181,7 @@ def ready(api, sound_card, computer) -> Api:  # noqa: F811
     [
         "every_screen_opens_and_closes",
         "choosing_the_home_menu",
+        "buttons_are_named_by_their_words",
         "practice_and_results",
         "leaving_right_as_practice_opens",
         "leaving_a_loop_keeps_the_results",

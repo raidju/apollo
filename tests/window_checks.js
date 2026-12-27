@@ -89,6 +89,32 @@ const checks = {
     }
   },
 
+  // Someone who controls the computer by voice says the words they see on a button,
+  // so its spoken name must have them too, in the same order (WCAG 2.5.3)
+  async buttons_are_named_by_their_words() {
+    const flat = (text) => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+    const isShown = (button) => button.checkVisibility({ visibilityProperty: true });
+    const checkNames = (screen) => {
+      for (const button of [...document.querySelectorAll("button[aria-label]")].filter(isShown)) {
+        const name = button.getAttribute("aria-label");
+        const words = flat(button.innerText);        // blank when it only has a sign, like + or ★
+        if (words.trim() && !flat(name).includes(words)) throw new Error(`${screen}: "${button.innerText}" is named "${name}"`);
+      }
+    };
+    checkNames("home");
+    await openSong();
+    checkNames("song");
+    for (const [name, open] of [["plan", PlanScreen.open], ["settings", SettingsScreen.open], ["appearance", Appearance.open]]) {
+      open();
+      await wait(300);
+      checkNames(name);
+    }
+    await click(`#panel ${key("songs left")}`);
+    await until("the menu changes", () => find("#home").classList.contains("side"));
+    press("Escape");
+    checkNames("home with the songs on the side");
+  },
+
   async first_steps_without_songs() {
     await appears("#firstTime .add-first");
     same(find("#home").classList.contains("first-time"), true, "it is the first time");

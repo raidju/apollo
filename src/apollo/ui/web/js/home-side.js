@@ -30,11 +30,11 @@ const HomeSide = (() => {
   function partTiles(song, onPlay) {
     return make("div", "parts", song.parts.map((part) => {
       const score = percent(part.best_hit_pct);
-      const tile = keyed(button("part", [part.name, make("b", "", score)], (b) => onPlay(part, b)), `part ${part.part_id}`);
+      const tile = keyed(button("part", [part.name, " ", make("b", "", score)], (b) => onPlay(part, b)), `part ${part.part_id}`);
       tile.style.setProperty("--p", part.best_hit_pct || 0);
       tile.classList.toggle("next", Boolean(song.next_up) && Words.isSamePlace(song.next_up, part));
       tile.title = part.best_hit_pct === null ? `${part.name}, not played yet` : `${part.name}, best ${score} ${easier(part)}`.trim();
-      return named(tile, `Play ${tile.title}`);
+      return named(tile, `Play ${part.name}, ${PartColumns.scoreInWords(part)}`);
     }));
   }
 

@@ -22,15 +22,21 @@ const PartColumns = (() => {
   function column(part, { key, name, isPicked, onPress }) {
     const how = easier(part);
     const b = keyed(button("column", [
-      make("i"), make("b", "", percent(part.best_hit_pct)), make("span", "", part.name), make("small", "", how.replace(/^at /, "")),
+      make("i"), make("span", "", part.name), " ", make("b", "", percent(part.best_hit_pct)), " ", make("small", "", how.replace(/^at /, "")),
     ], onPress), key);
     b.style.setProperty("--p", part.best_hit_pct || 0);
     b.style.setProperty("--long", Math.max(1, part.end_s - part.start_s));
     b.classList.toggle("empty", !part.best_hit_pct);
     b.classList.toggle("picked", isPicked);
     b.title = part.name;
-    return named(b, `${name}, ${part.best_hit_pct === null ? "not played yet" : `best ${percent(part.best_hit_pct)} ${how}`}`.trim());
+    return named(b, `${name}, ${scoreInWords(part)}`);
   }
 
-  return { draw };
+  // In the order the words are on the button
+  function scoreInWords(part) {
+    if (part.best_hit_pct === null) return "New";
+    return `${[percent(part.best_hit_pct), easier(part).replace(/^at /, "")].filter(Boolean).join(", ")}. Best score`;
+  }
+
+  return { draw, scoreInWords };
 })();
