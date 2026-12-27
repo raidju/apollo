@@ -23,7 +23,7 @@ PARTS = (
     ("Power chords", 22.5, 32.45),
     ("Ending", 32.5, 42.19),
 )
-FILES = pathlib.Path(__file__).parent / "sample_song"
+FILES = pathlib.Path(__file__).parent / "sample_song_files"
 
 
 def add(store: SongStore) -> str:

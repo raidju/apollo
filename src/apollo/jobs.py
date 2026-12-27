@@ -29,6 +29,10 @@ OUT_OF_MEMORY = (
 )
 
 
+class NoNotesError(ValueError):
+    """There is nothing to play in this song. The message is for the player."""
+
+
 def start_prep(
     song_id: str,
     target: str,
@@ -172,11 +176,16 @@ def _run_prep(song_id: str, target: str, store_root: pathlib.Path) -> None:
 
     store = SongStore(store_root)
 
+    def write_tab() -> None:
+        """The last step. A song with an empty tab would look ready to play."""
+        if build_chart(song_id, target, store) == 0:
+            raise NoNotesError("Apollo found no guitar notes in this song.")
+
     progress = PrepProgress(song_id, store)
     steps = [
         ("separate", lambda: separate(song_id, target, store, progress.finished), None),
         ("transcribe", lambda: transcribe(song_id, target, store), target),
-        ("chart", lambda: build_chart(song_id, target, store), target),
+        ("chart", write_tab, target),
     ]
 
     stages = store.read_song(song_id)["stages"]
@@ -205,7 +214,6 @@ def _state(stages: dict, stage: str, sub: str | None) -> str:
 
 def explain_failure(problem: Exception) -> str:
     """Say what went wrong and what to do, for the player. prep.log has the details."""
-    from apollo.chart import NoNotesError
     from apollo.separate import ModelNotDownloadedError
 
     text = str(problem).lower()

@@ -39,7 +39,7 @@ uv sync --locked --extra ml
 
 > Running plain `uv sync --locked` later removes these packages. If prep stops working after that, run the command above again.
 
-> **This step is required** if you want to prep songs (separate stems, generate charts). Without it, preparing a song stops at "Separating the guitar" with an error like "No module named 'yaml'".
+> **This step is required** if you want to prep songs (separate stems, generate charts). Without it, preparing a song stops at "Separating the guitar" with "The song preparation tools aren't installed on this computer."
 
 ### Download the separation model (once, while online)
 
@@ -62,7 +62,7 @@ uv run python -m apollo ui
 
 ### First practice
 
-1. **Add a song.** Click "Add songs" and pick a file, such as an MP3, WAV, or MP4. Apollo prepares it by itself, which takes a few minutes. See [While a song is prepared](#while-a-song-is-prepared).
+1. **Add a song.** Click "Add a sample song" for a short song that can be played right away, or "Add songs" and pick one or more files, such as an MP3, WAV, or MP4. Apollo prepares it by itself, which takes a few minutes. See [While a song is prepared](#while-a-song-is-prepared).
 2. **Tune.** Click "Tuner", or press `T`, and play one string at a time. It shows the note and how sharp or flat it is.
 3. **Play.** Choose the song and press "Play" to start the part Apollo suggests, or click any part along the bottom. "All parts" opens the song, where you can also change the chords or play from the start.
 4. **Set up the guitar.** This opens by itself before the first practice, and later from Settings. Play a few notes and choose the input that moves. Then play a note on each of 8 clicks, so Apollo can measure this computer's audio delay.
@@ -107,7 +107,7 @@ Open the song to see its four steps, with a progress bar along the bottom:
 | Finding the notes | Lists every note in the guitar track | Much quicker than separating |
 | Writing the tab | Cleans up the notes and picks a string and fret for each | A few seconds |
 
-The bar moves when a step finishes, so it can stay still for a few minutes while the guitar is separated. You can play other songs in the meantime. Songs are prepared one at a time. If a step fails, or Apollo was closed too early, open the song and press "Try again".
+The time left shows once the first piece of the song is separated. You can play other songs or set up your guitar in the meantime. Songs are prepared one at a time. If you close Apollo too early, it continues the next time it opens. If a step fails, open the song and press "Try again".
 
 ### Demo song
 
@@ -174,7 +174,7 @@ uv self update
 uv sync --locked
 ```
 
-### "No module named 'yaml'", 'demucs' or 'torch' when preparing a song
+### "The song preparation tools aren't installed on this computer"
 
 The ML extras are not installed. Run:
 ```bash
@@ -187,8 +187,13 @@ Open the song to see which step stopped and why, and press "Try again" once it's
 
 - **Separation fails** — `torch` or `demucs` not installed, or the separation model was never downloaded (see [Download the separation model](#download-the-separation-model-once-while-online)).
 - **Crashes with "OpenBLAS error: Memory allocation" or "access violation"** — the computer ran out of memory. Close other apps, especially browsers, and try again.
+- **"Apollo found no guitar notes in this song"** — the song has no guitar or other lead that Apollo can write a tab for. Try another song.
 - **Very short file** — files under about 10 seconds may not have enough audio for the model to work with.
 - **Corrupted file** — try a different copy of the song.
+
+### There is no guitar or mic
+
+Press "Play without scores" before the first practice. The song and the tab play as usual, and "Hear it" plays the guitar part. Nothing is graded or saved.
 
 ### Apollo can't hear the guitar
 

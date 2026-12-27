@@ -11,7 +11,7 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable
 from time import monotonic
-from typing import Any
+from typing import Any, Self
 
 from apollo.library import STEP_SHARES
 from apollo.store import SongStore
@@ -40,7 +40,7 @@ class PrepProgress:
         self._measured_from: tuple[float, float] | None = None  # time and percent
         self._percent_per_s = 0.0  # 0 until it can be measured
 
-    def __enter__(self) -> PrepProgress:
+    def __enter__(self) -> Self:
         self._saver.start()
         return self
 
@@ -62,7 +62,9 @@ class PrepProgress:
         """This much of the step is done, from 0 to 1. The first call starts the clock."""
         with self._lock:
             now = self._clock()
-            self._move_to(self._step_start + share * (self._step_end - self._step_start))
+            self._move_to(
+                self._step_start + share * (self._step_end - self._step_start)
+            )
             if self._measured_from is None:
                 self._measured_from = (now, self._percent)
             since, percent = self._measured_from

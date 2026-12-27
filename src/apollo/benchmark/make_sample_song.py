@@ -52,7 +52,11 @@ BASS = [28, 28, 28, 33, 28, 28, 31, 33, 28, 28, 31, 28, 26, 28, 33, 28, 28]
 def _lead() -> list[LeadNote]:
     """Every bar in a row, with the step counted from the start of the song."""
     return [
-        (bar * STEPS_PER_BAR + step, length, notes if type(notes) is tuple else (notes,))
+        (
+            bar * STEPS_PER_BAR + step,
+            length,
+            notes if type(notes) is tuple else (notes,),
+        )
         for bar, bar_notes in enumerate(BARS)
         for step, length, notes in bar_notes
     ]
