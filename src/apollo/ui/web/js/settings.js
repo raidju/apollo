@@ -37,7 +37,7 @@ const SettingsScreen = (() => {
   const flip = (id, name, about) => toggle(name, Boolean(settings[id]), (on) => save({ [id]: on }), about);
 
   function draw() {
-    return make("div", "two-columns", [
+    return make("div", "two-columns settings", [
       make("div", "", [
         group("Sound", [guitar(), timing(), suggestion()]),
         group("Recording", [

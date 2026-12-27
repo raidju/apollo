@@ -48,8 +48,7 @@ const SongScreen = (() => {
     Places.update({ note: note(), ...(isChanged ? { buttons: buttons() } : {}) });
   }
 
-  // While a song is prepping, Prep.draw has the button to remove it
-  const buttons = () => (song.status === "ready" ? [Prep.removeButton(song)] : []);
+  const buttons = () => [Prep.removeButton(song)];
 
   function note() {
     if (song.status !== "ready") return "";
@@ -72,7 +71,7 @@ const SongScreen = (() => {
   }
 
   function foot() {
-    if (song.status !== "ready") return null;
+    if (song.status !== "ready") return Prep.foot(song);
     return result ? Results.actions(song, result, playAgain, done) : partActions(pickedPart());
   }
 

@@ -23,7 +23,7 @@ const Setup = (() => {
   // thenName is what that button says.
   function open({ step = "input", then = Places.back, thenName = "Done" } = {}) {
     const me = { step: null, then, thenName, timer: null };
-    Places.show({ id: "setup", title: "", menu: "settingsBtn", draw: () => (me.draw ? me.draw() : []), onClose: () => close(me) });
+    Places.show({ id: "setup", title: "", menu: "settingsBtn", draw: () => (me.draw ? me.draw() : []), foot: () => me.foot?.(), onClose: () => close(me) });
     now = me;                  // after show(), which closes a setup that was open before
     if (!App.settings().guitar_asked) change("save_settings", { guitar_asked: true });
     if (step === "timing") goToTiming(me);
@@ -56,7 +56,7 @@ const Setup = (() => {
   // ---------------- Guitar input ----------------
 
   async function goToInputs(me) {
-    Object.assign(me, { step: "input", inputs: null, error: null, rows: [], draw: () => drawInputs(me) });
+    Object.assign(me, { step: "input", inputs: null, error: null, rows: [], draw: () => drawInputs(me), foot: () => inputsFoot(me) });
     clearTimeout(me.timer);
     Places.update({ title: "Guitar input" });
     const answer = await ask("inputs_open");
@@ -73,8 +73,7 @@ const Setup = (() => {
   }
 
   function drawInputs(me) {
-    const lookAgain = keyed(button("btn-glass", "Look again", () => goToInputs(me)), "look again");
-    if (me.error) return [make("p", "lead", me.error), make("div", "row", lookAgain)];
+    if (me.error) return make("p", "lead", me.error);
     if (!me.inputs) return make("p", "lead", "Looking for your inputs…");
 
     me.heard = make("p", "sr-only");
@@ -84,20 +83,23 @@ const Setup = (() => {
     const list = make("div", "inputs", me.rows.map((row) => row.button));
     list.setAttribute("role", "group");
     list.setAttribute("aria-label", "Guitar input");
-    const use = button("btn-glass main", "Continue", () => pick(me));
+    return [make("p", "lead", "Play a few notes and choose the input that moves."), list, me.heard];
+  }
+
+  function inputsFoot(me) {
+    const lookAgain = keyed(button("btn-glass", "Look again", () => goToInputs(me)), "look again");
+    if (me.error) return make("div", "setup-buttons", lookAgain);
+    if (!me.inputs) return null;
+    const use = keyed(button("btn-glass main", "Continue", () => pick(me)), "continue");
     use.disabled = me.picked === null;
-    return [
-      make("p", "lead", "Play a few notes and choose the input that moves."),
-      list, me.quiet, me.heard,
-      make("div", "setup-buttons push-down", [use, lookAgain]),
-    ];
+    return make("div", "setup-buttons", [me.quiet, lookAgain, use]);
   }
 
   function inputRow(me, input) {
     const hint = make("small");
     const level = make("i");
     const b = keyed(button("input-row", [
-      make("i", "input-dot"), make("span", "input-name", [make("b", "", input.name), hint]), make("span", "input-level", level),
+      level, make("span", "input-dot"), make("span", "input-name", [make("b", "", input.name), hint]),
     ], () => {
       me.picked = input.name;
       for (const row of me.rows) row.button.setAttribute("aria-pressed", row.button === b);
@@ -150,30 +152,30 @@ const Setup = (() => {
 
   function goToTiming(me) {
     clearTimeout(me.timer);
-    Object.assign(me, { step: "timing", check: null, isRunning: false, draw: () => drawTiming(me) });
+    Object.assign(me, { step: "timing", check: null, isRunning: false, draw: () => drawTiming(me), foot: () => timingFoot(me) });
     Places.update({ title: "Check your timing" });
     document.getElementById("panelTitle").focus({ preventScroll: true });   // a new step, so it is read out
   }
 
   function drawTiming(me) {
-    const { check, isRunning } = me;
     const words = make("p", "lead", timingWords(me));
     words.setAttribute("role", "status");
     me.beats = Array.from({ length: CLICKS }, () => make("i"));
     const beats = make("div", "beats", me.beats);
     beats.setAttribute("aria-hidden", "true");
-    if (check) showBeats(me);
+    if (me.check) showBeats(me);
+    return make("div", "stands", [words, beats]);
+  }
 
+  function timingFoot(me) {
+    const { check, isRunning } = me;
     const isDone = typeof check?.latency_ms === "number";
     const start = (style, name) => keyed(button(style, name, () => startClicks(me)), "start");
     const leave = (style, name) => keyed(button(style, name, (b) => me.then(b)), "leave");
-    let buttons = [start("btn-glass main", check ? "Try again" : "Start"), leave("btn-glass", "Skip")];
+    let buttons = [leave("btn-glass", "Skip"), start("btn-glass main", check ? "Try again" : "Start")];
     if (isRunning) buttons = [button("btn-glass main", "Stop", () => stopClicks(me))];
-    else if (isDone) buttons = [leave("btn-glass main", me.thenName), start("btn-glass", "Try again")];
-    return [
-      words, beats,
-      make("div", "setup-buttons push-down", buttons),
-    ];
+    else if (isDone) buttons = [start("btn-glass", "Try again"), leave("btn-glass main", me.thenName)];
+    return make("div", "setup-buttons", buttons);
   }
 
   function timingWords({ check, isRunning }) {

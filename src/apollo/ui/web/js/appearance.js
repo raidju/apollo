@@ -26,7 +26,7 @@ const Appearance = (() => {
   async function open() {
     settings = App.settings();
     Places.show({
-      id: "look", title: "Appearance", menu: "settingsBtn", draw, onClose: stop,
+      id: "look", title: "Appearance", menu: "settingsBtn", draw, foot, onClose: stop,
       buttons: [button("btn-glass", "Back to Settings", SettingsScreen.open)],
     });
     await load();
@@ -52,12 +52,16 @@ const Appearance = (() => {
         make("h3", "", `More launches, ${have} of ${extras.length} unlocked`), button("btn-glass small", "See achievements", Achievements.open),
       ]),
       group("launch-extras", extras.map(extra)),
-      make("div", "three-columns push-down", [
-        toggle("Different launch each time", Launch.takesTurns(), (on) => change(() => Launch.takeTurns(on))),
-        toggle("Turn off launches", Launch.isSkipped(), (on) => change(() => Launch.skipAll(on))),
-        toggle("Turn off background motion", Boolean(settings.still_background), (on) => change(() => Bridge.call("save_settings", { still_background: on }))),
-      ]),
     ];
+  }
+
+  function foot() {
+    if (!launches.length) return null;
+    return make("div", "three-columns wide", [
+      toggle("Different launch each time", Launch.takesTurns(), (on) => change(() => Launch.takeTurns(on))),
+      toggle("Turn off launches", Launch.isSkipped(), (on) => change(() => Launch.skipAll(on))),
+      toggle("Turn off background motion", Boolean(settings.still_background), (on) => change(() => Bridge.call("save_settings", { still_background: on }))),
+    ]);
   }
 
   function group(className, buttons) {

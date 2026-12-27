@@ -30,11 +30,17 @@ body.open .panel {
   display: flex; flex-direction: column; gap: calc(14 * var(--u)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
 }
 .panel-body > * { flex: none; }
+/* Things that stand on the foot, with no space under them */
+.stands { flex: 1 0 auto !important; display: flex; flex-direction: column; gap: calc(22 * var(--u)); }
+.panel-body:has(> .stands) { padding-bottom: 0; margin-bottom: calc(-14 * var(--u)); }
+.panel-body:has(> .tuner) { padding-bottom: 0; margin-bottom: calc(-28 * var(--u)); }
 /* The foot runs along the whole bottom edge, like the bar of the home menu */
 .panel-foot {
   flex: none; height: calc(116 * var(--u)); margin: 0 calc(-40 * var(--u)) calc(-28 * var(--u)) calc(-54 * var(--u)); padding: 0 calc(40 * var(--u)) 0 calc(54 * var(--u));
   display: flex; align-items: center; gap: calc(12 * var(--u)); border-top: 1.5px solid rgba(244, 236, 220, 0.4); background: rgba(12, 9, 29, 0.55);
 }
+.panel-foot h3 { font-size: calc(26 * var(--u)); }
+.panel-foot .track { flex: 1; height: calc(12 * var(--u)); margin-left: calc(20 * var(--u)); }
 .panel-foot[hidden] { display: none; }
 .panel .panel-foot .btn-glass { padding-block: calc(13 * var(--u)); font-size: calc(17 * var(--u)); }
 .panel .panel-foot .main { min-width: calc(180 * var(--u)); }
@@ -50,7 +56,7 @@ body.open .panel {
 .push-down { margin-top: auto !important; }
 .row { display: flex; align-items: center; gap: calc(12 * var(--u)); }
 .side-by-side { display: flex; align-items: center; justify-content: space-between; gap: calc(16 * var(--u)); }
-.two-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(48 * var(--u)); }
+.two-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(64 * var(--u)); }
 .three-columns { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(36 * var(--u)); }
 
 /* A launch is drawn over everything (js/launch.js) */
