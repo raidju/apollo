@@ -1,7 +1,7 @@
 // =====================================================================
-// home.js: the home menu. Your songs in big type, the chosen song's parts
-// along the bottom, and tonight's plan on the right. Appearance can put the songs
-// on the left edge instead (home-side.js).
+// home.js: the home menu. Your songs down the left edge, the chosen song along the
+// bottom (home-side.js), and tonight's plan on the right. Appearance can put the
+// songs in the middle instead, in big type.
 //
 // Python works out every score, what is next and the plan (api.py, home()).
 // This file only shows them. While a song is prepping it asks again every
@@ -32,7 +32,7 @@ const Home = (() => {
   let plan = { parts: [], minutes: 0, made_by_player: false };
   let worthAdding = [];        // parts the plan could use, for the lesson plan screen
   let chosenId = null;
-  let isSide = false;          // the songs are on the left edge, not in the middle
+  let isSide = true;           // the songs are on the left edge, not in the middle
   let searching = "";
   let pollTimer = null;
   let isAdding = false;

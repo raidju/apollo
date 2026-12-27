@@ -47,7 +47,7 @@ const Appearance = (() => {
     queueMicrotask(play);
     return [
       make("div", "looks", [
-        make("section", "", [make("h3", "", "Home menu"), group("Home menu", "look-previews", [menuPreview(false), menuPreview(true)])]),
+        make("section", "", [make("h3", "", "Home menu"), group("Home menu", "look-previews", [menuPreview(true), menuPreview(false)])]),
         make("section", "", [make("h3", "", "Launch animation"), group("Launches", "look-previews", launches.slice(0, OPEN_TO_ALL).map(preview))]),
       ]),
       make("div", "side-by-side", [
@@ -94,10 +94,10 @@ const Appearance = (() => {
 
   function menuPreview(isSide) {
     const b = keyed(button("launch-preview", make("b", "", isSide ? "Song list" : "Big songs"),
-      () => change(() => Bridge.call("save_settings", { songs_on_side: isSide }))), isSide ? "songs left" : "songs middle");
+      () => change(() => Bridge.call("save_settings", { big_songs: !isSide }))), isSide ? "songs left" : "songs middle");
     b.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 280 160" preserveAspectRatio="none" aria-hidden="true">${MENUS[isSide ? "side" : "middle"]}</svg>`);
     b.style.setProperty("--c", Words.colorOf(songToShow()));
-    b.setAttribute("aria-pressed", isSide === Boolean(settings.songs_on_side));
+    b.setAttribute("aria-pressed", isSide === !settings.big_songs);
     return b;
   }
 
