@@ -20,13 +20,18 @@ const Home = (() => {
 
   const POLL_MS = 1000;
   const WHEEL_MS = 110;        // one song per notch, however fast the wheel spins
-  const NAME_SIZE = 96;        // units (see edges.js): the chosen song's name, and how far
-  const NAME_SIZE_MIN = 40;    // it may shrink; a longer name takes more lines
-  const NAME_SIZE_LEAST = 26;
-  const NAME_WIDTH = 650;      // (home.css)
-  const FEW_SONGS = 3;         // this few leave the chosen one room for a third line
+  const NAME_SIZE = 150;       // units (see edges.js): the chosen song's name, and how far
+  const NAME_SIZE_MIN = 26;    // it may shrink to fit
+  const NAME_LINE = 1.08;      // how tall one line of it is (home.css)
+  const FEW_SONGS = 3;         // this few leave the chosen one room to grow (home.css)
   const ROW = 56;              // units: a song in the list, and the chosen one (home.css)
   const CHOSEN_ROW = 158;
+  const CHOSEN_ROW_MOST = 500;
+  const BAR = 214;             // units: the bar along the bottom. In a tall window with only a few
+  const BAR_MOST = 300;        // songs it grows, so there is this much space left above it
+  const SPACE_ABOVE = 590;
+  const PLAN_ROW = 100;        // units: a part in tonight's plan, and the rest of that glass
+  const PLAN_REST = 188;
 
   let songs = null;            // null until the first list arrives
   let plan = { parts: [], minutes: 0, made_by_player: false };
@@ -126,19 +131,20 @@ const Home = (() => {
   }
 
   function drawList() {
-    const lines = shown().length <= FEW_SONGS ? 3 : 2;
+    const isFew = shown().length <= FEW_SONGS;
+    placeGlass();              // first: it decides how much room the names have
+    const space = nameSpace(isFew);
     const rows = shown().map((song) => {
-      const marks = { ready: percent(song.score_pct).replace("%", ""), failed: "!" };
+      const marks = { ready: percent(song.score_pct), failed: "!" };
       const row = keyed(button("song-row", [
-        make("span", "", song.title), " ", make("b", "", marks[song.status] || "…"), " ", make("small", "", nextText(song)),
+        make("span", "", song.title), " ", make("b", "", marks[song.status] || "…"), " ", make("small", "", nextText(song)), " ", make("em", "", lengthText(song)),
       ], () => pick(song.id)), `song ${song.id}`);
       row.dataset.id = song.id;
       row.style.setProperty("--c", colorOf(song));
-      row.style.setProperty("--size", nameSize(song.title, lines));
-      row.style.setProperty("--lines", lines);
+      row.style.setProperty("--size", nameSize(song.title, space));
       row.title = song.title;
-      const score = isReady(song) ? `, ${percent(song.score_pct).replace("%", "")}` : "";
-      Dom.named(row, `${song.title}${score}. ${nextText(song)}${song.score_pct === null ? "" : `. Average best ${percent(song.score_pct)}`}`);
+      const score = isReady(song) ? `, ${percent(song.score_pct)}` : "";
+      Dom.named(row, `${[song.title + score, nextText(song), lengthText(song)].filter(Boolean).join(". ")}${song.score_pct === null ? "" : `. Average best ${percent(song.score_pct)}`}`);
       return row;
     });
     if (!rows.length) rows.push(make("p", "no-songs", songs.length ? "No matching songs" : "No songs yet"));
@@ -163,7 +169,7 @@ const Home = (() => {
     const at = [...list.children].findIndex((row) => row.dataset.id === chosenId);
     if (at < 0) return;
     if (isSide || Places.isOpen()) return list.children[at].scrollIntoView({ block: "nearest" });
-    const unit = home.querySelector(".unit").getBoundingClientRect().width / 100;
+    const unit = unitPx();
     const seen = list.clientHeight / unit;
     const middle = at * ROW + CHOSEN_ROW / 2 - seen / 2;
     const last = (list.children.length - 1) * ROW + CHOSEN_ROW - seen;
@@ -171,18 +177,39 @@ const Home = (() => {
     list.scrollTo({ top: rows * ROW * unit, behavior: isSmooth && !Background.reduceMotion.matches ? "smooth" : "instant" });
   }
 
+  const unitPx = () => home.querySelector(".unit").getBoundingClientRect().width / 100;
+
+  // How tall the glass is. A short plan fits in the bar along the bottom. For a longer
+  // one, the glass turns up on the right.
+  function placeGlass() {
+    const isFew = shown().length <= FEW_SONGS;
+    const barTall = isFew ? Math.max(BAR, Math.min(BAR_MOST, window.innerHeight / unitPx() - SPACE_ABOVE)) : BAR;
+    const parts = plan.parts.length;
+    const planTall = PLAN_REST + parts * PLAN_ROW;
+    list.classList.toggle("few", isFew);
+    home.classList.toggle("low-plan", parts < 2 || planTall - 30 <= barTall);
+    Object.assign(home.dataset, { bar: barTall, tonight: planTall });      // for js/edges.js
+    home.style.setProperty("--bar", barTall);
+    home.style.setProperty("--tonight", planTall);
+    Edges.draw();
+  }
+
+  window.addEventListener("resize", () => {
+    if (songs?.length) drawList();
+  });
+
   function drawTonight() {
     const rows = plan.parts.map((place) => {
       const song = songs.find((s) => s.id === place.song_id);
-      const name = make("span", "", [make("b", "", song.title), place.name]);
+      const name = make("span", "", [make("b", "", song.title), plan.parts.length === 1 ? `${place.name}, ${plan.minutes} min` : place.name]);
       const row = button("tonight-row", [name, make("i", "", percent(place.best_hit_pct))], (b) => play(song, place, b, true));
       keyed(row, `tonight ${song.id} ${place.start_s}`);
       row.style.setProperty("--c", colorOf(song));
       return row;
     });
     const startAll = (b) => play(songs.find((s) => s.id === plan.parts[0].song_id), plan.parts[0], b, true);
-    if (rows.length) rows.push(button("btn-glass start-all", `Start all, ${plan.minutes} min`, startAll));
-    else rows.push(make("p", "no-plan", "No plan yet"));
+    if (rows.length > 1 || (rows.length && isSide)) rows.push(button("btn-glass start-all", `Start all, ${plan.minutes} min`, startAll));
+    else if (!rows.length) rows.push(make("p", "no-plan", "No plan yet"));
     redraw(tonight, () => rows);
   }
 
@@ -232,13 +259,41 @@ const Home = (() => {
 
   const actions = (...buttons) => make("div", "bar-actions", buttons);
 
-  // As big as fits on one line, or on all its lines for a long name
+  // How wide and tall the chosen song's name may be, in units
+  function nameSpace(isFew) {
+    const unit = unitPx();
+    const row = isFew ? Math.min(CHOSEN_ROW_MOST, list.clientHeight / unit - (shown().length - 1) * ROW) : CHOSEN_ROW;
+    return { width: list.clientWidth / unit - 132, height: row - (isFew ? 122 : 70) };
+  }
+
+  // The biggest size at which all of the name fits
   const pen = document.createElement("canvas").getContext("2d");
-  function nameSize(title, lines) {
+  function nameSize(title, { width, height }) {
     pen.font = '100px "Dela Gothic One"';
-    const oneLine = (NAME_WIDTH / pen.measureText(title).width) * 100;
-    const size = oneLine >= NAME_SIZE_MIN ? oneLine : Math.min(oneLine * lines * 0.85, lines * 20);   // lines never fill up fully
-    return Math.floor(Math.max(NAME_SIZE_LEAST, Math.min(NAME_SIZE, size)));
+    const words = title.split(/(?<=[\s-])/).map((word) => pen.measureText(word).width / 100);
+    for (let size = NAME_SIZE; size > NAME_SIZE_MIN; size -= 2) {
+      let lines = 1;
+      let used = 0;
+      for (const word of words) {
+        const wide = word * size;
+        if (used && used + wide > width) {
+          lines++;
+          used = 0;
+        }
+        lines += Math.ceil(wide / width) - 1;      // a word longer than a line is broken
+        used += wide % width;
+      }
+      const isBroken = words.some((word) => word * size > width);
+      if (lines * size * NAME_LINE <= height && (!isBroken || size <= 60)) return size;
+    }
+    return NAME_SIZE_MIN;
+  }
+
+  // "4 parts, 3:20"
+  function lengthText(song) {
+    if (!song.parts?.length) return "";
+    const seconds = Math.round(song.parts.at(-1).end_s);
+    return `${Words.count(song.parts.length, "part")}, ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   }
 
   function nextText(song) {

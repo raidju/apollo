@@ -15,8 +15,9 @@ const Edges = (() => {
   // cut corner of the big Add songs button inside it. Both run at 45 degrees.
   const FIRST_SLANT = [152, 152];
   const ADD_CUT = 100;
-  const HOME_BAR = 214;       // the home menu's one glass: a bar for the chosen song, which
-  const TONIGHT_TOP = 156;    // turns up into tonight's plan on the right (home.css has the same numbers)
+  // The home menu has one glass: a bar for the chosen song (js/home.js says how tall), which
+  const TONIGHT_TOP = 156;    // turns up into tonight's plan on the right, as far as the plan needs and
+                              // never above this (home.css has the same numbers)
   const TONIGHT_WIDTH = 330;
   // The home menu with the songs on the side (home-side.css has the same numbers)
   const SIDE_SLANT = [124, 86];   // the corner where the list meets the bar: this far across and up
@@ -70,13 +71,15 @@ const Edges = (() => {
         },
       };
     }
-    const top = h - HOME_BAR;
+    const { bar = 214, tonight = 0 } = home.dataset;    // not there yet while Apollo starts
+    const top = h - bar;
+    const tonightTop = Math.max(TONIGHT_TOP, h - tonight);
+    const rise = home.classList.contains("low-plan") ? [[w, top]] : [
+      [tonightLeft - 60, top], [tonightLeft, top - 60], [tonightLeft, tonightTop + 60], [tonightLeft + 60, tonightTop], [w, tonightTop],
+    ];
     return {
       songsEdge: {
-        line: [
-          [0, top], [tonightLeft - 60, top], [tonightLeft, top - 60],
-          [tonightLeft, TONIGHT_TOP + 60], [tonightLeft + 60, TONIGHT_TOP], [w, TONIGHT_TOP],
-        ],
+        line: [[0, top], ...rise],
         border: [[w, h], [0, h]],
       },
     };

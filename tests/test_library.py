@@ -1,4 +1,6 @@
-from apollo.library import cover_hue, step_states, summarize
+import pytest
+
+from apollo.library import cover_hue, step_states, summarize, tidy_title
 
 
 def song(separate="done", transcribe="done", chart="done"):
@@ -45,3 +47,20 @@ def test_missing_stage_counts_as_pending() -> None:
 def test_cover_colour_is_stable() -> None:
     assert cover_hue("abc123") == cover_hue("abc123")
     assert 0 <= cover_hue("abc123") < 360
+
+
+@pytest.mark.parametrize(
+    ("title", "tidy"),
+    [
+        ("MedalTVRoblox20261030145216113-trim-1795271477599", "Medal TV Roblox"),
+        ("riff_take_20261030", "riff take"),
+        (
+            "McCartney - Blackbird (2009 remaster)",
+            "McCartney - Blackbird (2009 remaster)",
+        ),
+        ("20261030145216", "20261030145216"),
+        ("Sultans-of_Swing", "Sultans-of_Swing"),
+    ],
+)
+def test_long_numbers_leave_the_title(title: str, tidy: str) -> None:
+    assert tidy_title(title) == tidy

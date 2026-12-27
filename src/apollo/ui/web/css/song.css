@@ -24,6 +24,12 @@
   background: linear-gradient(0deg, color-mix(in srgb, var(--c) 16%, transparent), color-mix(in srgb, var(--c) 42%, transparent));
 }
 .column.empty i { display: none; }
+/* Its notes, in the space above the words */
+.column svg { position: absolute !important; left: calc(10 * var(--u)); bottom: calc(76 * var(--u)); width: calc(100% - 20 * var(--u)); height: min(100% - 92 * var(--u), 190 * var(--u)); fill: var(--c-light); opacity: 0.6; }
+.panel .column svg { bottom: calc(112 * var(--u)); }
+/* In a narrow column they would only be specks */
+@container (max-width: 200px) { .column svg { display: none; } }
+.column.picked svg { opacity: 1; }
 .column > :not(i) { position: relative; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .column b { font: 400 min(calc(30 * var(--u)), 35cqw) / 1.2 var(--font-display); }
 /* The name comes first for screen readers, and is drawn under the score */

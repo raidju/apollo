@@ -63,7 +63,8 @@ body.open .add-songs { left: calc(12 * var(--u)); right: auto; top: auto; bottom
 .edge-title { position: absolute; font-size: calc(21 * var(--u)); line-height: 1; }
 .songs-title { left: calc(30 * var(--u)); top: calc(106 * var(--u)); }
 .song-list {
-  position: absolute; left: calc(30 * var(--u)); right: calc(400 * var(--u)); top: calc(154 * var(--u)); bottom: calc(214 * var(--u)); padding-bottom: calc(56 * var(--u));
+  position: absolute; left: calc(30 * var(--u)); right: calc(400 * var(--u)); top: calc(154 * var(--u));
+  height: calc(158 * var(--u) + round(down, 100% - (312 + var(--bar, 214)) * var(--u), 56 * var(--u)));   /* only whole rows */
   transform: skewX(-20deg); transform-origin: 0 100%; overflow-y: auto; scrollbar-width: none;
 }
 .song-list::-webkit-scrollbar, .columns::-webkit-scrollbar { display: none; }
@@ -79,25 +80,35 @@ body.open .add-songs { left: calc(12 * var(--u)); right: auto; top: auto; bottom
 .song-row b { font: 400 calc(20 * var(--u)) / 1 var(--font-display); color: var(--c-light); text-shadow: 0 0 8px #07051a; }
 /* The list leans to the right at the top, so this stays clear of the glass there */
 .song-row small { justify-self: end; margin-right: calc(100 * var(--u)); font: 700 calc(16 * var(--u)) / 1.4 var(--font-body); color: #cbc4dd; text-shadow: 0 0 8px #07051a, 0 0 4px #07051a; white-space: nowrap; }
+.song-row em { display: none; }
 .song-row:focus-visible { outline-offset: -3px; }
 .song-row:hover { color: var(--ink); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 30%, transparent), transparent 80%); }
-/* The chosen song takes the room the others leave, so one song alone still fills the middle */
+/* The chosen song: its name as big as it fits, and one line under it. With only a few songs
+   it takes the room the others leave, and with a short plan the list is as wide as the window. */
+body:not(.open) .home.low-plan:not(.side, .first-time) .song-list { right: calc(196 * var(--u)); }
 body:not(.open) .home:not(.side, .first-time) .song-list { display: flex; flex-direction: column; }
+body:not(.open) .home:not(.side, .first-time) .song-list.few { height: calc(100% - (182 + var(--bar)) * var(--u)); }
 body:not(.open) .home:not(.side, .first-time) .song-row { flex: 0 0 calc(56 * var(--u)); height: auto; transition: flex 220ms var(--ease-out), font-size 220ms var(--ease-out); }
 body:not(.open) .home:not(.side) .song-row.chosen {
-  flex: 1 0 calc(158 * var(--u)); max-height: calc(330 * var(--u)); align-content: center; grid-template-columns: minmax(0, auto) auto; justify-content: start; gap: calc(7 * var(--u)) calc(44 * var(--u)); color: var(--ink); font-size: calc(var(--size) * var(--u)); line-height: 1.15;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 62%, #14112c), color-mix(in srgb, var(--c) 30%, transparent) 60%, transparent);
+  flex: 0 0 calc(158 * var(--u)); padding-right: 0; display: flex; flex-wrap: wrap; align-content: center; align-items: baseline; gap: calc(6 * var(--u)) calc(16 * var(--u));
+  color: var(--ink); font-size: calc(var(--size) * var(--u)); line-height: 1.08;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 66%, #14112c), color-mix(in srgb, var(--c) 40%, transparent) 55%, transparent);
 }
-body:not(.open) .home:not(.side) .song-row.chosen span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); max-width: calc(650 * var(--u)); white-space: normal; overflow-wrap: anywhere; padding-bottom: 0.08em; transform-origin: 0 0; }   /* turned from its top corner, so no line crosses the slant */
-body:not(.open) .home:not(.side) .song-row.chosen b { font-size: calc(46 * var(--u)); }
-/* No width of its own, or a long line here pushes the score away and squeezes the name */
-body:not(.open) .home:not(.side) .song-row.chosen small { justify-self: start; width: 0; margin: 0; grid-column: 1 / -1; color: var(--ink); font: 700 calc(18 * var(--u)) / 1.4 var(--font-body); }
+body:not(.open) .home:not(.side) .few .song-row.chosen { flex: 1 0 calc(158 * var(--u)); max-height: calc(500 * var(--u)); gap: calc(18 * var(--u)) calc(22 * var(--u)); }
+/* Each piece is turned from its top corner, so no line of the name crosses the slant */
+body:not(.open) .home:not(.side) .song-row.chosen > * { transform-origin: 0 0; }
+body:not(.open) .home:not(.side) .song-row.chosen span { flex: none; width: calc(100% - 80 * var(--u)); white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+body:not(.open) .home:not(.side) .song-row.chosen b { font-size: calc(26 * var(--u)); }
+body:not(.open) .home:not(.side) .song-row.chosen :is(small, em) { display: block; margin: 0; color: var(--ink); font: 700 calc(17 * var(--u)) / 1.4 var(--font-body); text-shadow: 0 0 8px #07051a, 0 0 4px #07051a; }
+body:not(.open) .home:not(.side) .song-row.chosen em { margin-left: calc(12 * var(--u)); color: #d6d0ea; }
+body:not(.open) .home:not(.side) .few .song-row.chosen b { font-size: calc(48 * var(--u)); }
+body:not(.open) .home:not(.side) .few .song-row.chosen :is(small, em) { font-size: calc(20 * var(--u)); }
 .no-songs { margin: calc(12 * var(--u)) calc(18 * var(--u)); font-size: calc(17 * var(--u)); }
 
 /* The list is a narrow one on the left edge with a screen open, before the first song,
    and when Appearance puts it there */
 body.open .song-list, .first-time .song-list, .side .song-list {
-  left: calc(12 * var(--u)); right: auto; width: calc(230 * var(--u)); top: calc(152 * var(--u)); bottom: calc(100 * var(--u));
+  left: calc(12 * var(--u)); right: auto; width: calc(230 * var(--u)); height: auto; top: calc(152 * var(--u)); bottom: calc(100 * var(--u));
   padding: 0; transform: none;
 }
 /* Never end one of these with *: then opening a screen works out every word of the pole again */
@@ -115,14 +126,21 @@ body.open .song-list, .first-time .song-list, .side .song-list {
 :is(body .home.side, body.open .home) .song-row.chosen b { color: var(--ink); }
 
 /* ---------- Tonight ---------- */
-.tonight-title { right: calc(36 * var(--u)); width: calc(258 * var(--u)); top: calc(208 * var(--u)); font-size: calc(26 * var(--u)); }
+/* As tall as the plan is long: --tonight is set by js/home.js, and js/edges.js cuts the glass */
+.home { --tall: min(var(--tonight, 0) * var(--u), 100% - 156 * var(--u)); }
+.tonight-title { right: calc(36 * var(--u)); width: calc(258 * var(--u)); top: calc(100% - var(--tall) + 44 * var(--u)); font-size: calc(26 * var(--u)); }
 .tonight {
-  position: absolute; right: 0; width: calc(330 * var(--u)); top: calc(250 * var(--u)); bottom: 0;
+  position: absolute; right: 0; width: calc(330 * var(--u)); top: calc(100% - var(--tall) + 82 * var(--u)); bottom: 0;
   padding: 0 calc(28 * var(--u)) calc(28 * var(--u)) calc(18 * var(--u)); display: flex; flex-direction: column;
 }
+/* One part: it stays in the bar along the bottom, behind a line that leans like the pole */
+.low-plan:not(.side) .tonight-title { top: calc(100% - (var(--bar) - 32) * var(--u)); font-size: calc(22 * var(--u)); }
+.low-plan:not(.side) .tonight { top: auto; height: calc((var(--bar) - 64) * var(--u)); }
+.low-plan:not(.side) .tonight::before { content: ""; position: absolute; left: calc(-16 * var(--u)); bottom: calc(28 * var(--u)); height: calc((var(--bar) - 56) * var(--u)); border-left: 1.5px solid rgba(244, 236, 220, 0.3); transform: skewX(-20deg); }
+.low-plan:not(.side) .song-bar { right: calc(400 * var(--u)); }
 .tonight-row {
   --c-light: color-mix(in srgb, var(--c) 62%, #fff);
-  flex: 1; min-height: 0; max-height: calc(132 * var(--u)); padding: 0 calc(12 * var(--u)) 0 calc(18 * var(--u));
+  flex: 1; min-height: 0; max-height: calc(190 * var(--u)); padding: 0 calc(12 * var(--u)) 0 calc(18 * var(--u));
   display: flex; align-items: center; justify-content: space-between; gap: calc(12 * var(--u));
   border-radius: calc(10 * var(--u)); text-align: left; font-size: calc(17 * var(--u)); line-height: 1.35;
 }
@@ -136,7 +154,7 @@ body.open .song-list, .first-time .song-list, .side .song-list {
 /* ---------- The chosen song's parts ---------- */
 /* The columns end level with the buttons beside them */
 .song-bar {
-  position: absolute; left: calc(36 * var(--u)); right: calc(362 * var(--u)); bottom: 0; height: calc(196 * var(--u));
+  position: absolute; left: calc(36 * var(--u)); right: calc(362 * var(--u)); bottom: 0; height: calc((var(--bar, 214) - 18) * var(--u));
   display: flex; align-items: stretch; gap: calc(26 * var(--u));
 }
 .song-bar .columns { min-width: 0; }
@@ -149,7 +167,7 @@ body.open .song-list, .first-time .song-list, .side .song-list {
 .chosen-song .track { max-width: calc(560 * var(--u)); height: calc(12 * var(--u)); margin-top: calc(16 * var(--u)); }
 .chosen-song .track + p { margin: calc(10 * var(--u)) 0 0; min-height: 1.5em; font-weight: 700; font-size: calc(17 * var(--u)); }
 .bar-actions { flex: none; min-width: calc(196 * var(--u)); padding: calc(4 * var(--u)) 0 calc(28 * var(--u)); display: flex; flex-direction: column; justify-content: flex-end; gap: calc(12 * var(--u)); }
-.bar-actions .main { flex: 1; max-height: calc(92 * var(--u)); font: 400 calc(26 * var(--u)) / 1.2 var(--font-display); }
+.bar-actions .main { flex: 1; max-height: calc(190 * var(--u)); font: 400 calc(26 * var(--u)) / 1.2 var(--font-display); }
 
 /* Before the first song, the bar is about the guitar */
 .first-time .song-bar { right: calc(36 * var(--u)); bottom: calc(22 * var(--u)); height: calc(114 * var(--u)); align-items: center; }

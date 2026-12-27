@@ -188,7 +188,7 @@ const checks = {
     press("Escape");
     await practiceCloses();
     same((await appears("#panel .result-score")).textContent, "100%", "the score");
-    same(find(`${key("song riff")} b`).textContent, "100", "the score in the song list");
+    same(find(`${key("song riff")} b`).textContent, "100%", "the score in the song list");
     same((await python("practice_status")).state, "finished", "practice");
     await click("#panel .result-actions .last");             // done, so back to the parts
     await appears(`#panel ${key("play 1")}`);

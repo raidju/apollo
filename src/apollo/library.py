@@ -7,6 +7,7 @@ carried to the iPhone version unchanged.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 # The prep steps in the order they run, with the words a user sees.
@@ -24,6 +25,10 @@ STEP_SHARES = {"separate": 90, "transcribe": 9, "chart": 1}
 
 # Short names for each step, used in the flowchart of a song that is prepping.
 STEP_NAMES = ["File", "Split", "Notes", "Tab"]
+
+# A date and time, or an id: nobody names a song like that.
+_LONG_NUMBER = re.compile(r"\d{8,}")
+_WORDS_RUN_TOGETHER = re.compile(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 
 
 def step_states(song: dict[str, Any]) -> list[str]:
@@ -63,7 +68,7 @@ def summarize(song: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "id": song.get("song_id", ""),
-        "title": song.get("title", "Untitled"),
+        "title": tidy_title(song.get("title", "Untitled")),
         "status": status,
         "status_text": status_text,
         "percent": percent,
@@ -71,6 +76,21 @@ def summarize(song: dict[str, Any]) -> dict[str, Any]:
         "hue": cover_hue(song.get("song_id", "")),
         "error": song.get("error"),
     }
+
+
+def tidy_title(title: str) -> str:
+    """Take the long numbers a recorder or a clip program adds out of a file name.
+
+    "MedalTVRoblox20261030145216113-trim-1795271477599" becomes "Medal TV Roblox".
+    A name without such a number stays as it is, and so does one that is only numbers.
+    """
+    if not _LONG_NUMBER.search(title):
+        return title
+    words = _LONG_NUMBER.sub(" ", title)
+    words = _WORDS_RUN_TOGETHER.sub(" ", re.sub(r"[-_.]+", " ", words))
+    words = re.sub(r"\btrim\b", " ", words, flags=re.IGNORECASE)
+    tidy = " ".join(words.split())
+    return tidy if re.search(r"[^\W\d]", tidy) else title
 
 
 def cover_hue(song_id: str) -> int:
