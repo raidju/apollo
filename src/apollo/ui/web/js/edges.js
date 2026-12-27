@@ -94,10 +94,11 @@ const Edges = (() => {
     // Tonight has no frost when the songs are on the side: the words show through it.
     // The frost behind the glass, and the holes it leaves in the scanlines (background.css).
     const { songsEdge, panelEdge = "" } = outlines;
-    const field = document.getElementById("field").style;
-    field.setProperty("--frost", `path("${songsEdge}")`);
-    field.setProperty("--panel-frost", `path("${panelEdge}")`);
-    field.setProperty("--no-glass", `path(evenodd, "M0,0H${window.innerWidth}V${window.innerHeight}H0Z${songsEdge}${panelEdge}")`);
+    // Each is set on its own element. On the whole field, every word of the pole is worked out again.
+    const set = (selector, name, value) => document.querySelector(selector).style.setProperty(name, value);
+    set(".frost", "--frost", `path("${songsEdge}")`);
+    set(".panel-frost", "--panel-frost", `path("${panelEdge}")`);
+    set(".scanlines", "--no-glass", `path(evenodd, "M0,0H${window.innerWidth}V${window.innerHeight}H0Z${songsEdge}${panelEdge}")`);
   }
 
   // The shape of the big Add songs button (home.css places it)
