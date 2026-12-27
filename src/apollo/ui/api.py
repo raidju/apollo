@@ -624,6 +624,7 @@ class Api:
             if self._is_practicing():
                 return {"error": "Finish practicing before you open the tuner."}
             self._close_setup()
+            self._close_player()
             guitar = load_settings(self._settings_path).guitar()
             return {"error": self._tuner.start(guitar)}
 
@@ -655,7 +656,8 @@ class Api:
     def inputs_pick(self, name: str) -> dict[str, Any]:
         """Use this input for the guitar from now on. Gives back the settings."""
         with self._sound_lock:
-            guitar = self._meters.choice(name)
+            before = load_settings(self._settings_path).guitar()
+            guitar = self._meters.choice(name, before)
             self._save_guitar(guitar)
             self._meters.close()
         return self.get_settings()

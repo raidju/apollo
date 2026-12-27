@@ -33,7 +33,7 @@ const Fake = (() => {
     return {
       id, title, hue, percent, steps, parts, error: null, in_hand: true,
       status: ready ? "ready" : "prepping",
-      status_text: ready ? "Ready · 0 lessons" : `Prepping · ${percent}% · ${LABELS[doneSteps]}`,
+      status_text: ready ? "Ready" : `Prepping · ${percent}% · ${LABELS[doneSteps]}`,
       score_pct: played.length ? played.reduce((a, b) => a + b) / played.length : null,
       next_up: next,
       last_played_at: played.length ? daysAgo(0) : null,

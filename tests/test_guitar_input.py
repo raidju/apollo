@@ -237,3 +237,30 @@ def test_picking_on_the_screen(computer, tmp_path) -> None:
     on = [stream.device for stream in PretendInput.opened if stream.is_on]
     assert on == [1]  # only the tuner, on the interface
     api._shutdown()
+
+
+def test_picking_the_same_input_in_silence_keeps_the_plug(computer, tmp_path) -> None:
+    api = Api(tmp_path / "songs")
+    on_another_port = INTERFACE.replace("(", "(2- ")
+    api._save_guitar(GuitarInput(on_another_port, 2))
+    api.inputs_open()
+    assert api.inputs_pick(INTERFACE)["guitar_channel"] == 2
+
+    api.inputs_open()
+    PretendInput.opened[-2].hear(0.3, 0.0)
+    assert api.inputs_pick(INTERFACE)["guitar_channel"] == 1  # it was moved
+
+    api._save_guitar(GuitarInput(INTERFACE, 2))
+    api.inputs_open()
+    assert api.inputs_pick(LAPTOP)["guitar_channel"] == 1
+
+
+def test_the_tuner_closes_a_recording_first(computer, tmp_path) -> None:
+    """Looking for the guitar can restart the audio library, with nothing else open."""
+    api = Api(tmp_path / "songs")
+    closed = []
+    api._player = types.SimpleNamespace(close=lambda: closed.append(True))
+    assert api.tuner_start() == {"error": None}
+    assert closed == [True]
+    assert api._player is None
+    api._shutdown()

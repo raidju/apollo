@@ -183,17 +183,28 @@ class InputMeters:
                 "name": meter.device.name,
                 "is_default": meter.device.is_default,
                 "level": round(meter.level(), 3),
-                "channel": meter.loudest_channel(),
+                "channel": meter.heard_channel() or 1,
                 "works": meter.works,
             }
             for meter in self._meters
         ]
 
-    def choice(self, name: str) -> GuitarInput:
-        """The input with this name, on the plug where something was played."""
+    def choice(self, name: str, before: GuitarInput | None = None) -> GuitarInput:
+        """The input with this name, on the plug where something was played.
+
+        before is the choice until now. If nothing was played, the same input stays
+        on the plug it was on.
+        """
         for meter in self._meters:
             if meter.device.name == name:
-                return GuitarInput(name, meter.loudest_channel())
+                channel = meter.heard_channel()
+                if (
+                    channel is None
+                    and before is not None
+                    and _without_port(before.name) == _without_port(name)
+                ):
+                    channel = min(before.channel, meter.device.channels)
+                return GuitarInput(name, channel or 1)
         raise InputNotFoundError("That input isn't connected any more.")
 
     def close(self) -> None:
@@ -243,14 +254,13 @@ class _Meter:
         full = (loudness_db - QUIETEST_DB) / (LOUDEST_DB - QUIETEST_DB)
         return max(0.0, min(1.0, full))
 
-    def loudest_channel(self) -> int:
-        """The channel the guitar seems to be on, counted from 1."""
+    def heard_channel(self) -> int | None:
+        """The channel the guitar seems to be on, counted from 1. None if it was quiet."""
         loudest = int(np.argmax(self._loudest))
         heard_db = 20 * math.log10(max(self._loudest[loudest], 1e-9))
-        if (
-            heard_db > QUIETEST_DB
-            and self._loudest[loudest] > CLEARLY_LOUDER * self._loudest[0]
-        ):
+        if heard_db <= QUIETEST_DB:
+            return None
+        if self._loudest[loudest] > CLEARLY_LOUDER * self._loudest[0]:
             return loudest + 1
         return 1
 

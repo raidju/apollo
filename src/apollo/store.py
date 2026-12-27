@@ -344,9 +344,9 @@ class SongStore:
         return data
 
     def _check_schema(self, data: Any) -> None:
+        """Raise SchemaError if the file was written in a different format."""
         if not isinstance(data, dict):
             raise SchemaError("Expected a JSON object")
-        """Raise SchemaError if the file was written in a different format."""
         if data.get("schema_version") != SCHEMA_VERSION:
             raise SchemaError(
                 f"Expected schema_version {SCHEMA_VERSION}, "

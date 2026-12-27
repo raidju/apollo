@@ -46,7 +46,7 @@ def summarize(song: dict[str, Any]) -> dict[str, Any]:
         status_text = f"{STEP_NAMES[failed]} step failed · Retry"
     elif done == len(PREP_STEPS):
         status = "ready"
-        status_text = "Ready · 0 lessons"  # lessons arrive with the song screen
+        status_text = "Ready"
     else:
         # The first step that is not done is the one being worked on.
         current = next(i for i, s in enumerate(states) if s != "done")

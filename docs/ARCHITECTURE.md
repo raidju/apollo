@@ -55,7 +55,7 @@ A second trained model lists every note it hears in the isolated instrument, wit
 </details>
 
 <details>
-<summary><b>P5 · Build the chart</b> · module <code>chart</code> · team code</summary>
+<summary><b>P5 · Build the chart</b> · module <code>chart</code> · Apollo's code</summary>
 
 Removes notes that aren't really there, drops anything the instrument can't physically play, and groups notes into chords. For guitar it picks a string and fret for every note, keeping the hand from jumping around the neck.
 
@@ -63,7 +63,7 @@ Removes notes that aren't really there, drops anything the instrument can't phys
 </details>
 
 <details>
-<summary><b>L1 · Calibrate once</b> · modules <code>guitar_input</code>, <code>timing_check</code> · team code</summary>
+<summary><b>L1 · Calibrate once</b> · modules <code>guitar_input</code>, <code>timing_check</code> · Apollo's code</summary>
 
 The user strums, sees which input's bar jumps, and picks it. Then they play along with 8 clicks. Every laptop, mic, and headphone combination adds a slightly different delay, so the app measures this one and saves it. Run again only when the setup changes.
 
@@ -79,7 +79,7 @@ Plays the backing track and records the user at the same time, through one audio
 </details>
 
 <details>
-<summary><b>L3 · Detect pitch</b> · module <code>pitch</code> · team code</summary>
+<summary><b>L3 · Detect pitch</b> · module <code>pitch</code> · Apollo's code</summary>
 
 Many times a second, works out which note is sounding, how confident that guess is, and how loud it is. Uses a known method called YIN, written by the team.
 
@@ -87,7 +87,7 @@ Many times a second, works out which note is sounding, how confident that guess 
 </details>
 
 <details>
-<summary><b>L4 · Find note starts</b> · modules <code>onsets</code>, <code>strums</code> · team code</summary>
+<summary><b>L4 · Find note starts</b> · modules <code>onsets</code>, <code>strums</code> · Apollo's code</summary>
 
 `onsets` turns the stream of readings into notes actually played. A held note counts once, two quick repeats count twice, and each note is timed from when it started.
 
@@ -97,7 +97,7 @@ A second listener, `strums`, works from the sound itself instead of the pitch re
 </details>
 
 <details>
-<summary><b>L5 · Score it</b> · module <code>scoring</code> · team code</summary>
+<summary><b>L5 · Score it</b> · module <code>scoring</code> · Apollo's code</summary>
 
 Matches each played note to the nearest chart note and grades it: right note and on time scores well, wrong note or nothing played gets marked. Extra notes don't cost points.
 
