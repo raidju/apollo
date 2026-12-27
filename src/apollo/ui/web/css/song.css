@@ -97,7 +97,7 @@
 /* ---------- Listening back ---------- */
 .panel .takes { flex: 0 1 auto; min-height: 0; margin: calc(8 * var(--u)) 0 calc(14 * var(--u)) calc(-10 * var(--u)); overflow-y: auto; scrollbar-width: thin; }
 .takes li { display: flex; align-items: center; position: relative; }
-.take { flex: 1; padding: calc(12 * var(--u)) calc(52 * var(--u)) calc(12 * var(--u)) calc(14 * var(--u)); border-radius: calc(10 * var(--u)); text-align: left; font-size: calc(17 * var(--u)); line-height: 1.35; }
+.take { flex: 1; padding: calc(8 * var(--u)) calc(52 * var(--u)) calc(8 * var(--u)) calc(14 * var(--u)); border-radius: calc(10 * var(--u)); text-align: left; font-size: calc(17 * var(--u)); line-height: 1.35; }
 .take small { display: block; }
 .take:hover { background: rgba(244, 236, 220, 0.08); }
 .take[aria-pressed="true"] { background: color-mix(in srgb, var(--c) 46%, transparent); }
