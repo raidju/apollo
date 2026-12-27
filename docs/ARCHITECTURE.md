@@ -57,7 +57,7 @@ A second trained model lists every note it hears in the isolated instrument, wit
 <details>
 <summary><b>P5 · Build the chart</b> · module <code>chart</code> · Apollo's code</summary>
 
-Removes notes that aren't really there, drops anything the instrument can't physically play, and groups notes into chords. For guitar it picks a string and fret for every note, keeping the hand from jumping around the neck.
+Removes notes that aren't really there, drops anything the instrument can't physically play, and groups notes into chords. For guitar it picks a string and fret for every note (`fingering`). It looks at the whole song at once, so the hand moves little and never has to reach a chord wider than five frets.
 
 **Hands off:** the chart, used for the scrolling display and for scoring.
 </details>
@@ -127,6 +127,7 @@ The owner looks after a module and can explain how it works. The reviewer checks
 | separate | P3 | _name_ | _name_ |
 | lead_track | Picks which separated track the chart is made from, for P3 and P4 | _name_ | _name_ |
 | held_notes | Joins a held note that was heard in pieces, for P4 | _name_ | _name_ |
+| fingering | Picks a string and fret for every note, for P5 | _name_ | _name_ |
 | transcribe | P4 | _name_ | _name_ |
 | chart | P5 | _name_ | _name_ |
 | tuning | Works out the guitar tuning for P5 | _name_ | _name_ |
