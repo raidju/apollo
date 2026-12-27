@@ -50,6 +50,10 @@ All four use the SIL Open Font License 1.1. Apollo includes only the letters it 
 | [Space Mono](https://github.com/googlefonts/spacemono) | [The Space Mono Project Authors](licenses/fonts/SpaceMono-OFL.txt) |
 | [Zen Kaku Gothic New](https://github.com/googlefonts/zen-kakugothic) | [The Zen Kaku Gothic Project Authors](licenses/fonts/ZenKakuGothicNew-OFL.txt) |
 
+## Sample song
+
+The sample song was written for Apollo, and its sounds are made from scratch by [our own code](src/apollo/benchmark/make_sample_song.py). It has no recordings or music by anyone else.
+
 ## Test recordings
 
 Apollo's scoring was checked on [GuitarSet](https://doi.org/10.5281/zenodo.3371780) by Q. Xi, R. Bittner, J. Pauwels, X. Ye, and J. P. Bello, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The recordings aren't part of Apollo.

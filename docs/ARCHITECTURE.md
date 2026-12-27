@@ -189,6 +189,7 @@ songs/achievements.json  what the player has earned, over all songs
 songs/plan.json          the lesson plan, once the player has changed it
 songs/<song_id>/
   song.json              title, length, which prep steps are done
+  prep_progress.json     how far prep is, only while it runs
   mix.wav                full song, 44.1 kHz stereo
   stems/<stem>.wav       one track per instrument, same length as mix.wav
   backing/<target>.wav   every stem except the one the chart was made from
@@ -221,6 +222,8 @@ A guitar chart is normally made from the `guitar` stem. When a song has no guita
 ```
 
 Stage values are `pending`, `running`, `done`, or `failed`. Only `jobs` writes `stages` and `error`.
+
+`prep_progress.json` has `percent` of the whole wait, `step_pct` of the current step, and `left_s`, the seconds left, or `null` until it can be measured. Prep saves it every second. When it hasn't changed for 15 seconds, nobody is preparing the song.
 
 ### Raw notes (`transcribe` → `chart`)
 
@@ -388,6 +391,10 @@ Each one is `await pywebview.api.NAME(...)` in the page. Times are song time. If
 | Call | Gives back |
 | --- | --- |
 | `home()` | `songs` (each summary plus `score_pct`, `last_played_at`, `next_up`, and `parts` with best scores), `tonight` (`parts`: the next part of up to three songs, the ones played last first, or the parts the player picked; `minutes`; and `made_by_player`), `worth_adding` (up to two weak parts that aren't in the plan), `continue`, `last_recording`, and `accuracy_by_day` for all songs |
+| `list_songs()`, `song_status(song_id)` | The summary: `id`, `title`, `hue`, `status` (`prepping`, `ready` or `failed`), `status_text`, `steps`, `error`, and while it is prepared `percent`, `step_pct`, `left_s`, and `in_hand` (false if nobody is working on it) |
+| `pick_songs()` | The paths of the files the player chose, or an empty list |
+| `import_path(path)`, `retry_prep(song_id)` | The song's summary. Prep starts in the background |
+| `add_sample_song()` | The sample song's summary. It is ready at once |
 | `plan_add(song_id, start_s, end_s)`, `plan_remove(…)`, `plan_move(…, by)`, `plan_reset()` | The same as `home()`. `by` is -1 for earlier or 1 for later. Reset goes back to Apollo's pick |
 | `remove_song(song_id)` | Nothing. Deletes the song with its tab, scores and recordings |
 | `song(song_id)` | The same summary, plus `parts` with best scores, `lessons`, `takes` (newest first), and `accuracy_by_day` for this song |
@@ -419,6 +426,7 @@ The practice status:
 
 - `state`: `loading`, `waiting`, `playing`, `hearing`, `paused`, or `finished`. `reason` says why it waits, as in a hands-free session below. `loading` also shows for a moment between two loops
 - `song_time_s`, `speed_pct`, `getting_ready`, `pieces`, `piece`, `next_note_ids`, `stops`, and `go_backs`, as in a hands-free session
+- `no_input`: this computer has no guitar or mic, so the song plays and nothing is graded
 - `grades` (note id to grade) and `hit_pct` for this time through
 - `runs`: every finished time through, as saved in the history, plus the `take_id` of its recording
 - `faster_speed_pct`: the speed to offer after the last run, or `null`. To say yes, call `set_speed` and then `restart`, so the new speed starts with a fresh try

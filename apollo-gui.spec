@@ -17,6 +17,7 @@ ON_MAC = sys.platform == "darwin"
 
 datas = [("src/apollo/ui/web", "apollo/ui/web")]   # the screens
 datas += collect_data_files("imageio_ffmpeg")      # ffmpeg, for MP3 and video imports
+datas += [("src/apollo/sample_song_files", "apollo/sample_song_files")]
 datas += [("CREDITS.md", "."), ("licenses", "licenses")]
 # Each library's own license. Ours is left out: it holds the builder's folder path.
 datas += [d for d in copy_metadata("apollo", recursive=True) if not d[1].startswith("apollo-")]

@@ -18,6 +18,10 @@ PREP_STEPS = [
     ("chart", "guitar", "Writing tab"),
 ]
 
+# How much of the wait each step after importing takes, in percent. Measured on a
+# 3 minute 20 song.
+STEP_SHARES = {"separate": 90, "transcribe": 9, "chart": 1}
+
 # Short names for each step, used in the flowchart of a song that is prepping.
 STEP_NAMES = ["File", "Split", "Notes", "Tab"]
 
@@ -38,7 +42,11 @@ def summarize(song: dict[str, Any]) -> dict[str, Any]:
     """Return what the home menu needs to list one song."""
     states = step_states(song)
     done = states.count("done")
-    percent = round(100 * done / len(PREP_STEPS))
+    percent = sum(
+        STEP_SHARES.get(key, 0)
+        for (key, _sub, _label), state in zip(PREP_STEPS, states)
+        if state == "done"
+    )
 
     if "failed" in states:
         failed = states.index("failed")

@@ -175,6 +175,7 @@ const Practice = (() => {
     drawWait(status);
     const heard = performance.now() - run.heardAt < HEARD_MS;
     const words = { waiting: "Listening for your guitar", hearing: "Playing the song’s guitar", playing: heard ? "Guitar detected" : "" };
+    if (status.no_input && status.state !== "hearing") words[status.state] = "No guitar or mic, so nothing is scored";
     setText($("hearing"), words[status.state] || "");
   }
 

@@ -88,7 +88,11 @@ const Setup = (() => {
 
   function inputsFoot(me) {
     const lookAgain = keyed(button("btn-glass", "Look again", () => goToInputs(me)), "look again");
-    if (me.error) return make("div", "setup-buttons", lookAgain);
+    if (me.error) {
+      // Before the first practice, the song can be heard without a guitar
+      const skip = me.then !== Places.back && keyed(button("btn-glass main", "Play without scores", (b) => me.then(b)), "leave");
+      return make("div", "setup-buttons", [lookAgain, skip || null]);
+    }
     if (!me.inputs) return null;
     const use = keyed(button("btn-glass main", "Continue", () => pick(me, use)), "continue");
     use.disabled = me.picked === null;

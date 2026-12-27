@@ -1,5 +1,6 @@
 """Tests that a failed prep step says why, without running the real prep steps."""
 
+import errno
 import pathlib
 
 import pytest
@@ -16,7 +17,7 @@ def _do_nothing(*_args) -> None:
 
 
 def _fail(*_args) -> None:
-    raise RuntimeError("the disk is full")
+    raise OSError(errno.ENOSPC, "No space left on device")
 
 
 @pytest.fixture
@@ -40,7 +41,7 @@ def test_a_failed_step_saves_the_reason_and_ends_in_failure(song, monkeypatch) -
     saved = store.read_song(song_id)
     assert saved["stages"]["transcribe"]["guitar"] == "failed"
     assert saved["stages"]["chart"]["guitar"] == "pending"
-    assert saved["error"] == "the disk is full"
+    assert saved["error"] == jobs.DISK_FULL
 
 
 def test_the_reason_is_cleared_when_prep_works_again(song, monkeypatch) -> None:

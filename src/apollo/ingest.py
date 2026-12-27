@@ -35,10 +35,16 @@ def ingest(source_path: str | pathlib.Path, store: SongStore) -> str:
             f"Apollo can't open {suffix or 'this kind of'} files. Use an MP3, WAV or MP4 file."
         )
 
+    if not source_path.is_file():
+        raise ValueError(f"{source_path.name} is not a file.")
+
     # song_id is the first 16 hex characters of the file's SHA-256 hash.
     # The same file always gets the same ID, so a second import has nothing to do.
     # song.json is written last, so if it exists the import was finished.
-    song_id = _sha256_prefix(source_path)
+    try:
+        song_id = _sha256_prefix(source_path)
+    except OSError as error:
+        raise ValueError(f"{source_path.name} can't be opened.") from error
     if store.song_path(song_id).exists():
         return song_id
 
@@ -82,9 +88,9 @@ def _copy_sound(source_path: pathlib.Path, mix_path: pathlib.Path) -> float:
     try:
         duration_s = soundfile.info(str(mix_path)).duration
     except soundfile.LibsndfileError as error:
-        raise ValueError(f"{source_path.name} can't be read as audio") from error
+        raise ValueError(f"{source_path.name} can't be read as audio.") from error
     if duration_s == 0:
-        raise ValueError(f"{source_path.name} has no sound in it")
+        raise ValueError(f"{source_path.name} has no sound in it.")
     return duration_s
 
 
@@ -128,7 +134,7 @@ def convert_to_wav(
     if result.returncode != 0:
         # ffmpeg's own message is a page long, so it is only kept for the error trace.
         details = RuntimeError(result.stderr.decode(errors="replace"))
-        raise ValueError(f"{source_path.name} can't be read as audio") from details
+        raise ValueError(f"{source_path.name} can't be read as audio.") from details
 
 
 def _sha256_prefix(path: pathlib.Path) -> str:

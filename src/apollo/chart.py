@@ -46,7 +46,7 @@ _FIFTH = 7
 _SHIFT_MIN_AMPLITUDE = 0.40
 
 
-def build_chart(song_id: str, target: str, store: SongStore) -> None:
+def build_chart(song_id: str, target: str, store: SongStore) -> int:
     """Build a chart from the raw note list and write chart/<target>.json.
 
     Steps:
@@ -57,7 +57,8 @@ def build_chart(song_id: str, target: str, store: SongStore) -> None:
        low_note_mode="shift" it stays in standard tuning and its low notes move
        up an octave, then any same-pitch overlaps the shift created are merged.
     5. Pick a string and fret for every note, for a hand that can reach them all.
-    All 5 chart guarantees from ARCHITECTURE.md are satisfied.
+    All 5 chart guarantees from ARCHITECTURE.md are satisfied. Returns how many
+    notes the chart has.
     """
     song_data = store.read_song(song_id)
     low_note_mode = song_data.get("low_note_mode", "drop")
@@ -101,6 +102,7 @@ def build_chart(song_id: str, target: str, store: SongStore) -> None:
             "notes": chart_notes,
         },
     )
+    return len(chart_notes)
 
 
 def clean_notes(events: list[dict]) -> list[dict]:

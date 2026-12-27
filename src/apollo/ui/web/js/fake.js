@@ -31,7 +31,7 @@ const Fake = (() => {
     const played = scores.filter((score) => score !== null);
     const next = parts.find((p) => (p.best_hit_pct || 0) < 80) || null;
     return {
-      id, title, hue, percent, steps, parts, error: null, in_hand: true,
+      id, title, hue, percent, steps, parts, error: null, in_hand: true, step_pct: ready ? 0 : 40, left_s: ready ? null : 25 * (4 - doneSteps),
       status: ready ? "ready" : "prepping",
       status_text: ready ? "Ready" : `Prepping · ${percent}% · ${LABELS[doneSteps]}`,
       score_pct: played.length ? played.reduce((a, b) => a + b) / played.length : null,
@@ -47,6 +47,7 @@ const Fake = (() => {
   }
 
   const removed = new Set();
+  let hasSample = false;
 
   function fakeSongs() {
     return everySong().filter((song) => !removed.has(song.id));
@@ -54,7 +55,8 @@ const Fake = (() => {
 
   function everySong() {
     // Add #no-songs to the address to see the menu before the first song
-    if (location.hash === "#no-songs") return [];
+    const sample = fakeSong("sample", "Sample song", 37, [null, null, null, null]);
+    if (location.hash === "#no-songs") return hasSample ? [sample] : [];
     // One song finishes a step every 4 seconds, so the prepping look can be checked
     const prepped = Math.min(4, 1 + Math.floor((Date.now() - started) / 4000));
     const none = [null, null, null];
@@ -236,7 +238,7 @@ const Fake = (() => {
 
   const Fake = {
     inputs_open() {
-      if (location.hash === "#no-input") return { error: "Apollo can't find any input. Plug in your guitar or a mic, then press Look again." };
+      if (location.hash === "#no-input") return { error: "Apollo can't find a guitar or a mic. Plug one in, then press Look again." };
       return Fake.inputs_levels();
     },
     inputs_levels() { return { inputs: fakeInputs() }; },
@@ -265,7 +267,11 @@ const Fake = (() => {
       return fakeSongs().map(({ parts, score_pct, next_up, ...short }) => short);
     },
     song_status(id) { return Fake.list_songs().find((s) => s.id === id); },
-    import_song() { return { planned: "In the real app this opens the file picker" }; },
+    pick_songs() { return { planned: "In the real app this opens the file picker" }; },
+    add_sample_song() {
+      hasSample = true;
+      return Fake.song_status("sample");
+    },
     remove_song(id) { removed.add(id); return null; },
     song(id) {
       const song = fakeSongs().find((s) => s.id === id);

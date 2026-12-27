@@ -351,6 +351,38 @@ const checks = {
     await until("it is kept", async () => (await python("song", "riff")).takes[0].starred);
     await until("the star shows it", () => find(`#panel ${key("star 1")}`).getAttribute("aria-pressed") === "true");
   },
+
+  // ---- The first hour: test_window.py has the same heading ----
+
+  // Two files, of which one is broken, from choosing them to a song that is ready
+  async adding_songs_and_waiting() {
+    await click("#firstTime .add-first");
+    await until("it says which file is broken", () => find("#toast").textContent.includes("broken.wav"));
+    await until("the time left shows", () => find("#songBar").textContent.includes("About 2 min left"));
+    await appears(`#songBar ${key("guitar")}`);               // the guitar can be set up in the meantime
+    await click(`#home ${key("open")}`);
+    await until("the step fills up", () => find("#panel .step.running")?.style.getPropertyValue("--p") === "44");
+    await until("the song says that it is ready", () => find("#toast").textContent.includes("sample"));
+    await appears(`#panel ${key("play 1")}`);
+  },
+
+  async the_sample_song() {
+    await click(key("sample"));
+    await appears(`#songBar ${key("play")}`);
+    same(find("#songBar").querySelectorAll(".column").length, 4, "its parts");
+  },
+
+  // No guitar and no mic: the first practice still plays the song
+  async playing_without_any_input() {
+    await playSong();
+    await click(`#panel ${key("leave")}`);
+    await click("#wait button:not(.main)");                  // don't record
+    await until("practice plays", isPlaying);
+    await until("it says that nothing is scored", () => find("#hearing").textContent.includes("nothing is scored"));
+    same(Object.keys((await python("practice_status")).grades).length, 0, "notes that were graded");
+    press("Escape");
+    await practiceCloses();
+  },
 };
 
 // Runs the one that is named in the page's address, and tells test_window.py how it went

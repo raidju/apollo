@@ -92,6 +92,15 @@ def find_input(chosen: GuitarInput) -> int | None:
     return device.index
 
 
+def has_any_input() -> bool:
+    """False on a computer with nothing to listen with. Only call it while no sound is open."""
+    import sounddevice
+
+    if not _list_devices(sounddevice):
+        _look_again(sounddevice)
+    return bool(_list_devices(sounddevice))
+
+
 def _look_again(sounddevice: Any) -> None:
     """Make the audio library notice what was plugged in or out since it loaded."""
     # sounddevice has no public way to do this.
@@ -168,7 +177,7 @@ class InputMeters:
             meter.open(sounddevice)
         if not self._meters:
             raise InputNotFoundError(
-                "Apollo can't find any input. Plug in your guitar or a mic, "
+                "Apollo can't find a guitar or a mic. Plug one in, "
                 "then press Look again."
             )
 

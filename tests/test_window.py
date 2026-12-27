@@ -15,11 +15,13 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 
 import pytest
 import test_timing_check
 from test_guitar_input import PretendComputer, PretendInput
 from test_live_practice import CallbackStop
+from test_playalong import RIFF, make_chart
 from test_session import (  # noqa: F401
     SONG,
     add_the_guitars_own_track,
@@ -35,7 +37,9 @@ from test_ui_practice import (  # noqa: F401
     turn_recording_on,
 )
 
+from apollo import jobs
 from apollo.settings import Settings, save_settings
+from apollo.store import SongStore
 from apollo.ui.api import Api
 from apollo.ui.app import WEB_DIR
 
@@ -269,3 +273,91 @@ clicking_sound_card = test_timing_check.sound_card
 def test_the_guitar_setup(api, clicking_sound_card, computer, check, name) -> None:  # noqa: F811
     save_settings(Settings(skip_launch=True), api._settings_path)
     check(api, name)
+
+
+# ── the first hour ──────────────────────────────────────────────────────
+
+
+SAMPLE_WAV = pathlib.Path(__file__).parent / "fixtures" / "sample.wav"
+
+
+class RealTimeSpeakers(PretendSpeakers):
+    """Speakers that play by themselves, as fast as real ones."""
+
+    BLOCK = 2048
+
+    def __init__(self, callback, channels, samplerate, **options) -> None:
+        super().__init__(callback, channels, **options)
+        self.latency = 0.05
+        self._block_s = self.BLOCK / samplerate
+        self._stopped = threading.Event()
+
+    def start(self) -> None:
+        super().start()
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def abort(self) -> None:
+        self._stopped.set()
+
+    def _run(self) -> None:
+        while not self._stopped.wait(self._block_s):
+            self.hear(self.BLOCK)
+
+
+class QuickPrep:
+    """Stands in for the prep process. The song is ready after a few seconds."""
+
+    def __init__(self, song_id: str, store: SongStore) -> None:  # noqa: F811
+        self._song_id, self._store = song_id, store
+        self._ready_at = time.monotonic() + 8
+        progress = {"percent": 40, "step_pct": 44, "left_s": 118}
+        store.write_prep_progress(song_id, progress)
+        song = store.read_song(song_id)
+        song["stages"]["separate"] = "running"
+        store.write_song(song_id, song)
+
+    @property
+    def exitcode(self) -> int | None:
+        if time.monotonic() < self._ready_at:
+            return None
+        song = self._store.read_song(self._song_id)
+        song["stages"] = {
+            "ingest": "done",
+            "separate": "done",
+            "transcribe": {"guitar": "done"},
+            "chart": {"guitar": "done"},
+        }
+        self._store.write_chart(self._song_id, "guitar", make_chart(RIFF))
+        self._store.write_song(self._song_id, song)
+        return 0
+
+
+def test_adding_songs_and_waiting(ready, check, tmp_path, monkeypatch) -> None:
+    ready.remove_song(SONG)
+    ready.remove_song("new")
+    save_settings(Settings(recording_asked=True), ready._settings_path)
+    broken = tmp_path / "broken.wav"
+    broken.write_bytes(b"this is not audio")
+    monkeypatch.setattr(ready, "pick_songs", lambda: [str(broken), str(SAMPLE_WAV)])
+    monkeypatch.setattr(
+        jobs, "start_prep", lambda song, _part, root: QuickPrep(song, SongStore(root))
+    )
+    check(ready, "adding_songs_and_waiting")
+
+
+def test_the_sample_song(ready, check) -> None:
+    ready.remove_song(SONG)
+    ready.remove_song("new")
+    check(ready, "the_sample_song")
+
+
+def test_playing_without_any_input(ready, check, computer) -> None:
+    def no_input(**_options) -> None:
+        raise computer.PortAudioError("Error querying device -1")
+
+    computer.plugged_in = [("Speakers", 0, 0)]
+    computer._initialize()
+    computer.Stream = no_input
+    computer.OutputStream = RealTimeSpeakers
+    save_settings(Settings(skip_launch=True), ready._settings_path)
+    check(ready, "playing_without_any_input")

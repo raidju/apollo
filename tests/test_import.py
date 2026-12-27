@@ -70,8 +70,7 @@ def test_a_file_that_is_not_audio_adds_no_song(tmp_path) -> None:
     broken = tmp_path / "broken.wav"
     broken.write_bytes(b"this is not audio")
     api = Api(tmp_path / "songs")
-    with pytest.raises(ValueError, match=r"broken\.wav"):
-        api.import_path(str(broken))
+    assert "broken.wav" in api.import_path(str(broken))["error"]
     assert api.list_songs() == []
     assert list((tmp_path / "songs").iterdir()) == []  # not even a copy of the file
 

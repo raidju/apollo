@@ -34,7 +34,7 @@ from apollo.hands_free import (
 )
 from apollo.playalong import listen
 from apollo.practice import Section, check_speed, fit_section
-from apollo.scoring import SessionScore
+from apollo.scoring import SessionScore, score_session
 from apollo.take_recorder import TakeRecorder
 
 # Gives the backing track at a speed, as (audio, sample rate).
@@ -236,6 +236,11 @@ class LiveHandsFree:
         with self._lock:
             practice = self._practice
             now_s = self._now_s()
+            no_input = self._audio is not None and self._audio.no_input
+            pieces = practice.pieces_so_far()
+            if no_input:  # nobody could have hit anything, so nothing is a miss
+                pieces = [{**p, "hit_pct": None, "state": "new"} for p in pieces]
+            score = score_session([], []) if no_input else practice.score()
             return {
                 "state": practice.state,
                 "reason": None if practice.state == PLAYING else practice.reason,
@@ -244,7 +249,7 @@ class LiveHandsFree:
                 "song_time_s": practice.song_time_s(now_s),
                 "speed_pct": practice.speed_pct,
                 "piece": practice.piece_at(now_s),
-                "pieces": practice.pieces_so_far(),
+                "pieces": pieces,
                 "next_note_ids": [note["id"] for note in practice.next_notes()],
                 "stops": practice.stops,
                 "go_backs": practice.go_backs,
@@ -252,8 +257,9 @@ class LiveHandsFree:
                 "error": self._error,
                 "hear_problem": self._hear_problem,
                 "from_recording": self._load_recording is not None,
+                "no_input": no_input,
                 # The latest try at every note, and how the first tries went.
-                "score": practice.score().to_dict(),
+                "score": score.to_dict(),
                 "first_try_hit_pct": practice.first_try_score().hit_pct,
             }
 

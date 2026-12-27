@@ -8,6 +8,7 @@ their own, and song.json always says how far they got. Importing the song
 from __future__ import annotations
 
 import contextlib
+import errno
 import multiprocessing
 import os
 import pathlib
@@ -15,10 +16,21 @@ import subprocess
 import sys
 
 from apollo.paths import is_packaged, project_root
+from apollo.prep_progress import PrepProgress
 from apollo.store import SongStore
 
 # Stops Windows opening a black console window while prep runs.
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+DISK_FULL = "This computer's disk is full. Free some space, then try again."
+OUT_OF_MEMORY = (
+    "Song prep stopped before it finished. The computer may have run"
+    " out of memory. Close other apps and try again."
+)
+
+
+class NoNotesError(ValueError):
+    """There is nothing to play in this song. The message is for the player."""
 
 
 def start_prep(
@@ -155,6 +167,7 @@ def _run_prep(song_id: str, target: str, store_root: pathlib.Path) -> None:
     Updates song.json before and after each step so the UI can show
     live progress. On any error, marks the failing stage as 'failed',
     saves the reason as the song's "error", and exits with a non-zero code.
+    Steps that finished in an earlier try are not done again.
     """
     # Import here so the imports only happen inside the child process.
     from apollo.chart import build_chart
@@ -163,24 +176,59 @@ def _run_prep(song_id: str, target: str, store_root: pathlib.Path) -> None:
 
     store = SongStore(store_root)
 
+    def write_tab() -> None:
+        """The last step. A song with an empty tab would look ready to play."""
+        if build_chart(song_id, target, store) == 0:
+            raise NoNotesError("Apollo found no guitar notes in this song.")
+
+    progress = PrepProgress(song_id, store)
     steps = [
-        ("separate", lambda: separate(song_id, target, store), None),
+        ("separate", lambda: separate(song_id, target, store, progress.finished), None),
         ("transcribe", lambda: transcribe(song_id, target, store), target),
-        ("chart", lambda: build_chart(song_id, target, store), target),
+        ("chart", write_tab, target),
     ]
 
-    for stage_key, fn, sub in steps:
-        try:
-            _set_stage(song_id, stage_key, "running", store, sub=sub)
-            print(f"[prep] {stage_key}: running", flush=True)
-            fn()
-            _set_stage(song_id, stage_key, "done", store, sub=sub)
-            print(f"[prep] {stage_key}: done", flush=True)
-        except Exception as exc:
-            reason = str(exc) or type(exc).__name__
-            _set_stage(song_id, stage_key, "failed", store, sub=sub, error=reason)
-            print(f"[prep] {stage_key}: failed — {exc}", flush=True)
-            sys.exit(1)
+    stages = store.read_song(song_id)["stages"]
+    left = [step for step in steps if _state(stages, step[0], step[2]) != "done"]
+
+    with progress:
+        for stage_key, fn, sub in left or steps:
+            try:
+                _set_stage(song_id, stage_key, "running", store, sub=sub)
+                print(f"[prep] {stage_key}: running", flush=True)
+                progress.start_step(stage_key)
+                fn()
+                _set_stage(song_id, stage_key, "done", store, sub=sub)
+                print(f"[prep] {stage_key}: done", flush=True)
+            except Exception as exc:
+                reason = explain_failure(exc)
+                _set_stage(song_id, stage_key, "failed", store, sub=sub, error=reason)
+                print(f"[prep] {stage_key}: failed — {exc!r}", flush=True)
+                sys.exit(1)
+
+
+def _state(stages: dict, stage: str, sub: str | None) -> str:
+    """One step's state in song.json."""
+    return stages[stage] if sub is None else stages[stage][sub]
+
+
+def explain_failure(problem: Exception) -> str:
+    """Say what went wrong and what to do, for the player. prep.log has the details."""
+    from apollo.separate import ModelNotDownloadedError
+
+    text = str(problem).lower()
+    if isinstance(problem, (ModelNotDownloadedError, NoNotesError)):
+        return str(problem)
+    if isinstance(problem, ImportError):
+        return (
+            "The song preparation tools aren't installed on this computer."
+            " The README says how to install them."
+        )
+    if isinstance(problem, OSError) and problem.errno == errno.ENOSPC:
+        return DISK_FULL
+    if isinstance(problem, MemoryError) or "not enough memory" in text:
+        return OUT_OF_MEMORY
+    return "Apollo could not finish preparing this song. Try again, or add it from another file."
 
 
 def _clear_old_failure(song_id: str, target: str, store: SongStore) -> None:
@@ -216,11 +264,7 @@ def mark_if_cut_off(song_id: str, target: str, store: SongStore) -> None:
         return
     for stage, sub, state in steps:
         if state != "done":
-            reason = (
-                "Song prep stopped before it finished. The computer may have run"
-                " out of memory. Close other apps and try again."
-            )
-            _set_stage(song_id, stage, "failed", store, sub=sub, error=reason)
+            _set_stage(song_id, stage, "failed", store, sub=sub, error=OUT_OF_MEMORY)
             return
 
 

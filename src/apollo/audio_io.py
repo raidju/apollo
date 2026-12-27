@@ -27,7 +27,12 @@ from typing import Any, BinaryIO
 import numpy as np
 import soundfile
 
-from apollo.guitar_input import GuitarInput, InputNotFoundError, find_input
+from apollo.guitar_input import (
+    GuitarInput,
+    InputNotFoundError,
+    find_input,
+    has_any_input,
+)
 
 # 2048 samples is about 46 ms at 44.1 kHz: long enough to hold two cycles of
 # low E (82 Hz), which the pitch detector needs.
@@ -288,7 +293,8 @@ class PlayOnCue:
     stop() is called, and play() and go_quiet() can be called at any time.
 
     recording is a guitar to use in place of the mic. It plays from start() on.
-    guitar_input is the input to record, or None for the computer's default.
+    guitar_input is the input to record, or None for the computer's default. On a
+    computer without any input, the music still plays and nothing is heard.
     """
 
     def __init__(
@@ -303,6 +309,7 @@ class PlayOnCue:
         self.sample_rate = sample_rate
         self.channels = channels
         self.error: str | None = None
+        self.no_input = False  # known once it has started
         self.round_trip_s = 0.0
         self._output_delay_s = 0.0
         self._samples_done = 0
@@ -319,14 +326,15 @@ class PlayOnCue:
 
     def start(self) -> None:
         """Open the audio device, playing nothing. Raises an error if it can't."""
-        self._stream, input_delay_s, self._output_delay_s = _open_stream(
-            self.sample_rate,
-            self.channels,
-            self._on_audio,
-            self._on_finished,
-            self._recording,
-            self._guitar_input,
-        )
+        try:
+            opened = self._open(self._recording)
+        except Exception:
+            chosen = self._guitar_input is not None and self._guitar_input.name
+            if self._recording is not None or chosen or has_any_input():
+                raise
+            opened = self._open(np.zeros(0, dtype=np.float32))  # a silent guitar
+            self.no_input = True
+        self._stream, input_delay_s, self._output_delay_s = opened
         self.round_trip_s = input_delay_s + self._output_delay_s
         try:
             self._stream.start()
@@ -334,6 +342,17 @@ class PlayOnCue:
             self._stream.close()
             self._stream = None
             raise
+
+    def _open(self, recording: np.ndarray | None) -> tuple[Any, float, float]:
+        """Open the audio device, with a recorded guitar or with the mic."""
+        return _open_stream(
+            self.sample_rate,
+            self.channels,
+            self._on_audio,
+            self._on_finished,
+            recording,
+            self._guitar_input,
+        )
 
     def play(
         self, track: np.ndarray, track_time_s: float, at_mic_time_s: float

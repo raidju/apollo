@@ -36,6 +36,7 @@ def main(self_check: str | None = None) -> None:
     )
     api._window = window
     window.events.closed += api._shutdown
+    api._continue_preps()
     debug = os.environ.get("APOLLO_DEBUG") == "1"
     if self_check:
         from apollo.ui import selfcheck

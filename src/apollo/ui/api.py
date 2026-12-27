@@ -16,6 +16,7 @@ the tuner, the guitar setup and any recording that is playing.
 
 from __future__ import annotations
 
+import errno
 import functools
 import json
 import pathlib
@@ -38,6 +39,7 @@ from apollo import (
     parts,
     plan,
     practice,
+    sample_song,
 )
 from apollo.guitar_input import GuitarInput, InputMeters
 from apollo.live_tuner import LiveTuner
@@ -75,6 +77,8 @@ def _explain_problems(method: Callable) -> Callable:
         except KeyError as problem:
             return {"error": str(problem.args[0])}
         except (OSError, ValueError) as problem:
+            if getattr(problem, "errno", None) == errno.ENOSPC:
+                return {"error": jobs.DISK_FULL}
             return {"error": str(problem)}
 
     return with_explanation
@@ -127,17 +131,21 @@ class Api:
         self._update_jobs()
         return self._sleeve(self._store.read_song(song_id))
 
-    def import_song(self) -> dict[str, Any] | None:
-        """Open the file picker, then import and start prepping the chosen file."""
+    def pick_songs(self) -> list[str]:
+        """Open the file picker. The paths the player chose, for import_path."""
         import webview  # only needed when the window is open
 
         chosen = self._window.create_file_dialog(
-            webview.FileDialog.OPEN, allow_multiple=False, file_types=SUPPORTED_FILES
+            webview.FileDialog.OPEN, allow_multiple=True, file_types=SUPPORTED_FILES
         )
-        if not chosen:
-            return None
-        return self.import_path(chosen[0])
+        return list(chosen or [])
 
+    @_explain_problems
+    def add_sample_song(self) -> dict[str, Any]:
+        """Add the song that comes with Apollo. It is ready to play at once."""
+        return self.song_status(sample_song.add(self._store))
+
+    @_explain_problems
     def import_path(self, path: str) -> dict[str, Any]:
         """Import a file by path and prep it in the background, unless that's done or running."""
         from apollo.ingest import ingest
@@ -184,23 +192,50 @@ class Api:
                 if job.exitcode is not None:
                     del self._jobs[song_id]
                     jobs.mark_if_cut_off(song_id, "guitar", self._store)
-            if self._waiting and not self._jobs:
+            while self._waiting and not self._jobs:
                 song_id = self._waiting.pop(0)
+                if self._store.read_prep_progress(song_id):
+                    continue  # another Apollo is working on it already
                 self._jobs[song_id] = jobs.start_prep(
                     song_id, "guitar", self._store.root
                 )
 
-    def _sleeve(self, song: dict[str, Any]) -> dict[str, Any]:
-        """A song's summary, and if this window is prepping it or about to.
+    def _continue_preps(self) -> None:
+        """Called by app.py at the start: prepare what was not ready when Apollo closed."""
+        for song in reversed(self.list_songs()):
+            if song["status"] == "prepping" and not song["in_hand"]:
+                self.retry_prep(song["id"])
 
-        A song can be half prepped and not in_hand: the app was closed too early,
-        or the other window is working on it.
+    def _stop_preps(self) -> None:
+        """Stop preparing songs. Without this Apollo would keep running, unseen."""
+        with self._jobs_lock:
+            self._waiting.clear()
+            for song_id, job in self._jobs.items():
+                job.terminate()
+                job.join()
+                self._store.clear_prep_progress(song_id)
+            self._jobs.clear()
+
+    def _sleeve(self, song: dict[str, Any]) -> dict[str, Any]:
+        """A song's summary, how far its prep is, and if anyone is working on it.
+
+        A song can be half prepped and not in_hand, when Apollo was cut off.
         """
         sleeve = library.summarize(song)
         waiting = sleeve["id"] in self._waiting
         if waiting:
             sleeve |= {"status": "prepping", "status_text": "Waiting for another song"}
-        return {**sleeve, "in_hand": waiting or sleeve["id"] in self._jobs}
+        progress = None
+        if sleeve["status"] == "prepping" and not waiting:
+            progress = self._store.read_prep_progress(sleeve["id"])
+        if progress:
+            sleeve["percent"] = progress["percent"]
+        return {
+            **sleeve,
+            "step_pct": progress["step_pct"] if progress else 0,
+            "left_s": progress["left_s"] if progress else None,
+            "in_hand": bool(waiting or sleeve["id"] in self._jobs or progress),
+        }
 
     # ── Home menu ────────────────────────────────────────────────────
 
@@ -812,7 +847,8 @@ class Api:
     # ── Window ───────────────────────────────────────────────────────
 
     def _shutdown(self) -> None:
-        """Called by app.py when the window closes: save, and release the microphone."""
+        """Called by app.py when the window closes: save, and stop everything."""
+        self._stop_preps()
         with self._sound_lock:
             self._stop_sound()
 

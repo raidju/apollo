@@ -17,3 +17,5 @@ One line per decision: date — decision — why.
 - 2026-12-26 — recording is off until the player says yes, and a sign shows while it records — a mic can also pick up other people in the room
 - 2026-12-26 — if the chosen guitar input is unplugged, Apollo says so instead of using another mic — a laptop mic would hear the song and give wrong scores without anyone knowing why
 - 2026-12-26 — the lesson plan is Apollo's pick until the player changes it, and then theirs until they give it back — nothing they put together disappears overnight
+- 2026-12-26 — closing Apollo stops song preparation, and the next start continues it — it used to keep running unseen, and opening Apollo again could prepare the same song twice
+- 2026-12-26 — the sample song is our own tune, made by our own code — anyone can try Apollo right away, and nobody else owns any of it

@@ -160,7 +160,7 @@ def test_closing_turns_every_input_off(computer) -> None:
 
 def test_no_input_at_all_says_what_to_do(computer) -> None:
     computer.plugged_in = [("Speakers", 0, 0)]
-    with pytest.raises(InputNotFoundError, match="Plug in"):
+    with pytest.raises(InputNotFoundError, match="Plug one in"):
         InputMeters().open()
 
 
