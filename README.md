@@ -58,7 +58,7 @@ If a song has no guitar, the tab is made from the track that carries the lead, s
 
 | Part | Code |
 | --- | --- |
-| Song preparation | [ingest.py](src/apollo/ingest.py), [separate.py](src/apollo/separate.py), [transcribe.py](src/apollo/transcribe.py), [chart.py](src/apollo/chart.py) |
+| Song preparation | [ingest.py](src/apollo/ingest.py), [separate.py](src/apollo/separate.py), [transcribe.py](src/apollo/transcribe.py), [chart.py](src/apollo/chart.py), [fingering.py](src/apollo/fingering.py) |
 | Playback and recording | [audio_io.py](src/apollo/audio_io.py) |
 | Pitch and note detection | [pitch.py](src/apollo/pitch.py), [onsets.py](src/apollo/onsets.py), [strums.py](src/apollo/strums.py) |
 | Scoring | [scoring.py](src/apollo/scoring.py) |

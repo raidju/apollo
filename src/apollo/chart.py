@@ -9,13 +9,13 @@ from __future__ import annotations
 
 from collections import defaultdict
 
+from apollo.fingering import place_notes
 from apollo.store import SongStore
 from apollo.tuning import STANDARD, detect_tuning
 
 _CAPO = 0
 _MIDI_MIN = STANDARD[0]  # lowest note in standard tuning (open low E)
-_MIDI_MAX = 86  # highest note kept after fret assignment
-_FRET_MAX = 24
+_MIDI_MAX = 86  # highest note kept in a chart
 
 # clean_notes thresholds
 _CLEAN_MIDI_MIN = 33
@@ -56,7 +56,7 @@ def build_chart(song_id: str, target: str, store: SongStore) -> None:
     4. Pick the tuning. By default a low song gets a low tuning. With
        low_note_mode="shift" it stays in standard tuning and its low notes move
        up an octave, then any same-pitch overlaps the shift created are merged.
-    5. Assign string and fret, staying within 4 frets of the previous position.
+    5. Pick a string and fret for every note, for a hand that can reach them all.
     All 5 chart guarantees from ARCHITECTURE.md are satisfied.
     """
     song_data = store.read_song(song_id)
@@ -70,48 +70,25 @@ def build_chart(song_id: str, target: str, store: SongStore) -> None:
     events = _apply_shifts(events, low_note_mode)
     events = _merge_shifted_duplicates(events)
 
-    chart_notes: list[dict] = []
-    last_note: dict[int, dict] = {}
-    last_end: dict[int, float] = {}
-    prev_fret: int | None = None
-
-    for event in events:
-        if event["end_s"] <= event["start_s"]:
-            continue
-
-        midi = event["midi"]
-        if midi < tuning[0] or midi > _MIDI_MAX:
-            continue
-
-        result = _assign_string_fret(
-            midi, prev_fret, last_end, event["start_s"], tuning
-        )
-        if result is None:
-            _stop_ringing_note(midi, last_note, last_end, event["start_s"], tuning)
-            result = _assign_string_fret(
-                midi, prev_fret, last_end, event["start_s"], tuning
-            )
-        if result is None:
-            continue
-
-        assigned_string, assigned_fret = result
-        last_end[assigned_string] = event["end_s"]
-        prev_fret = assigned_fret
-
-        chart_notes.append(
-            {
-                "id": len(chart_notes),
-                "start_s": float(event["start_s"]),
-                "end_s": float(event["end_s"]),
-                "midi": midi,
-                "string": assigned_string,
-                "fret": assigned_fret,
-                "chord": None,
-                "octave_shift_applied": event["octave_shift_applied"],
-                "source_midi": event["source_midi"],
-            }
-        )
-        last_note[assigned_string] = chart_notes[-1]
+    playable = [
+        event
+        for event in events
+        if event["end_s"] > event["start_s"] and tuning[0] <= event["midi"] <= _MIDI_MAX
+    ]
+    chart_notes = [
+        {
+            "id": number,
+            "start_s": float(note["start_s"]),
+            "end_s": float(note["end_s"]),
+            "midi": note["midi"],
+            "string": note["string"],
+            "fret": note["fret"],
+            "chord": None,
+            "octave_shift_applied": note["octave_shift_applied"],
+            "source_midi": note["source_midi"],
+        }
+        for number, note in enumerate(place_notes(playable, tuning))
+    ]
 
     store.write_chart(
         song_id,
@@ -336,58 +313,3 @@ def _is_ghost(note: dict, all_events: list[dict]) -> bool:
         ):
             return True
     return False
-
-
-def _stop_ringing_note(
-    midi: int,
-    last_note: dict[int, dict],
-    last_end: dict[int, float],
-    start_s: float,
-    tuning: list[int],
-) -> None:
-    """Free a string for midi by ending an older note that is still ringing on it.
-
-    That is what happens on a real guitar: playing a string stops its last note.
-    Notes that started just now are part of the same chord and are never cut.
-    """
-    ringing = [
-        string
-        for string, note in last_note.items()
-        if note["end_s"] > start_s
-        and start_s - note["start_s"] > _ONSET_WINDOW_S
-        and 0 <= midi - tuning[string] - _CAPO <= _FRET_MAX
-    ]
-    if not ringing:
-        return
-    oldest = min(ringing, key=lambda string: last_note[string]["start_s"])
-    last_note[oldest]["end_s"] = float(start_s)
-    last_end[oldest] = start_s
-
-
-def _assign_string_fret(
-    midi: int,
-    prev_fret: int | None,
-    last_end: dict[int, float],
-    start_s: float,
-    tuning: list[int],
-) -> tuple[int, int] | None:
-    """Return (string, fret) for midi, or None if no string can play it.
-
-    Prefers options within 4 frets of the previous placed note; breaks
-    ties by lowest fret. Falls back to globally lowest fret if nothing is nearby.
-    """
-    valid = []
-    for string_idx, open_note in enumerate(tuning):
-        fret = midi - open_note - _CAPO
-        if 0 <= fret <= _FRET_MAX and start_s >= last_end.get(string_idx, 0.0):
-            valid.append((string_idx, fret))
-
-    if not valid:
-        return None
-
-    if prev_fret is not None:
-        nearby = [(s, f) for s, f in valid if abs(f - prev_fret) <= 4]
-        if nearby:
-            return min(nearby, key=lambda x: x[1])
-
-    return min(valid, key=lambda x: x[1])
