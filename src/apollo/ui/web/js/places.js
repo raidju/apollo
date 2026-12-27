@@ -15,6 +15,7 @@
 const Places = (() => {
   const { make, button, kbd } = Dom;
   const panel = document.getElementById("panel");
+  const glass = document.getElementById("panelEdge");
   const body = document.body;
   const cover = document.getElementById("startCover");
 
@@ -77,7 +78,8 @@ const Places = (() => {
     parts.title.title = screen.title;
     parts.note.textContent = screen.note || "";
     panel.style.setProperty("--c", screen.color || "var(--ink)");
-    body.style.setProperty("--panel-c", screen.color || "#6c8fdc");
+    // Only on the glass. On the body, every element on the page is worked out again.
+    glass.style.setProperty("--panel-c", screen.color || "#6c8fdc");
     Dom.redraw(parts.inside, () => screen.draw());
     const foot = screen.foot?.();
     parts.foot.hidden = !foot;

@@ -13,7 +13,10 @@
   position: absolute; left: 50%; top: 50%;
   /* size set by background.js to fit the screen */
 }
-.diag-row { height: 46px; overflow: hidden; display: flex; align-items: center; }
+/* No overflow: hidden here. A turned box that cuts off what is inside it has to be drawn on its own
+   first, and with one for every row that was half of all the work of drawing the window. The words
+   only reach past the ends of the row, and those are outside the window. */
+.diag-row { height: 46px; display: flex; align-items: center; }
 /* The words themselves are clear: only their blurred shadow shows, which is what makes them soft */
 .diag-track {
   --word: rgba(125, 119, 156, 0.6);
@@ -22,7 +25,7 @@
   color: transparent; text-shadow: 0 0 3px var(--word);
   will-change: transform;
 }
-.diag-track span { padding-right: 28px; }
+.diag-track div { padding-right: 28px; }
 .diag-row.accent-m .diag-track { --word: rgba(176, 86, 127, 0.69); }
 .diag-row.accent-b .diag-track { --word: rgba(96, 115, 204, 0.69); }
 
