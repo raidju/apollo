@@ -176,13 +176,14 @@ const Home = (() => {
     const isFirst = songs.length === 0;
     home.classList.toggle("first-time", isFirst);
     redraw($("firstTime"), () => (isFirst ? firstTime() : []));
+    Edges.draw();
   }
 
   function firstTime() {
-    return [
-      button("add-first", [make("b", "", "Add songs"), "MP3, WAV or video file"], addSong),
-      make("p", "", "Use music you own or have permission to use."),
-    ];
+    const add = button("add-first", [make("b", "", "Add songs"), "MP3, WAV or video file"], addSong);
+    add.insertAdjacentHTML("afterbegin", '<svg aria-hidden="true"><polygon/></svg>');   // its shape, from edges.js
+    add.append(make("small", "", "Use music you own or have permission to use."));
+    return add;
   }
 
   const actions = (...buttons) => make("div", "bar-actions", buttons);

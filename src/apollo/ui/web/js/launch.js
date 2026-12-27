@@ -10,7 +10,7 @@
 //   Launch.takeTurns(true)   a different one each time, and save the choice
 //   Launch.skipAll(true)     no launch at all, and save the choice
 //   await Launch.play({ title, color, from, onCovered })
-//   Launch.preview("wave", { title, color, from, caption })   show one, without choosing it
+//   Launch.preview("wave", { title, color, from })   show one, without choosing it
 //
 // The player's choices are the settings "launch" and "launch_turns" (settings.py).
 //
@@ -400,7 +400,7 @@ const Launch = (() => {
     return playing ? Promise.resolve() : run(launch, { ...look, onCovered: () => {}, isPreview: true });
   }
 
-  function run(launch, { title, color, from, onCovered, caption = null, isPreview = false }) {
+  function run(launch, { title, color, from, onCovered, isPreview = false }) {
     return new Promise((resolve) => {
       const scene = makeScene(launch, title, color, from);
       const started = performance.now();
@@ -419,7 +419,6 @@ const Launch = (() => {
         Background.settle();
         playing = null;
         scene.remove();
-        caption?.remove();
         resolve();
       }
       function frame(now) {
@@ -435,7 +434,6 @@ const Launch = (() => {
       if (isPreview) {
         scene.canvas.classList.add("preview");
         scene.canvas.addEventListener("click", end);
-        if (caption) document.body.append(caption);
       }
       requestAnimationFrame(frame);
     });

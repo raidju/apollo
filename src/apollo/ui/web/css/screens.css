@@ -49,14 +49,6 @@ body.open .panel {
 .launch-canvas { position: fixed; inset: 0; z-index: 9; width: 100%; height: 100%; pointer-events: none; }
 .launch-canvas.preview { pointer-events: auto; }   /* a click ends the preview, and nothing under it */
 
-/* What a previewed launch is, and the achievement that unlocks it */
-.launch-caption {
-  position: fixed; left: 50%; bottom: calc(36 * var(--u)); z-index: 10; transform: translateX(-50%); pointer-events: none;
-  padding: calc(14 * var(--u)) calc(26 * var(--u)); border: 1px solid var(--line-strong); border-radius: calc(12 * var(--u));
-  background: var(--ground); text-align: center; white-space: nowrap; font-size: calc(17 * var(--u)); line-height: 1.4;
-}
-.launch-caption b { display: block; font: 400 calc(22 * var(--u)) / 1.3 var(--font-display); }
-
 /* Covers the window while it warms up. Not quite solid on purpose: anything under a
    solid cover is skipped by the browser and would not be warmed up at all. */
 .start-cover {

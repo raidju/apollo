@@ -3,41 +3,53 @@
    (js/prep.js) and listening back (js/listen.js). --c is the song's color.
    ===================================================================== */
 
-/* ---------- Parts ---------- */
+/* ---------- What to play next ---------- */
+.next-up, .results { border: 1px solid rgba(244, 236, 220, 0.22); border-radius: calc(14 * var(--u)); background: color-mix(in srgb, var(--c) 9%, rgba(13, 11, 30, 0.7)); }
+.next-up { display: flex; align-items: center; gap: calc(12 * var(--u)); padding: calc(18 * var(--u)) calc(20 * var(--u)) calc(18 * var(--u)) calc(24 * var(--u)); }
+.next-name { flex: 1; min-width: 0; line-height: 1.35; white-space: nowrap; }
+.next-name > * { display: block; overflow: hidden; text-overflow: ellipsis; }
+.next-name b { font: 400 calc(26 * var(--u)) / 1.2 var(--font-display); }
+.next-up .main { min-width: calc(140 * var(--u)); }
+
+/* ---------- The two columns ---------- */
+/* Titles and rows are as tall on both sides, so they line up. Each row ends in one wide button. */
+.song-columns { --row: calc(54 * var(--u)); --button: calc(84 * var(--u)); display: grid; grid-template-columns: minmax(0, 1fr) calc(264 * var(--u)); gap: calc(44 * var(--u)); }
+.panel-body > .song-columns { flex: 1 1 0; min-height: calc(240 * var(--u)); margin-top: calc(6 * var(--u)); }
+.song-columns > section { min-height: 0; display: flex; flex-direction: column; }
+.song-head { flex: none; height: calc(44 * var(--u)); display: flex; align-items: center; justify-content: space-between; }
+ul + .song-head, .quiet + .song-head { margin-top: calc(12 * var(--u)); }
+.song-columns .btn-glass { padding: calc(5 * var(--u)) 0; }
+:is(.song-head, .take-row) .btn-glass, .part-row .btn-glass:last-child { width: var(--button); }
+.score { font: 400 calc(18 * var(--u)) / 1 var(--font-display); color: color-mix(in srgb, var(--c) 62%, #fff); }
+
 /* A song with many parts scrolls here, so the rest stays in view */
-.panel-body > .part-rows { flex: 0 1 auto; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
-.panel-body > .part-rows:has(:nth-child(4)) { min-height: calc(144 * var(--u)); }
+.part-rows { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 .part-row {
-  display: grid; align-items: center; gap: calc(20 * var(--u)); height: calc(48 * var(--u));
-  grid-template-columns: calc(120 * var(--u)) minmax(0, 1fr) calc(46 * var(--u)) calc(180 * var(--u)) calc(118 * var(--u)) calc(84 * var(--u));
+  display: grid; align-items: center; gap: calc(16 * var(--u)); height: var(--row);
+  grid-template-columns: minmax(calc(84 * var(--u)), 1fr) minmax(0, 1fr) calc(54 * var(--u)) calc(108 * var(--u)) calc(112 * var(--u)) var(--button);
 }
-.part-row .btn-glass { padding: calc(5 * var(--u)) 0; }
 .part-row .btn-glass[aria-pressed="true"] { background: rgba(244, 236, 220, 0.2); border-color: var(--ink); }
 .part-name { padding: calc(4 * var(--u)) 0; text-align: left; font-weight: 700; font-size: calc(17 * var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .part-name:hover { text-decoration: underline; text-underline-offset: 3px; }
-.part-name:focus-visible { outline-offset: -2px; }
+.part-name:focus-visible, .part-row .btn-glass:focus-visible { outline-offset: -2px; }
 .part-row input {
   width: 100%; min-width: 0; height: calc(34 * var(--u)); padding: 0 calc(8 * var(--u));
   border: 1px solid var(--ink); border-radius: calc(7 * var(--u)); background: var(--ground); color: var(--ink); font: 700 calc(16 * var(--u)) var(--font-body);
 }
 .part-row small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.song-bottom { display: grid; grid-template-columns: minmax(0, 1fr) calc(300 * var(--u)); gap: calc(36 * var(--u)); margin-top: calc(8 * var(--u)); }
-.song-bottom .side-by-side .btn-glass { padding-block: calc(5 * var(--u)); }
-.song-bottom .side-by-side { min-height: calc(40 * var(--u)); margin-bottom: calc(10 * var(--u)); line-height: 1.35; font-size: calc(16 * var(--u)); }
-.song-bottom section > h3 { line-height: calc(40 * var(--u)); }
+.take-row { display: grid; grid-template-columns: minmax(0, 1fr) auto var(--button); align-items: center; gap: calc(16 * var(--u)); height: var(--row); line-height: 1.25; }
+.take-row span > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .accuracy svg { display: block; width: 100%; height: calc(88 * var(--u)); margin-top: calc(6 * var(--u)); overflow: visible; }
 .accuracy path, .accuracy polyline { fill: none; vector-effect: non-scaling-stroke; }
 .accuracy path { stroke: rgba(244, 236, 220, 0.16); }
 .accuracy polyline { stroke: color-mix(in srgb, var(--c) 80%, #fff); stroke-width: 3; stroke-linejoin: round; }
-.play-row { display: flex; gap: calc(12 * var(--u)); margin-top: auto; }
-.play-row .main { flex: 1; }
 
 /* ---------- How it went ---------- */
 .results {
   display: grid; grid-template-columns: auto minmax(0, 1fr) calc(230 * var(--u)); align-items: center; gap: calc(28 * var(--u)) calc(36 * var(--u));
-  padding: calc(32 * var(--u)) calc(36 * var(--u)); border: 1px solid rgba(244, 236, 220, 0.22); border-radius: calc(14 * var(--u));
-  background: color-mix(in srgb, var(--c) 9%, rgba(13, 11, 30, 0.7));
+  padding: calc(32 * var(--u)) calc(36 * var(--u));
 }
 .results > :is(.note-bars, .bar-key, .result-actions, .fresh) { grid-column: 1 / -1; }
 .result-score { font: 400 calc(96 * var(--u)) / 1 var(--font-display); color: color-mix(in srgb, var(--c) 88%, #fff); }
