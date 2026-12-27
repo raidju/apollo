@@ -1,5 +1,5 @@
 // =====================================================================
-// appearance.js: picking the launch, and turning movement off.
+// appearance.js: picking the home menu and the launch, and turning movement off.
 // The first three launches are open to everyone and show a small preview.
 // Achievements unlock the others (achievements.py). Those have a button that
 // plays them once over the whole window, also while they are locked.
@@ -9,8 +9,8 @@ const Appearance = (() => {
   const { make, button, named, keyed, toggle } = Dom;
 
   const OPEN_TO_ALL = 3;
-  const PREVIEW_W = 330;
-  const PREVIEW_H = 138;        // the shape of the box it is shown in, so the name is never cut off
+  const PREVIEW_W = 264;
+  const PREVIEW_H = 150;        // the shape of the box it is shown in, so the name is never cut off
   const LOOP_S = 1.6;          // how long a preview rests on the finished launch before it plays again
   const STILL_AT = 0.86;       // the moment a still preview shows, as a share of the launch
 
@@ -46,12 +46,14 @@ const Appearance = (() => {
     const have = extras.filter((l) => l.unlocked).length;
     queueMicrotask(play);
     return [
-      make("h3", "", "Launch animation"),
-      group("launch-previews", launches.slice(0, OPEN_TO_ALL).map(preview)),
+      make("div", "looks", [
+        make("section", "", [make("h3", "", "Home menu"), group("Home menu", "look-previews", [menuPreview(false), menuPreview(true)])]),
+        make("section", "", [make("h3", "", "Launch animation"), group("Launches", "look-previews", launches.slice(0, OPEN_TO_ALL).map(preview))]),
+      ]),
       make("div", "side-by-side", [
         make("h3", "", `More launches, ${have} of ${extras.length} unlocked`), button("btn-glass small", "See achievements", Achievements.open),
       ]),
-      group("launch-extras", extras.map(extra)),
+      group("More launches", "launch-extras", extras.map(extra)),
     ];
   }
 
@@ -64,10 +66,10 @@ const Appearance = (() => {
     ]);
   }
 
-  function group(className, buttons) {
+  function group(name, className, buttons) {
     const box = make("div", className, buttons);
     box.setAttribute("role", "group");
-    box.setAttribute("aria-label", className === "launch-extras" ? "More launches" : "Launches");
+    box.setAttribute("aria-label", name);
     return box;
   }
 
@@ -78,6 +80,26 @@ const Appearance = (() => {
   }
 
   const songToShow = () => Home.chosen() || { title: "Your song", hue: 10 };
+
+  // A small drawing of each home menu, in the chosen song's color
+  const GLASS = 'fill="#16132f" stroke="#a9a2b4"';
+  const MENUS = {
+    middle: `<path d="M44 34H204L193 64H33Z" fill="var(--c)"/><path d="M56 44h84v11H56z" fill="#f4ecdc"/>
+      <path d="M36 72h52v6H36zM33 85h64v6H33zM30 98h44v6H30z" fill="#a59fc4"/><path d="M0 110H200L212 98V42L224 30H280V160H0Z" ${GLASS}/>
+      <path d="M8 118h24v42H8zM36 124h24v36H36zM64 134h24v26H64zM92 146h24v14H92z" fill="var(--c)"/>`,
+    side: `<path d="M0 20H38L50 32V108L74 126H280V160H0Z" ${GLASS}/><path d="M280 38H234L222 50V126H280Z" ${GLASS}/>
+      <path d="M4 40h42v9H4z" fill="var(--c)"/><path d="M8 56h30v5H8zM8 68h34v5H8zM8 80h26v5H8z" fill="#a59fc4"/>
+      <path d="M8 136h58v12H8z" fill="#f4ecdc"/><path d="M104 134h16v18h-16zM124 134h16v18h-16zM144 134h16v18h-16zM164 134h16v18h-16z" fill="var(--c)"/>`,
+  };
+
+  function menuPreview(isSide) {
+    const b = keyed(button("launch-preview", make("b", "", isSide ? "Song list" : "Big songs"),
+      () => change(() => Bridge.call("save_settings", { songs_on_side: isSide }))), isSide ? "songs left" : "songs middle");
+    b.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 280 160" preserveAspectRatio="none" aria-hidden="true">${MENUS[isSide ? "side" : "middle"]}</svg>`);
+    b.style.setProperty("--c", Words.colorOf(songToShow()));
+    b.setAttribute("aria-pressed", isSide === Boolean(settings.songs_on_side));
+    return b;
+  }
 
   function preview(launch) {
     const canvas = make("canvas");

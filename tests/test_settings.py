@@ -62,6 +62,14 @@ def test_the_launch_is_remembered(tmp_path) -> None:
     assert load_settings(path) == Settings(launch="roll", launch_turns=True)
 
 
+def test_the_home_menu_is_remembered(tmp_path) -> None:
+    path = tmp_path / "settings.json"
+    path.write_text('{"schema_version": 1, "latency_ms": 5}')
+    assert not load_settings(path).songs_on_side  # saved before there was a choice
+    save_settings(Settings(songs_on_side=True), path)
+    assert load_settings(path).songs_on_side
+
+
 def test_an_unknown_launch_becomes_the_first_one(tmp_path) -> None:
     path = tmp_path / "settings.json"
     path.write_text('{"schema_version": 1, "latency_ms": 5, "launch": ["rows", 1]}')

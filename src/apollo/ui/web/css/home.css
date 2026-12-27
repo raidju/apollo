@@ -18,7 +18,8 @@
 body.away .home { opacity: 0; visibility: hidden; transition: opacity 200ms, visibility 0s 200ms; }
 
 /* A screen is open: the song list stays, everything else makes room for it */
-body.open :is(.home-glow, .tonight-title, .tonight, .song-bar, .first-steps) { visibility: hidden; }
+#tonightEdge { display: none; }
+body.open :is(.home-glow, #tonightEdge, .tonight-title, .tonight, .song-bar, .first-steps) { visibility: hidden; }
 body.open .add-songs { left: calc(12 * var(--u)); right: auto; top: auto; bottom: calc(20 * var(--u)); width: calc(230 * var(--u)); }
 
 /* A little of the chosen song's color in the open space */
@@ -80,32 +81,33 @@ body.open .add-songs { left: calc(12 * var(--u)); right: auto; top: auto; bottom
 .song-row small { justify-self: end; margin-right: calc(100 * var(--u)); font: 700 calc(16 * var(--u)) / 1.4 var(--font-body); color: #cbc4dd; text-shadow: 0 0 8px #07051a, 0 0 4px #07051a; white-space: nowrap; }
 .song-row:focus-visible { outline-offset: -3px; }
 .song-row:hover { color: var(--ink); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 30%, transparent), transparent 80%); }
-body:not(.open) .song-row.chosen {
+body:not(.open) .home:not(.side) .song-row.chosen {
   height: calc(158 * var(--u)); align-content: center; row-gap: calc(7 * var(--u)); color: var(--ink); font-size: calc(var(--size) * var(--u)); line-height: 1.15;
   background: linear-gradient(90deg, color-mix(in srgb, var(--c) 62%, #14112c), color-mix(in srgb, var(--c) 30%, transparent) 60%, transparent);
 }
-body:not(.open) .song-row.chosen span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; padding-bottom: 0.08em; }
-body:not(.open) .song-row.chosen b { font-size: calc(46 * var(--u)); }
-body:not(.open) .song-row.chosen small { justify-self: start; margin: 0; grid-column: 1 / -1; color: var(--ink); font: 700 calc(18 * var(--u)) / 1.4 var(--font-body); }
+body:not(.open) .home:not(.side) .song-row.chosen span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; padding-bottom: 0.08em; }
+body:not(.open) .home:not(.side) .song-row.chosen b { font-size: calc(46 * var(--u)); }
+body:not(.open) .home:not(.side) .song-row.chosen small { justify-self: start; margin: 0; grid-column: 1 / -1; color: var(--ink); font: 700 calc(18 * var(--u)) / 1.4 var(--font-body); }
 .no-songs { margin: calc(12 * var(--u)) calc(18 * var(--u)); font-size: calc(17 * var(--u)); }
 
-/* With a screen open, and before the first song, the list is a narrow one on the left edge */
-body.open .song-list, .first-time .song-list {
+/* The list is a narrow one on the left edge with a screen open, before the first song,
+   and when Appearance puts it there */
+body.open .song-list, .first-time .song-list, .side .song-list {
   left: calc(12 * var(--u)); right: auto; width: calc(230 * var(--u)); top: calc(152 * var(--u)); bottom: calc(100 * var(--u));
   padding: 0; transform: none;
 }
-body.open .song-row {
+.home:is(.side, body.open *) .song-row {
   height: calc(44 * var(--u)); padding: 0 calc(14 * var(--u)) 0 calc(16 * var(--u)); display: flex; gap: calc(13 * var(--u));
   border: 1px solid transparent; border-radius: calc(10 * var(--u)); color: var(--ink); font: 700 calc(18 * var(--u)) / 1.4 var(--font-body); transition: none;
 }
-body.open .song-row > * { transform: none; text-shadow: none; }
-body.open .song-row::before { content: ""; flex: none; width: calc(9 * var(--u)); height: calc(20 * var(--u)); border-radius: calc(3 * var(--u)); background: var(--c); transform: skewX(-20deg); }
-body.open .song-row small, .song-bar .column small { display: none; }
-body.open .song-row b { margin-left: auto; font-size: calc(18 * var(--u)); }
-body.open .song-row:hover { background: color-mix(in srgb, var(--c) 20%, transparent); }
-body.open .song-row.chosen { background: color-mix(in srgb, var(--c) 40%, #14112c); border-color: color-mix(in srgb, var(--c) 70%, #fff); }
-body.open .song-row.chosen::before { height: calc(28 * var(--u)); }
-body.open .song-row.chosen b { color: var(--ink); }
+.home:is(.side, body.open *) .song-row > * { transform: none; text-shadow: none; }
+.home:is(.side, body.open *) .song-row::before { content: ""; flex: none; width: calc(9 * var(--u)); height: calc(20 * var(--u)); border-radius: calc(3 * var(--u)); background: var(--c); transform: skewX(-20deg); }
+.home:is(.side, body.open *) .song-row small, .song-bar .column small { display: none; }
+.home:is(.side, body.open *) .song-row b { margin-left: auto; font-size: calc(18 * var(--u)); }
+.home:is(.side, body.open *) .song-row:hover { background: color-mix(in srgb, var(--c) 20%, transparent); }
+.home:is(.side, body.open *) .song-row.chosen { background: color-mix(in srgb, var(--c) 40%, #14112c); border-color: color-mix(in srgb, var(--c) 70%, #fff); }
+.home:is(.side, body.open *) .song-row.chosen::before { height: calc(28 * var(--u)); }
+.home:is(.side, body.open *) .song-row.chosen b { color: var(--ink); }
 
 /* ---------- Tonight ---------- */
 .tonight-title { right: calc(36 * var(--u)); width: calc(258 * var(--u)); top: calc(208 * var(--u)); font-size: calc(26 * var(--u)); }

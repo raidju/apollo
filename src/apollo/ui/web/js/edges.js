@@ -18,6 +18,10 @@ const Edges = (() => {
   const HOME_BAR = 214;       // the home menu's one glass: a bar for the chosen song, which
   const TONIGHT_TOP = 156;    // turns up into tonight's plan on the right (home.css has the same numbers)
   const TONIGHT_WIDTH = 330;
+  // The home menu with the songs on the side (home-side.css has the same numbers)
+  const SIDE_SLANT = [124, 86];   // the corner where the list meets the bar: this far across and up
+  const SIDE_TONIGHT_TOP = 186;
+  const SIDE_TONIGHT_WIDTH = 292;
   const PANEL_LEFT = 282;     // the open screen (screens.css has the same numbers)
   const PANEL_TOP = 160;
 
@@ -28,7 +32,8 @@ const Edges = (() => {
   function shapes(w, h) {
     const barTop = h - BAR_HEIGHT;
     const tonightLeft = w - TONIGHT_WIDTH;
-    const [across, up] = FIRST_SLANT;
+    const isSide = home.classList.contains("side");
+    const [across, up] = isSide ? SIDE_SLANT : FIRST_SLANT;
     // With a screen open, only the song list is left, down to the bottom of the window
     if (document.body.classList.contains("open")) {
       return {
@@ -42,8 +47,14 @@ const Edges = (() => {
         },
       };
     }
-    if (home.classList.contains("first-time")) {
+    if (isSide || home.classList.contains("first-time")) {
+      const left = w - SIDE_TONIGHT_WIDTH;
+      const tonightEdge = {
+        line: [[w, SIDE_TONIGHT_TOP], [left + 60, SIDE_TONIGHT_TOP], [left, SIDE_TONIGHT_TOP + 60], [left, barTop]],
+        border: [[w, barTop]],
+      };
       return {
+        ...(isSide && { tonightEdge }),
         songsEdge: {
           line: [
             [0, LIST_TOP], [196, LIST_TOP], [LIST_WIDTH, LIST_TOP + 58],
@@ -80,6 +91,7 @@ const Edges = (() => {
       edge.querySelector("polyline").setAttribute("points", inPx(line).join(" "));
     }
     drawAddFirst(unit);
+    // Tonight has no frost when the songs are on the side: the words show through it.
     // The frost behind the glass, and the holes it leaves in the scanlines (background.css).
     const { songsEdge, panelEdge = "" } = outlines;
     const field = document.getElementById("field").style;

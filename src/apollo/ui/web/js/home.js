@@ -1,6 +1,7 @@
 // =====================================================================
 // home.js: the home menu. Your songs in big type, the chosen song's parts
-// along the bottom, and tonight's plan on the right.
+// along the bottom, and tonight's plan on the right. Appearance can put the songs
+// on the left edge instead (home-side.js).
 //
 // Python works out every score, what is next and the plan (api.py, home()).
 // This file only shows them. While a song is prepping it asks again every
@@ -29,6 +30,7 @@ const Home = (() => {
   let plan = { parts: [], minutes: 0, made_by_player: false };
   let worthAdding = [];        // parts the plan could use, for the lesson plan screen
   let chosenId = null;
+  let isSide = false;          // the songs are on the left edge, not in the middle
   let searching = "";
   let pollTimer = null;
   let wheelAt = 0;
@@ -104,11 +106,18 @@ const Home = (() => {
 
   function draw() {
     if (!chosen()) chosenId = songs.length ? songs[0].id : null;
+    home.classList.toggle("side", isSide && songs.length > 0);
     drawList();
     drawTonight();
     drawBar();
     drawFirstTime();
     home.dataset.drawn = "yes";            // the packaged app's self-check waits for this
+  }
+
+  function putSongsOnSide(next) {
+    if (next === isSide) return;
+    isSide = next;
+    if (songs !== null) draw();
   }
 
   function drawList() {
@@ -147,7 +156,7 @@ const Home = (() => {
   function scrollToChosen(isSmooth = true) {
     const at = [...list.children].findIndex((row) => row.dataset.id === chosenId);
     if (at < 0) return;
-    if (Places.isOpen()) return list.children[at].scrollIntoView({ block: "nearest" });
+    if (isSide || Places.isOpen()) return list.children[at].scrollIntoView({ block: "nearest" });
     const unit = home.querySelector(".unit").getBoundingClientRect().width / 100;
     const seen = list.clientHeight / unit;
     const middle = at * ROW + CHOSEN_ROW / 2 - seen / 2;
@@ -182,13 +191,16 @@ const Home = (() => {
     if (!isReady(song)) {
       const track = make("div", "track", make("i"));
       track.style.setProperty("--p", song.percent);
-      const about = make("div", "chosen-song", [make("h2", "", nextText(song)), track]);
+      const about = isSide ? HomeSide.about(song, nextText(song)) : make("div", "chosen-song", [make("h2", "", nextText(song)), track]);
       const see = button("btn-glass main", ["View progress ", kbd("Space")], () => SongScreen.open(song.id));
       return redraw(bar, () => [about, actions(keyed(see, "open"))]);
     }
     const playButton = keyed(button("btn-glass main", ["Play ", kbd("Space")], (b) => play(song, song.next_up, b)), "play");
     const allParts = keyed(button("btn-glass", "All parts", () => SongScreen.open(song.id)), "open");
-    redraw(bar, () => [partColumns(song), actions(playButton, allParts)]);
+    const parts = isSide
+      ? [HomeSide.about(song, nextText(song)), HomeSide.partTiles(song, (part, b) => play(song, part, b))]
+      : [partColumns(song)];
+    redraw(bar, () => [...parts, actions(playButton, allParts)]);
     bar.querySelector(".next")?.scrollIntoView({ block: "nearest", inline: "center" });
   }
 
@@ -262,7 +274,7 @@ const Home = (() => {
   }
 
   home.addEventListener("wheel", (e) => {
-    if (songs === null || Places.isOpen() || e.target.closest(".columns, .tonight")) return;
+    if (songs === null || Places.isOpen() || e.target.closest(isSide ? ".song-list, .parts, .tonight" : ".columns, .tonight")) return;
     const now = performance.now();
     if (now - wheelAt < WHEEL_MS || Math.abs(e.deltaY) < 4) return;
     wheelAt = now;
@@ -378,7 +390,7 @@ const Home = (() => {
   $("settingsBtn").addEventListener("click", () => SettingsScreen.open());
 
   return {
-    refresh, onKey, scrollToChosen, songById, chosen, choose, isPlanned, changePlan, nextInPlan,
+    refresh, onKey, putSongsOnSide, scrollToChosen, songById, chosen, choose, isPlanned, changePlan, nextInPlan,
     plan: () => plan,
     worthAdding: () => worthAdding,
   };

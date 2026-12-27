@@ -97,13 +97,17 @@
 .beats .hit::after { content: ""; position: absolute; inset: calc(24 * var(--u)) auto 0 var(--at); width: calc(10 * var(--u)); margin-left: calc(-5 * var(--u)); border-radius: calc(5 * var(--u)) calc(5 * var(--u)) 0 0; background: var(--ink); }
 
 /* ---------- Appearance ---------- */
-.launch-previews { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(18 * var(--u)); }
+/* The home menus and the launches are five boxes of one width, with a line between them */
+.looks { display: grid; grid-template-columns: 2fr 3fr; gap: calc(48 * var(--u)); }
+.looks section { position: relative; }
+.looks section + section::before { content: ""; position: absolute; inset: 0 auto 0 calc(-24 * var(--u)); width: 1px; background: rgba(244, 236, 220, 0.24); }
+.look-previews { margin-top: calc(10 * var(--u)); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: calc(12 * var(--u)); }
 .launch-preview { padding: 0; border-radius: calc(12 * var(--u)); overflow: hidden; text-align: left; background: rgba(12, 9, 29, 0.6); }
-.launch-preview canvas { display: block; width: 100%; height: calc(136 * var(--u)); object-fit: cover; }
-.launch-preview b { display: block; padding: calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u)); font: 400 calc(18 * var(--u)) / 1.2 var(--font-display); }
+.launch-preview :is(canvas, svg) { display: block; width: 100%; height: calc(106 * var(--u)); object-fit: cover; }
+.launch-preview b { display: block; padding: calc(8 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u)); font: 400 calc(15 * var(--u)) / 1.2 var(--font-display); }
 .launch-extras { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(9 * var(--u)); }
 .launch-extra {
-  height: calc(58 * var(--u)); display: flex; background: rgba(244, 236, 220, 0.09); border-radius: calc(9 * var(--u));
+  height: calc(52 * var(--u)); display: flex; background: rgba(244, 236, 220, 0.09); border-radius: calc(9 * var(--u));
   font-size: calc(16 * var(--u)); line-height: 1.2; white-space: nowrap;
 }
 .launch-extra.locked { background: rgba(244, 236, 220, 0.04); color: #bdb7d8; }
@@ -119,7 +123,7 @@
 .launch-preview[aria-pressed="true"], .launch-extra:has([aria-pressed="true"]) { box-shadow: 0 0 0 2px var(--ink); }
 .launch-preview { position: relative; }
 :is(.launch-preview, .launch-name)[aria-pressed="true"]::after { content: "✓"; font-weight: 700; }
-.launch-preview[aria-pressed="true"]::after { position: absolute; right: calc(14 * var(--u)); bottom: calc(8 * var(--u)); }
+.launch-preview[aria-pressed="true"]::after { position: absolute; right: calc(12 * var(--u)); bottom: calc(6 * var(--u)); }
 
 /* ---------- Achievements ---------- */
 .achievements { flex: 1 0 auto !important; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(calc(134 * var(--u)), 1fr); gap: calc(8 * var(--u)); }
