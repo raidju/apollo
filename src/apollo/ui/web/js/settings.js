@@ -51,7 +51,7 @@ const SettingsScreen = (() => {
       ]),
       make("div", "", [
         group("Hands-free practice", [flip("hands_free", "Hands-free", "The song follows your playing."), ...PRACTICE.map(handsFree)]),
-        group("Keyboard", [flip("letter_keys", "Shortcut keys (T, R, S)")]),
+        group("Keyboard", [flip("letter_keys", "Shortcut keys (T, R, S, H, L)")]),
       ]),
     ]);
   }

@@ -2,14 +2,15 @@
 // practice.js: the practice stage. The song's tab runs across the whole
 // window, with the pieces of the part and the controls below it.
 //
-//   Practice.start(song, place, source, { fromPlan, chordMode })
+//   Practice.start(song, place, source, { fromPlan, chordMode, loop })
 //
 // place is what Python gives for a part: its times, speed and chords. null
-// is the whole song. session.py does the practicing; this asks it how it is
+// is the whole song. loop is a few seconds of it to loop right away. session.py does the practicing; this asks it how it is
 // going a few times a second, and glides the tab in between.
 //
 //   Space play or pause   R restart   left arrow go back
-//   S slow down           Esc finish
+//   S slow down           Esc finish      H hear it with the real guitar
+//   L loop the hardest section, or else this piece, and go back to the whole part
 // =====================================================================
 
 const Practice = (() => {
@@ -23,14 +24,15 @@ const Practice = (() => {
   const GLIDE_MS = 380;
   const QUIET_LOAD_MS = 700;   // loading shorter than this isn't worth a message
   const HEARD_MS = 2500;       // "Guitar detected" stays this long after a hit
+  const ASK_MS = 6000;         // how long the offer to slow down stays on the tab
 
   let run = null;              // everything about the practice that is open, or null
 
   // ---------------- Opening ----------------
 
-  async function start(song, place, source, { fromPlan = false, chordMode = null } = {}) {
+  async function start(song, place, source, { fromPlan = false, chordMode = null, loop: stretch = null } = {}) {
     if (run) return;
-    if (Setup.askFirst((b) => start(song, place, b, { fromPlan, chordMode }))) return;
+    if (Setup.askFirst((b) => start(song, place, b, { fromPlan, chordMode, loop: stretch }))) return;
     const me = run = {
       song, fromPlan,
       place: place || { name: "Whole song" },
@@ -41,6 +43,7 @@ const Practice = (() => {
       if (place && place[name] !== undefined) me.options[name] = place[name];
     }
     if (chordMode) me.options.chord_mode = chordMode;
+    if (stretch) me.options.stretch = { start_s: stretch.start_s, end_s: stretch.end_s };
 
     const chart = Bridge.call("get_chart", song.id, me.options.chord_mode || "as_played").catch((err) => ({ error: err.message }));
     await Places.launch(source, { title: song.title, color: Words.colorOf(song) }, () => showStage(me));
@@ -51,7 +54,10 @@ const Practice = (() => {
     me.chart = tab;
     me.retune = retune;
     drawScore();
-    openTab();
+    const { notes, options } = me;
+    const opened = options.stretch || (options.start_s === undefined ? { start_s: 0, end_s: notes.length ? notes.at(-1).end_s + 1 : 1 } : options);
+    me.time_s = opened.start_s - 1;
+    openTab(opened);
     if (!(await askAboutRecording(me))) return;
     begin(me, () => Bridge.call("practice_open", song.id, me.options));
   }
@@ -59,11 +65,11 @@ const Practice = (() => {
   function showStage(me) {
     if (run !== me) return;
     stage.style.setProperty("--c", Words.colorOf(me.song));
-    $("practiceTitle").textContent = `${me.song.title}, ${me.place.name}`;
-    $("practiceTitle").title = $("practiceTitle").textContent;
+    drawName(Boolean(me.options.stretch));
     $("pieces").replaceChildren();
     $("recordingSign").hidden = true;
     $("slowOffer").hidden = true;
+    $("slowAsk").hidden = true;
     showWait(null);
     drawScore();
     drawControls();
@@ -72,17 +78,26 @@ const Practice = (() => {
     requestAnimationFrame(frame);
   }
 
-  function openTab() {
-    const { place, notes } = run;
-    const part = place.start_s === undefined
-      ? { start_s: 0, end_s: notes.length ? notes.at(-1).end_s + 1 : 1 }
-      : { start_s: place.start_s, end_s: place.end_s };
-    run.time_s = part.start_s - 1;
-    Tab.open(run.chart, part, {
-      onDragStart: () => run.status?.state === "playing" && act("pause"),
-      onDrag: (from_s, to_s) => loop(from_s, to_s),
+  function drawName(isLoop) {
+    const { song, place } = run;
+    $("practiceTitle").textContent = `${song.title}, ${isLoop ? `a loop in ${place.name}` : place.name}`;
+    $("practiceTitle").title = $("practiceTitle").textContent;
+  }
+
+  function openTab({ start_s, end_s }) {
+    Tab.open(run.chart, { start_s, end_s }, {
+      onDragStart: () => isMoving(run?.status) && act("pause"),
+      onDrag: (from_s, to_s, time_s) => {
+        if (!run?.status) return false;
+        run.time_s = time_s;                 // the drag can have moved the tab along
+        run.glide = null;
+        loop(from_s, to_s);
+        return true;
+      },
     });
   }
+
+  const isMoving = (status) => status?.state === "playing" || status?.state === "hearing";
 
   // Asked once, before the first practice ever. Gives back false if the player left instead.
   async function askAboutRecording(me) {
@@ -147,17 +162,20 @@ const Practice = (() => {
     if (hits > run.hits) run.heardAt = performance.now();
     run.hits = hits;
 
-    if (before?.runs.length !== status.runs.length || before?.faster_speed_pct !== status.faster_speed_pct
-      || Boolean(before?.came_from) !== Boolean(status.came_from)) drawScore();
-    if (before?.speed_pct !== status.speed_pct || before?.state !== status.state) drawControls();
+    if (before?.runs.length !== status.runs.length || before?.faster_speed_pct !== status.faster_speed_pct) drawScore();
+    if (before?.speed_pct !== status.speed_pct || before?.state !== status.state
+      || before?.trouble_spot?.start_s !== status.trouble_spot?.start_s) drawControls();
     drawPieces(status, before);
     offerSlower(status);
-    $("recordingSign").hidden = !status.recording;
-    if (status.save_problem && status.save_problem !== before?.save_problem) App.toast(status.save_problem, true);
+    $("recordingSign").hidden = !status.recording || status.state === "hearing";
+    for (const name of ["save_problem", "hear_problem"]) {
+      if (status[name] && status[name] !== before?.[name]) App.toast(status[name], true);
+    }
     if (status.error) return showProblem(status.error);
     drawWait(status);
     const heard = performance.now() - run.heardAt < HEARD_MS;
-    setText($("hearing"), status.state === "waiting" ? "Listening for your guitar" : status.state === "playing" && heard ? "Guitar detected" : "");
+    const words = { waiting: "Listening for your guitar", hearing: "Playing the song’s guitar", playing: heard ? "Guitar detected" : "" };
+    setText($("hearing"), words[status.state] || "");
   }
 
   function setText(element, text) {
@@ -175,7 +193,7 @@ const Practice = (() => {
         const eased = 1 - (1 - at) ** 3;
         run.time_s = run.glide.from + (status.song_time_s - run.glide.from) * eased;
         if (at === 1) run.glide = null;
-      } else if (status.state === "playing") {
+      } else if (isMoving(status)) {
         run.time_s += dt * (status.speed_pct / 100);
         run.time_s += (status.song_time_s - run.time_s) * Math.min(1, dt * 4);   // stay with the sound
       }
@@ -257,28 +275,46 @@ const Practice = (() => {
       const faster = status.faster_speed_pct;
       buttons.push(button("btn-glass small", `Move up to ${faster}%`, () => { act("set_speed", faster); act("restart"); }));
     }
-    if (status?.came_from) buttons.push(button("btn-glass small", `Back to ${run.place.name}`, () => loop()));
     box.replaceChildren(make("span", last ? "strong" : "", text), ...buttons);
   }
 
-  // The offer comes once ever. It slides into the Slow down button, which stays from then on.
+  // The offer comes once ever, on the tab, and the song plays on. Then it glides into the
+  // Slow down button, which stays from then on.
   function offerSlower(status) {
     const b = $("slowOffer");
     const offered = status.slower_speed_pct;
     if (offered) run.slowDownShown = true;
     b.hidden = !run.slowDownShown;
     b.disabled = status.speed_pct <= 50;
-    if (offered && !run.isAsking) {
-      run.isAsking = true;
-      b.classList.add("asks");
-      $("slowText").textContent = "Try a slower speed";
-      setTimeout(() => b.classList.remove("asks"), 6000);
+    if (offered && !run.askTimer) {
+      $("slowTo").textContent = `Slow down to ${offered}%? `;
+      $("slowAsk").hidden = false;
+      b.classList.add("not-yet");
+      App.say(`Slow down to ${offered}%? Press S`);
+      run.askTimer = setTimeout(settleOffer, ASK_MS);
     }
+  }
+
+  function settleOffer() {
+    const [ask, b] = [$("slowAsk"), $("slowOffer")];
+    clearTimeout(run?.askTimer);
+    if (ask.hidden || ask.getAnimations().some((a) => a.id === "glide")) return;
+    const [from, to] = [ask.getBoundingClientRect(), b.getBoundingClientRect()];
+    const glide = ask.animate([
+      { transform: "none" },
+      { opacity: 1, offset: 0.7 },
+      { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width}, ${to.height / from.height})`, opacity: 0 },
+    ], { id: "glide", duration: Background.reduceMotion.matches ? 0 : 650, easing: "cubic-bezier(0.6, 0, 0.15, 1)", fill: "forwards" });
+    b.classList.remove("not-yet");
+    glide.onfinish = () => {
+      ask.hidden = true;
+      glide.cancel();                        // or it would stay where it ended
+    };
   }
 
   function slowDown() {
     const offered = run?.status?.slower_speed_pct;
-    $("slowOffer").classList.remove("asks");
+    settleOffer();
     if (!offered) return act("slower");
     act("set_speed", offered);
     act("restart");
@@ -287,11 +323,17 @@ const Practice = (() => {
   function drawControls() {
     const state = run.status?.state;
     const speed = run.status?.speed_pct ?? run.options.speed_pct ?? 100;
-    const words = state === "paused" ? "Resume " : state === "waiting" ? "Start " : "Pause ";
+    const words = state === "paused" ? "Resume " : state === "waiting" || state === "hearing" ? "Start " : "Pause ";
     $("pauseBtn").replaceChildren(words, kbd("Space"));
     setText($("speed"), `${speed}%`);
     const isReady = Boolean(run.status);      // not while the recording question is up
-    for (const id of ["pauseBtn", "restartBtn", "backBtn"]) $(id).disabled = !isReady;
+    for (const id of ["pauseBtn", "restartBtn", "backBtn", "hearBtn"]) $(id).disabled = !isReady;
+    $("hearBtn").replaceChildren(state === "hearing" ? "Stop " : "Hear it ", kbd("H"));
+    const whole = run.options.start_s === undefined ? "Whole song " : "Whole part ";
+    const { came_from: isLoop, trouble_spot: spot, pieces } = run.status || {};
+    $("loopBtn").replaceChildren(isLoop ? whole : spot ? "Loop hardest " : "Loop piece ", kbd("L"));
+    $("loopBtn").title = isLoop ? "" : spot ? "Loop the section you missed the most in" : "Loop the piece you are in";
+    $("loopBtn").disabled = !isReady || (!isLoop && !spot && pieces.length < 2);
     $("slowerBtn").disabled = !isReady || speed <= 50;
     $("fasterBtn").disabled = !isReady || speed >= 100;
   }
@@ -357,13 +399,17 @@ const Practice = (() => {
     clearTimeout(me.timer);
     begin(me, () => Bridge.call("practice_loop", from_s, to_s)).then(() => {
       if (run !== me || !me.status) return;
-      const { start_s, end_s, came_from } = me.status;
-      $("practiceTitle").textContent = `${me.song.title}, ${came_from ? `a loop in ${me.place.name}` : me.place.name}`;
-      Tab.open(me.chart, { start_s, end_s }, {
-        onDragStart: () => run?.status?.state === "playing" && act("pause"),
-        onDrag: (from, to) => loop(from, to),
-      });
+      drawName(Boolean(me.status.came_from));
+      drawControls();
+      openTab(me.status);
     });
+  }
+
+  function loopOrGoBack() {
+    const { came_from: isLoop, trouble_spot: spot, pieces, piece } = run?.status || {};
+    if (isLoop) loop();
+    else if (spot) loop(spot.start_s, spot.end_s);
+    else if (pieces?.length > 1) loop(pieces[piece].start_s, pieces[piece].end_s);
   }
 
   // ---------------- Finishing ----------------
@@ -401,6 +447,7 @@ const Practice = (() => {
     const name = isLoop ? `A loop in ${me.place.name}` : me.place.name;
     SongScreen.open(me.song.id, {
       best, status, fresh, name, notes: me.notes, fromPlan: me.fromPlan,
+      part: { ...me.place, speed_pct, chord_mode },      // what a loop was picked from
       place: { name, speed_pct, chord_mode, ...(isWhole ? {} : { start_s, end_s }) },
     });
     App.say(`${name}: ${percent(best.run.hit_pct)}`);
@@ -426,6 +473,8 @@ const Practice = (() => {
     else if (e.key === "ArrowLeft" && !$("pieces").contains(document.activeElement)) act("go_back");
     else if (letters && e.key.toLowerCase() === "r") act("restart");
     else if (letters && e.key.toLowerCase() === "s") slowDown();
+    else if (letters && e.key.toLowerCase() === "h") act("hear");
+    else if (letters && e.key.toLowerCase() === "l") loopOrGoBack();
     else return false;
     return true;
   }
@@ -434,7 +483,10 @@ const Practice = (() => {
   $("restartBtn").addEventListener("click", () => act("restart"));
   $("backBtn").addEventListener("click", () => act("go_back"));
   $("finishBtn").addEventListener("click", finish);
+  $("hearBtn").addEventListener("click", () => act("hear"));
+  $("loopBtn").addEventListener("click", loopOrGoBack);
   $("slowOffer").addEventListener("click", slowDown);
+  $("slowAsk").addEventListener("click", slowDown);
   $("slowerBtn").addEventListener("click", () => act("slower"));
   $("fasterBtn").addEventListener("click", () => act("faster"));
 

@@ -72,8 +72,9 @@
   <div class="practice-top">
     <h2 class="practice-name" id="practiceTitle"></h2>
     <div class="score" id="score" role="status"></div>
+    <span class="recording-sign" id="recordingSign" hidden><i aria-hidden="true"></i>Recording</span>
     <div class="speed-box" role="group" aria-label="Speed">
-      <button class="btn-glass slow-offer" id="slowOffer" type="button" hidden><span id="slowText"></span><b>Slow down <kbd>S</kbd></b></button>
+      <button class="btn-glass slow-offer" id="slowOffer" type="button" hidden>Slow down <kbd>S</kbd></button>
       <button class="btn-glass square" id="slowerBtn" type="button" aria-label="Slower">&lt;</button>
       <span id="speed" role="status">100%</span>
       <button class="btn-glass square" id="fasterBtn" type="button" aria-label="Faster">&gt;</button>
@@ -82,17 +83,19 @@
   <div class="tab-box">
     <canvas id="tab" role="img" aria-label="The guitar tab, scrolling as you play"></canvas>
     <div class="wait" id="wait" role="status" hidden></div>
+    <button class="slow-ask" id="slowAsk" type="button" hidden><span id="slowTo"></span><kbd>S</kbd></button>
   </div>
   <div class="practice-bottom">
     <div class="pieces" id="pieces" role="group" aria-label="Pieces of this part. Arrow keys move, Enter loops one."></div>
     <div class="controls">
       <div class="controls-side">
         <button class="btn-glass" id="finishBtn" type="button">Finish <kbd>Esc</kbd></button>
-        <span class="recording-sign" id="recordingSign" hidden><i aria-hidden="true"></i>Recording</span>
       </div>
+      <button class="btn-glass" id="hearBtn" type="button" title="Hear it with the song’s guitar">Hear it <kbd>H</kbd></button>
       <button class="btn-glass" id="backBtn" type="button">Go back <kbd>←</kbd></button>
       <button class="btn-glass main" id="pauseBtn" type="button">Pause <kbd>Space</kbd></button>
       <button class="btn-glass" id="restartBtn" type="button">Restart <kbd>R</kbd></button>
+      <button class="btn-glass" id="loopBtn" type="button">Loop piece <kbd>L</kbd></button>
       <span class="controls-side hearing" id="hearing"></span>
     </div>
   </div>

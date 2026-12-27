@@ -20,7 +20,13 @@ import pytest
 import test_timing_check
 from test_guitar_input import PretendComputer, PretendInput
 from test_live_practice import CallbackStop
-from test_session import SONG, sound_card, store  # noqa: F401
+from test_session import (  # noqa: F401
+    SONG,
+    add_the_guitars_own_track,
+    play_only,
+    sound_card,
+    store,
+)
 from test_take_player import PretendSpeakers
 from test_ui_practice import (  # noqa: F401
     api,
@@ -199,6 +205,36 @@ def test_the_window(ready, check, name) -> None:
 def test_pausing_with_the_keyboard(ready, check, sound_card) -> None:  # noqa: F811
     sound_card.hold_at_song_s = 1.0  # it runs faster than real time, so wait there
     check(ready, "pausing_with_the_keyboard")
+
+
+def test_dragging_a_loop(ready, check, sound_card) -> None:  # noqa: F811
+    sound_card.hold_at_song_s = 1.0
+    check(ready, "dragging_a_loop_and_going_back")
+
+
+def test_hearing_it_first(ready, check, sound_card) -> None:  # noqa: F811
+    add_the_guitars_own_track(ready._store)
+    sound_card.hold_at_song_s = 1.0
+    check(ready, "hearing_it_first")
+
+
+@pytest.mark.parametrize(
+    ("name", "played"),
+    [
+        ("the_offer_to_slow_down", [0, 1]),
+        ("looping_the_hardest_section_from_the_results", [0, 1, 2, 3, 8, 9, 10, 11]),
+    ],
+)
+def test_when_it_goes_badly(
+    ready,
+    check,
+    sound_card,  # noqa: F811
+    monkeypatch,
+    name,
+    played,
+) -> None:
+    play_only(sound_card, monkeypatch, played)
+    check(ready, name)
 
 
 def test_the_first_time(ready, check) -> None:
