@@ -48,8 +48,8 @@ const PlanScreen = (() => {
     if (!part) return null;
     const at = parts.indexOf(part);
     const change = (call, ...more) => Home.changePlan(call, part.song_id, part.start_s, part.end_s, ...more);
-    const up = named(keyed(button("btn-glass", "Move up", () => change("plan_move", -1)), "up"), `Move ${nameOf(part)} up`);
-    const down = named(keyed(button("btn-glass", "Move down", () => change("plan_move", 1)), "down"), `Move ${nameOf(part)} down`);
+    const up = named(keyed(button("btn-glass", "Move up", () => change("plan_move", -1)), "up"), `Move up: ${nameOf(part)}`);
+    const down = named(keyed(button("btn-glass", "Move down", () => change("plan_move", 1)), "down"), `Move down: ${nameOf(part)}`);
     up.disabled = at === 0;
     down.disabled = at === parts.length - 1;
     const remove = named(keyed(button("btn-glass", "Remove", () => change("plan_remove")), "remove"), `Remove ${nameOf(part)} from the plan`);
@@ -63,7 +63,7 @@ const PlanScreen = (() => {
   function planPart(part) {
     const song = Home.songById(part.song_id);
     const b = keyed(button("plan-part", [
-      make("i"), make("span", "", [make("b", "", song.title), make("small", "", [part.name, easier(part)].join(" "))]), make("em", "", percent(part.best_hit_pct)),
+      make("i"), make("span", "", [make("b", "", song.title), " ", make("small", "", [part.name, easier(part)].join(" "))]), " ", make("em", "", percent(part.best_hit_pct)),
     ], () => {
       pickedKey = keyOf(part);
       Places.update();
@@ -71,7 +71,7 @@ const PlanScreen = (() => {
     b.setAttribute("aria-pressed", part === pickedPart());
     b.style.setProperty("--c", colorOf(song));
     b.style.setProperty("--p", part.best_hit_pct || 0);
-    return named(b, `${nameOf(part)}, ${bestText(part)}`);
+    return named(b, `${[`${nameOf(part)} ${easier(part)}`.trim(), percent(part.best_hit_pct)].join(", ")}${part.best_hit_pct === null ? "" : ". Best score"}`);
   }
 
   function addRow(part) {

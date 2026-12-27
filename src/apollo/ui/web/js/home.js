@@ -124,15 +124,14 @@ const Home = (() => {
     const rows = shown().map((song) => {
       const marks = { ready: percent(song.score_pct).replace("%", ""), failed: "!" };
       const row = keyed(button("song-row", [
-        make("span", "", song.title), make("b", "", marks[song.status] || "…"), make("small", "", nextText(song)),
+        make("span", "", song.title), " ", make("b", "", marks[song.status] || "…"), " ", make("small", "", nextText(song)),
       ], () => pick(song.id)), `song ${song.id}`);
       row.dataset.id = song.id;
       row.style.setProperty("--c", colorOf(song));
       row.style.setProperty("--size", nameSize(song.title));
       row.title = song.title;
-      const words = { failed: "needs attention", prepping: "being prepared" }[song.status]
-        || (song.score_pct === null ? "new" : `average best ${percent(song.score_pct)}`);
-      Dom.named(row, `${song.title}, ${words}`);
+      const score = isReady(song) ? `, ${percent(song.score_pct).replace("%", "")}` : "";
+      Dom.named(row, `${song.title}${score}. ${nextText(song)}${song.score_pct === null ? "" : `. Average best ${percent(song.score_pct)}`}`);
       return row;
     });
     if (!rows.length) rows.push(make("p", "no-songs", songs.length ? "No matching songs" : "No songs yet"));

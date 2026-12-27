@@ -115,9 +115,9 @@ const SongScreen = (() => {
     const best = part.best_hit_pct === null ? "Not played yet" : `Best ${percent(part.best_hit_pct)} ${easier(part)}`;
     const planned = Home.isPlanned(song.id, part);
     const plan = named(keyed(button("btn-glass", planned ? "In your plan" : "Add to plan", () => togglePlan(part)), `plan ${part.part_id}`),
-      `${part.name} in the lesson plan`);
+      `${planned ? "In your plan" : "Add to plan"}: ${part.name}`);
     plan.setAttribute("aria-pressed", planned);
-    const play = named(keyed(button("btn-glass main", ["Play ", kbd("Space")], (b) => start(part, b)), `play ${part.part_id}`), `Play ${part.name}`);
+    const play = named(keyed(button("btn-glass main", ["Play ", kbd("Space")], (b) => start(part, b)), `play ${part.part_id}`), `Play, Space: ${part.name}`);
     return [make("div", "foot-name", [renaming === part.part_id ? nameBox(part) : nameButton(part), make("p", "", best)]), plan, play];
   }
 
@@ -194,9 +194,9 @@ const SongScreen = (() => {
     if (!song.takes.length) return make("p", "quiet", "No recordings yet");
     return make("ul", "", song.takes.slice(0, NEWEST_TAKES).map((take) => make("li", "", named(
       button("take-open", [
-        make("i"), make("span", "", [make("b", "", take.name), make("small", "", when(take.played_at, false))]), make("b", "score", percent(take.hit_pct)),
+        make("i"), make("span", "", [make("b", "", take.name), " ", make("small", "", when(take.played_at, false))]), " ", make("b", "score", percent(take.hit_pct)),
       ], () => Listen.open(song, take.take_id)),
-      `Listen to ${take.name}, ${when(take.played_at)}, ${percent(take.hit_pct)}`,
+      `${take.name}, ${when(take.played_at, false)}, ${percent(take.hit_pct)}. Listen to this recording`,
     ))));
   }
 

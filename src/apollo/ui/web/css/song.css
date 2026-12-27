@@ -26,6 +26,8 @@
 .column.empty i { display: none; }
 .column > :not(i) { position: relative; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .column b { font: 400 min(calc(30 * var(--u)), 35cqw) / 1.2 var(--font-display); }
+/* The name comes first for screen readers, and is drawn under the score */
+button.column b { order: -1; }
 .column span { font-weight: 700; font-size: calc(17 * var(--u)); }
 .panel .column small { min-height: 1.3em; color: #d6d0ea; }
 .column:hover { background: rgba(244, 236, 220, 0.12); }

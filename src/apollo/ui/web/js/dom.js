@@ -24,7 +24,9 @@ const Dom = (() => {
     return b;
   }
 
-  // For a button whose words don't say enough on their own, such as "Play" in a list
+  // For a button whose words don't say enough on their own, such as "Play" in a list.
+  // Start with the words on the button, in the same order: someone who controls the
+  // computer by voice says what they see. Words in separate elements need a " " between them.
   function named(button, name) {
     button.setAttribute("aria-label", name);
     return button;
