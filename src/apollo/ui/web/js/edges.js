@@ -12,7 +12,10 @@ const Edges = (() => {
   const LIST_WIDTH = 254;
   const BAR_HEIGHT = 158;     // the bar along the bottom
   const SLANT = [124, 86];    // the corner where the list meets the bar: this far across and up
-  const ADD_GAP = 40;         // from the glass to the big Add songs button, the same on every side
+  // Before the first song, that corner is drawn out so it reaches past both ends of the
+  // cut corner of the big Add songs button inside it. Both run at 45 degrees.
+  const FIRST_SLANT = [152, 152];
+  const ADD_CUT = 100;
   const TONIGHT_TOP = 186;
   const TONIGHT_WIDTH = 292;
   const PANEL_LEFT = 282;     // the open screen (screens.css has the same numbers)
@@ -25,6 +28,7 @@ const Edges = (() => {
   function shapes(w, h) {
     const barTop = h - BAR_HEIGHT;
     const tonightLeft = w - TONIGHT_WIDTH;
+    const [across, up] = home.classList.contains("first-time") ? FIRST_SLANT : SLANT;
     // With a screen open, only the song list is left, down to the bottom of the window
     if (document.body.classList.contains("open")) {
       return {
@@ -42,7 +46,7 @@ const Edges = (() => {
       songsEdge: {
         line: [
           [0, LIST_TOP], [196, LIST_TOP], [LIST_WIDTH, LIST_TOP + 58],
-          [LIST_WIDTH, barTop - SLANT[1]], [LIST_WIDTH + SLANT[0], barTop], [w, barTop],
+          [LIST_WIDTH, barTop - up], [LIST_WIDTH + across, barTop], [w, barTop],
         ],
         border: [[w, h], [0, h]],
       },
@@ -80,17 +84,12 @@ const Edges = (() => {
     field.setProperty("--no-glass", `path(evenodd, "M0,0H${window.innerWidth}V${window.innerHeight}H0Z${songsEdge}${panelEdge}")`);
   }
 
-  // The big Add songs button, one even step inside the glass around it. Its cut corner
-  // is shorter than the one outside it, like the inner curve of a rounded frame.
+  // The shape of the big Add songs button (home.css places it)
   function drawAddFirst(unit) {
     const box = home.querySelector(".add-first");
     if (!box) return;
     const [w, h] = [box.offsetWidth / unit, box.offsetHeight / unit];
-    const [across, up] = SLANT;
-    const long = Math.hypot(across, up);
-    const cutX = across - (ADD_GAP * (across + up - long)) / up;
-    const cutY = (cutX * up) / across;
-    const corners = [[0, 0], [w, 0], [w, h], [cutX, h], [0, h - cutY]];
+    const corners = [[0, 0], [w, 0], [w, h], [ADD_CUT, h], [0, h - ADD_CUT]];
     box.querySelector("polygon").setAttribute("points", corners.map(([x, y]) => [x * unit, y * unit]).join(" "));
   }
 
