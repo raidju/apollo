@@ -73,10 +73,10 @@ const checks = {
 
   // Both home menus open and play the same song
   async choosing_the_home_menu() {
-    for (const [choice, isSide] of [["songs left", true], ["songs middle", false]]) {
+    for (const [choice, isSide] of [["songs middle", false], ["songs left", true]]) {
       Appearance.open();
       await click(`#panel ${key(choice)}`);
-      await until("it is saved", async () => (await python("get_settings")).songs_on_side === isSide);
+      await until("it is saved", async () => (await python("get_settings")).big_songs === !isSide);
       await until("the menu changes", () => find("#home").classList.contains("side") === isSide);
       press("Escape");
       await openSong();
@@ -109,10 +109,10 @@ const checks = {
       await wait(300);
       checkNames(name);
     }
-    await click(`#panel ${key("songs left")}`);
-    await until("the menu changes", () => find("#home").classList.contains("side"));
+    await click(`#panel ${key("songs middle")}`);
+    await until("the menu changes", () => !find("#home").classList.contains("side"));
     press("Escape");
-    checkNames("home with the songs on the side");
+    checkNames("home with the songs in the middle");
   },
 
   async first_steps_without_songs() {
@@ -369,7 +369,7 @@ const checks = {
   async the_sample_song() {
     await click(key("sample"));
     await appears(`#songBar ${key("play")}`);
-    same(find("#songBar").querySelectorAll(".column").length, 4, "its parts");
+    same(find("#songBar").querySelectorAll(".part").length, 4, "its parts");
   },
 
   // No guitar and no mic: the first practice still plays the song

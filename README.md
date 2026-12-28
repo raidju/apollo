@@ -2,7 +2,7 @@
 
 Apollo is a desktop app for practicing guitar with your own songs. It turns a recording into a guitar tab and a backing track, listens while you play along, and scores each note for pitch and timing.
 
-![Apollo's home menu, with the songs in large type, the parts of the chosen song along the bottom, and tonight's lesson plan on the right](docs/images/home.jpg)
+![Apollo's home menu, with the songs on the left, the chosen song and its parts along the bottom, and tonight's lesson plan on the right](docs/images/home.jpg)
 
 ![The practice screen, with the tab scrolling past the play line and correct notes turning green](docs/images/practice.jpg)
 

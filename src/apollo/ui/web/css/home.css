@@ -81,13 +81,17 @@ body.open .add-songs { left: calc(12 * var(--u)); right: auto; top: auto; bottom
 .song-row small { justify-self: end; margin-right: calc(100 * var(--u)); font: 700 calc(16 * var(--u)) / 1.4 var(--font-body); color: #cbc4dd; text-shadow: 0 0 8px #07051a, 0 0 4px #07051a; white-space: nowrap; }
 .song-row:focus-visible { outline-offset: -3px; }
 .song-row:hover { color: var(--ink); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 30%, transparent), transparent 80%); }
+/* The chosen song takes the room the others leave, so one song alone still fills the middle */
+body:not(.open) .home:not(.side, .first-time) .song-list { display: flex; flex-direction: column; }
+body:not(.open) .home:not(.side, .first-time) .song-row { flex: 0 0 calc(56 * var(--u)); height: auto; transition: flex 220ms var(--ease-out), font-size 220ms var(--ease-out); }
 body:not(.open) .home:not(.side) .song-row.chosen {
-  height: calc(158 * var(--u)); align-content: center; row-gap: calc(7 * var(--u)); color: var(--ink); font-size: calc(var(--size) * var(--u)); line-height: 1.15;
+  flex: 1 0 calc(158 * var(--u)); max-height: calc(330 * var(--u)); align-content: center; grid-template-columns: minmax(0, auto) auto; justify-content: start; gap: calc(7 * var(--u)) calc(44 * var(--u)); color: var(--ink); font-size: calc(var(--size) * var(--u)); line-height: 1.15;
   background: linear-gradient(90deg, color-mix(in srgb, var(--c) 62%, #14112c), color-mix(in srgb, var(--c) 30%, transparent) 60%, transparent);
 }
-body:not(.open) .home:not(.side) .song-row.chosen span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; padding-bottom: 0.08em; }
+body:not(.open) .home:not(.side) .song-row.chosen span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); max-width: calc(650 * var(--u)); white-space: normal; overflow-wrap: anywhere; padding-bottom: 0.08em; transform-origin: 0 0; }   /* turned from its top corner, so no line crosses the slant */
 body:not(.open) .home:not(.side) .song-row.chosen b { font-size: calc(46 * var(--u)); }
-body:not(.open) .home:not(.side) .song-row.chosen small { justify-self: start; margin: 0; grid-column: 1 / -1; color: var(--ink); font: 700 calc(18 * var(--u)) / 1.4 var(--font-body); }
+/* No width of its own, or a long line here pushes the score away and squeezes the name */
+body:not(.open) .home:not(.side) .song-row.chosen small { justify-self: start; width: 0; margin: 0; grid-column: 1 / -1; color: var(--ink); font: 700 calc(18 * var(--u)) / 1.4 var(--font-body); }
 .no-songs { margin: calc(12 * var(--u)) calc(18 * var(--u)); font-size: calc(17 * var(--u)); }
 
 /* The list is a narrow one on the left edge with a screen open, before the first song,
@@ -130,12 +134,15 @@ body.open .song-list, .first-time .song-list, .side .song-list {
 .no-plan { margin: calc(24 * var(--u)) calc(18 * var(--u)); font-size: calc(17 * var(--u)); }
 
 /* ---------- The chosen song's parts ---------- */
-/* The columns stand on the bottom of the window */
+/* The columns end level with the buttons beside them */
 .song-bar {
   position: absolute; left: calc(36 * var(--u)); right: calc(362 * var(--u)); bottom: 0; height: calc(196 * var(--u));
   display: flex; align-items: stretch; gap: calc(26 * var(--u));
 }
 .song-bar .columns { min-width: 0; }
+.home:not(.side) .song-bar .columns { padding-bottom: 4px; margin-bottom: calc(28 * var(--u) - 4px); }
+.home:not(.side) .song-bar .column { border-radius: calc(10 * var(--u)); }
+.home:not(.side) .song-bar .column.picked::after { border-bottom: 2px solid var(--ink); }
 .song-bar .column b { font-size: min(calc(26 * var(--u)), 35cqw); }
 .chosen-song { flex: 1; min-width: 0; align-self: center; }
 .chosen-song h2 { font-size: calc(28 * var(--u)); line-height: 1.3; }

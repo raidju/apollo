@@ -20,7 +20,7 @@ const TunerPanel = (() => {
 
   async function open() {
     const opening = ++timesOpened;
-    Places.show({ id: "tuner", title: "Tuner", menu: "tunerBtn", draw, onClose: stop });
+    Places.show({ id: "tuner", title: "Tuner", menu: "tunerBtn", isSmall: true, draw, onClose: stop });
     const result = await Bridge.call("tuner_start").catch((err) => ({ error: err.message }));
     if (opening !== timesOpened) return;
     if (!isOpen()) return Bridge.call("tuner_stop");   // closed while the mic was starting
@@ -40,7 +40,7 @@ const TunerPanel = (() => {
     const mark = make("i", "tuner-mark");
     const meter = make("div", "tuner-meter", [make("i", "tuner-middle"), mark]);
     parts = {
-      note: make("div", "tuner-note", "–"),
+      note: make("div", "tuner-note"),
       words: make("p", "tuner-words", "Play a string"),
       mark,
       meter,
@@ -53,7 +53,7 @@ const TunerPanel = (() => {
     strings.setAttribute("aria-hidden", "true");
     const ends = make("div", "meter-ends", ["Flat", "In tune", "Sharp"].map((name) => make("span", "", name)));
     ends.setAttribute("aria-hidden", "true");
-    const box = make("div", "tuner silent", [parts.note, parts.words, meter, ends, strings, parts.said]);
+    const box = make("div", "tuner silent", [make("div", "tuner-now", [parts.note, parts.words]), meter, ends, strings, parts.said]);
     parts.box = box;
     say("Play a string");
     return box;
@@ -86,7 +86,7 @@ const TunerPanel = (() => {
     parts.box.classList.toggle("in-tune", Boolean(reading?.in_tune));
     parts.strings.forEach((s, i) => s.classList.toggle("near", i === reading?.string));
     parts.mark.style.left = `${50 + Math.max(-50, Math.min(50, reading?.cents || 0))}%`;   // the whole width is -50 to +50 cents
-    const note = reading ? reading.note.replace(/-?\d+$/, "") : "–";
+    const note = reading ? reading.note.replace(/-?\d+$/, "") : "";
     const words = reading ? wordsFor(reading) : "Play a string";
     if (parts.note.textContent !== note) parts.note.textContent = note;
     if (parts.words.textContent !== words) parts.words.textContent = words;

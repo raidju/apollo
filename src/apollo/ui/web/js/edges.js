@@ -24,6 +24,7 @@ const Edges = (() => {
   const SIDE_TONIGHT_WIDTH = 292;
   const PANEL_LEFT = 282;     // the open screen (screens.css has the same numbers)
   const PANEL_TOP = 160;
+  const SMALL_PANEL = [620, 490];   // the tuner: this wide and tall
 
   const home = document.getElementById("home");
 
@@ -36,14 +37,19 @@ const Edges = (() => {
     const [across, up] = isSide ? SIDE_SLANT : FIRST_SLANT;
     // With a screen open, only the song list is left, down to the bottom of the window
     if (document.body.classList.contains("open")) {
+      const [wide, tall] = SMALL_PANEL;
+      const isSmall = document.getElementById("panel").classList.contains("small");
+      const left = isSmall ? w - wide : PANEL_LEFT;
+      const bottom = PANEL_TOP + tall;
+      const end = isSmall ? [[left, bottom - 60], [left + 60, bottom], [w, bottom]] : [[left, h]];
       return {
         songsEdge: {
           line: [[0, LIST_TOP], [196, LIST_TOP], [LIST_WIDTH, LIST_TOP + 58], [LIST_WIDTH, h]],
           border: [[0, h]],
         },
         panelEdge: {
-          line: [[w, PANEL_TOP], [PANEL_LEFT + 60, PANEL_TOP], [PANEL_LEFT, PANEL_TOP + 60], [PANEL_LEFT, h]],
-          border: [[w, h]],
+          line: [[w, PANEL_TOP], [left + 60, PANEL_TOP], [left, PANEL_TOP + 60], ...end],
+          border: isSmall ? [] : [[w, h]],
         },
       };
     }

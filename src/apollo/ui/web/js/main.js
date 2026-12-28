@@ -30,7 +30,7 @@ const App = (() => {
     settings = latest;
     Launch.use(settings);
     Background.holdStill(settings.still_background);
-    Home.putSongsOnSide(Boolean(settings.songs_on_side));
+    Home.putSongsOnSide(!settings.big_songs);
   }
 
   const letterKeys = () => settings.letter_keys !== false;

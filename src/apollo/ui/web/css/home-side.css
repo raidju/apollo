@@ -1,5 +1,5 @@
 /* =====================================================================
-   The home menu with the songs on the left edge, picked in Appearance: the
+   The home menu with the songs on the left edge, the one Apollo opens with: the
    chosen song along the bottom and tonight's plan on the right edge. The
    pole owns the middle. Only what differs from home.css is here.
    ===================================================================== */
@@ -28,6 +28,8 @@ body:not(.open) .side .song-list { bottom: calc(166 * var(--u)); }
   align-items: center; gap: calc(34 * var(--u));
 }
 .side .chosen-song { flex: none; width: calc(360 * var(--u)); }
+/* A very long name gets the room the parts leave, so all of it shows */
+.side .chosen-song:has(.long) { flex: 0 1000 calc(620 * var(--u)); min-width: calc(360 * var(--u)); }
 .side .chosen-song h2 { font-size: calc(var(--size) * var(--u)); line-height: 1; white-space: nowrap; }
 .side .chosen-song h2.long {
   white-space: normal; line-height: 1.1; overflow: hidden; overflow-wrap: anywhere;

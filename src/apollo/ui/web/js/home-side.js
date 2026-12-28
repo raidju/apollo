@@ -1,6 +1,6 @@
 // =====================================================================
 // home-side.js: what the bar along the bottom shows while the home menu has
-// the songs on the left edge (Appearance): the chosen song's name, and a
+// the songs on the left edge: the chosen song's name, and a
 // tile for each part. home.js draws the rest, and home-side.css places it.
 // =====================================================================
 
