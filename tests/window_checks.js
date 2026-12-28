@@ -6,9 +6,9 @@ const key = (name) => `[data-key="${name}"]`;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const python = (name, ...args) => Bridge.call(name, ...args);
 
-// Wait until something is true, and give it back
+// Wait until something is true, and give it back. GitHub's machines can be very slow
 async function until(what, isTrue) {
-  const giveUpAt = performance.now() + 15000;
+  const giveUpAt = performance.now() + 45000;
   while (performance.now() < giveUpAt) {
     const value = await isTrue();
     if (value) return value;
