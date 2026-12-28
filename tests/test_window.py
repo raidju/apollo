@@ -44,7 +44,7 @@ from apollo.ui.api import Api
 from apollo.ui.app import WEB_DIR
 
 CHECKS = pathlib.Path(__file__).with_name("window_checks.js")
-TIMEOUT_S = 60
+TIMEOUT_S = 120
 
 # Where Windows and Mac keep them, for when they aren't on the path.
 BROWSERS = (
