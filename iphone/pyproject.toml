@@ -1,0 +1,29 @@
+# Builds the iPhone test app. See README.md in this folder.
+
+[tool.briefcase]
+project_name = "apollo-test"
+bundle = "io.github.singularety"
+version = "0.1.0"
+url = "https://github.com/raidju/apollo"
+license = "LicenseRef-Proprietary"
+license-files = []
+author = "singularity"
+author_email = "83964768+Singularety@users.noreply.github.com"
+
+[tool.briefcase.app.apollo-iphone]
+formal_name = "Apollo Test"
+description = "Checks how well an iPhone hears a real guitar"
+sources = ["src/apollo_iphone", "src/apollo"]
+test_sources = ["tests"]
+
+permission.microphone = "Apollo listens to your guitar to tune it and score your playing."
+
+[tool.briefcase.app.apollo-iphone.iOS]
+requires = [
+    "toga-iOS~=0.6.0",
+    "numpy==2.6.0",
+]
+min_os_version = "17.0"
+# Lets the recordings show up in the Files app.
+info."UIFileSharingEnabled" = true
+info."LSSupportsOpeningDocumentsInPlace" = true

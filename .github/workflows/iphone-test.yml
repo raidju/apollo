@@ -1,0 +1,63 @@
+# Builds the iPhone test app and runs its checks on a pretend iPhone. The screenshot
+# and everything the app printed are kept as a download on the run's page.
+name: iPhone test app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ryoko/iphone-test]
+
+permissions:
+  contents: read
+
+jobs:
+  pretend-iphone:
+    name: Pretend iPhone
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      APP_ID: io.github.singularety.apollo-iphone
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv venv --python 3.14 .iphone
+      - run: uv pip install --python .iphone briefcase==0.4.8 soundfile numpy==2.6.0
+      - run: .iphone/bin/python iphone/copy_core.py
+
+      - name: Build it
+        working-directory: iphone
+        run: |
+          ../.iphone/bin/briefcase create iOS --no-input
+          ../.iphone/bin/briefcase build iOS --no-input
+
+      - name: Run it on a pretend iPhone
+        run: |
+          mkdir -p out
+          xcrun simctl list devices available | tee out/phones.txt
+          phone=$(grep -E '^ +iPhone' out/phones.txt | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone" -b
+          app=$(find iphone/build -name '*.app' -path '*simulator*' | head -1)
+          xcrun simctl install "$phone" "$app"
+          xcrun simctl privacy "$phone" grant microphone "$APP_ID"
+          xcrun simctl launch --console-pty --terminate-running-process "$phone" "$APP_ID" > out/app.txt 2>&1 &
+          for _ in $(seq 60); do
+            sleep 3
+            if grep -q 'CHECKS DONE' out/app.txt; then break; fi
+          done
+          sleep 1
+          xcrun simctl io "$phone" screenshot out/screen.png
+          cat out/app.txt
+          grep -q 'CHECKS DONE' out/app.txt
+
+      - name: Keep any crash reports
+        if: failure()
+        run: |
+          mkdir -p out
+          cp ~/Library/Logs/DiagnosticReports/*.ips out/ || true
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: iphone-test
+          path: out/
+          retention-days: 14

@@ -24,3 +24,10 @@ settings.json
 
 # Genre benchmark audio and results
 benchmark_output/
+
+# iPhone test app: copied in by iphone/copy_core.py
+iphone/src/apollo/
+iphone/src/apollo_iphone/resources/*.wav
+iphone/src/apollo_iphone/resources/chart.json
+iphone/logs/
+.iphone/
