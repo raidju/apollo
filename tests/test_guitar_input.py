@@ -264,3 +264,21 @@ def test_the_tuner_closes_a_recording_first(computer, tmp_path) -> None:
     assert closed == [True]
     assert api._player is None
     api._shutdown()
+
+
+def test_what_is_plugged_in_later_counts_the_next_time(computer, tmp_path) -> None:
+    """Also without a chosen input, and for headphones, which nobody picks in Apollo."""
+    api = Api(tmp_path / "songs")
+    computer.plugged_in.append(("Headphones", 0, 0))
+
+    def known() -> list[str]:
+        return [d["name"] for d in computer.query_devices()]
+
+    assert "Headphones" not in known()
+    api.tuner_start()
+    assert "Headphones" in known()
+
+    computer.unplug("Headphones")
+    api.tuner_start()  # it is open already, so the audio library must be left alone
+    assert "Headphones" in known()
+    api._shutdown()

@@ -211,6 +211,25 @@ def test_pausing_with_the_keyboard(ready, check, sound_card) -> None:  # noqa: F
     check(ready, "pausing_with_the_keyboard")
 
 
+def test_losing_the_sound(ready, check, sound_card) -> None:  # noqa: F811
+    sound_card.hold_at_song_s = 1.0
+    turn_recording_on(ready)
+
+    def unplug() -> None:
+        audio = ready._practice._live._audio
+        audio._on_finished()
+
+    ready.unplug = unplug
+    check(ready, "losing_the_sound_during_practice")
+
+
+def test_a_tuner_without_a_mic(ready, check, computer) -> None:
+    computer.plugged_in = [("Speakers", 0, 0)]
+    computer._initialize()
+    PretendInput.broken.add(None)
+    check(ready, "a_tuner_without_a_mic")
+
+
 def test_dragging_a_loop(ready, check, sound_card) -> None:  # noqa: F811
     sound_card.hold_at_song_s = 1.0
     check(ready, "dragging_a_loop_and_going_back")

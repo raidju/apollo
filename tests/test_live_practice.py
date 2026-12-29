@@ -217,14 +217,15 @@ def test_unplugging_mid_song_is_reported(sound_card, backing, monkeypatch) -> No
 
 
 def test_no_microphone_gives_a_message_not_a_crash(
-    sound_card, backing, monkeypatch
+    sound_card, backing, monkeypatch, caplog
 ) -> None:
     def refuse(self) -> None:
         raise OSError("no default input device")
 
     monkeypatch.setattr(sound_card, "start", refuse)
     practice = LivePractice(make_chart(RIFF), backing)
-    assert "no default input device" in practice.start()
+    assert "Could not start the audio. Check that a mic" in practice.start()
+    assert "no default input device" in caplog.text
     assert practice.stop()["finished"]
 
 

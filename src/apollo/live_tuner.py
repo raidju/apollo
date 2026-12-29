@@ -7,6 +7,7 @@ pitch.py and tuner.py, which stay pure so they can move to other platforms.
 
 from __future__ import annotations
 
+import logging
 import sys
 import threading
 from collections import deque
@@ -16,6 +17,7 @@ from typing import Any
 import numpy as np
 
 from apollo.guitar_input import GuitarInput, InputNotFoundError, find_input
+from apollo.letting_go import let_go
 from apollo.pitch import detect
 from apollo.tuner import Tuner
 
@@ -69,22 +71,21 @@ class LiveTuner:
             self._stream.start()
         except InputNotFoundError as missing:
             return str(missing)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as problem:  # noqa: BLE001
+            logging.getLogger(__name__).warning("Could not open the mic: %s", problem)
+            if self._stream is not None:  # it opened, but wouldn't start
+                self._stream.close()
             self._stream = None
             if sys.platform == "darwin":
                 return "macOS is blocking the mic. Allow Apollo in System Settings > Privacy > Microphone."
-            return f"No input found. Plug in your interface or pick a mic. ({exc})"
+            return "No guitar or mic found. Plug one in, then open the tuner again."
         return None
 
     def stop(self) -> None:
         """Close the microphone and forget old readings."""
         with self._switch_lock:
             if self._stream is not None:
-                try:
-                    self._stream.stop()
-                    self._stream.close()
-                except Exception:  # noqa: BLE001, S110
-                    pass
+                let_go(self._stream.stop, self._stream.close)
                 self._stream = None
         with self._lock:
             self._buffer.clear()

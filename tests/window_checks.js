@@ -181,6 +181,25 @@ const checks = {
     await practiceCloses();
   },
 
+  // The interface is pulled out during practice. Nothing but Close can do anything then
+  async losing_the_sound_during_practice() {
+    await playSong();
+    await practiceOpens();
+    await python("unplug");
+    await until("the problem shows", () => find("#wait").textContent.includes("still plugged in"));
+    for (const id of ["pauseBtn", "restartBtn", "backBtn", "hearBtn", "loopBtn", "slowerBtn"]) same(find(`#${id}`).disabled, true, id);
+    same(find("#recordingSign").hidden, true, "the recording sign is gone");
+    press("Escape");
+    await practiceCloses();
+  },
+
+  async a_tuner_without_a_mic() {
+    await click("#tunerBtn");
+    await until("the problem shows", () => find(".tuner").classList.contains("problem"));
+    const body = find("#panel .panel-body");
+    if (body.scrollHeight > body.clientHeight + 1) throw new Error("the message doesn't fit");
+  },
+
   async practice_and_results() {
     await openSong();
     await click(`#panel ${key("play 1")}`);
@@ -376,10 +395,11 @@ const checks = {
   async playing_without_any_input() {
     await playSong();
     await click(`#panel ${key("leave")}`);
-    await click("#wait button:not(.main)");                  // don't record
+    await click("#wait button.main");                         // yes, record
     await until("practice plays", isPlaying);
     await until("it says that nothing is scored", () => find("#hearing").textContent.includes("nothing is scored"));
     same(Object.keys((await python("practice_status")).grades).length, 0, "notes that were graded");
+    same(find("#recordingSign").hidden, true, "no Recording sign");
     press("Escape");
     await practiceCloses();
   },

@@ -18,6 +18,7 @@ this step works the same as with a real player.
 
 from __future__ import annotations
 
+import logging
 import queue
 import threading
 from collections.abc import Iterator
@@ -33,6 +34,7 @@ from apollo.guitar_input import (
     find_input,
     has_any_input,
 )
+from apollo.letting_go import let_go
 
 # 2048 samples is about 46 ms at 44.1 kHz: long enough to hold two cycles of
 # low E (82 Hz), which the pitch detector needs.
@@ -41,6 +43,13 @@ FRAME_SIZE = 2048
 # A new frame every 512 samples (about 12 ms). Smaller hops give finer note
 # timing; the perfect window is 50 ms, so readings need to be well under that.
 HOP_SIZE = 512
+
+DEVICE_STOPPED = "The audio device stopped. Check that it is still plugged in."
+
+# Sound comes in many times a second, also while nothing is played. This long without
+# any means that the device is gone. Bluetooth headphones can take a while to begin.
+FIRST_SOUND_WITHIN_S = 10.0
+SOUND_GONE_AFTER_S = 3.0
 
 
 def frames_from_file(
@@ -158,9 +167,10 @@ def why_no_sound(problem: Exception) -> str:
     """What to tell the player when the audio device could not be opened."""
     if isinstance(problem, InputNotFoundError):
         return str(problem)
+    logging.getLogger(__name__).warning("Could not start the audio: %s", problem)
     return (
         "Could not start the audio. Check that a mic or interface and "
-        f"headphones are connected and allowed. ({problem})"
+        "headphones are connected and allowed."
     )
 
 
@@ -248,8 +258,7 @@ class PlayAndRecord:
         with self._stop_lock:
             self._stopped = True
             if self._stream is not None:
-                self._stream.abort()
-                self._stream.close()
+                let_go(self._stream.abort, self._stream.close)
                 self._stream = None
         self._recorded.put(None)
 
@@ -275,7 +284,7 @@ class PlayAndRecord:
         """Runs when the device stops, for any reason."""
         finished_early = self._samples_played < self._samples_to_run
         if finished_early and not self._stopped:
-            self.error = "The audio device stopped. Check that it is still plugged in."
+            self.error = DEVICE_STOPPED
         self._recorded.put(None)
 
 
@@ -374,7 +383,17 @@ class PlayOnCue:
     def frames(self) -> Iterator[tuple[float, np.ndarray]]:
         """Yield (mic_time_s, frame) as audio comes in, until stop() is called."""
         splitter = FrameSplitter()
-        while (block := self._recorded.get()) is not None:
+        wait_s = FIRST_SOUND_WITHIN_S
+        while True:
+            try:
+                block = self._recorded.get(timeout=wait_s)
+            except queue.Empty:
+                # Some devices go silent without a word when they are unplugged.
+                self.error = DEVICE_STOPPED
+                return
+            if block is None:
+                return
+            wait_s = SOUND_GONE_AFTER_S
             for first_sample, frame in splitter.add(block):
                 yield first_sample / self.sample_rate, frame
 
@@ -389,8 +408,7 @@ class PlayOnCue:
         with self._stop_lock:
             self._stopped = True
             if self._stream is not None:
-                self._stream.abort()
-                self._stream.close()
+                let_go(self._stream.abort, self._stream.close)
                 self._stream = None
         self._recorded.put(None)
 
@@ -428,5 +446,5 @@ class PlayOnCue:
     def _on_finished(self) -> None:
         """Runs when the device stops, for any reason."""
         if not self._stopped:
-            self.error = "The audio device stopped. Check that it is still plugged in."
+            self.error = DEVICE_STOPPED
         self._recorded.put(None)

@@ -259,6 +259,11 @@ const Practice = (() => {
 
   function showProblem(message) {
     clearTimeout(run.timer);
+    run.hasStopped = true;                 // only Close is left
+    drawControls();
+    $("recordingSign").hidden = true;
+    $("slowAsk").hidden = true;
+    setText($("hearing"), "");
     const close = button("btn-glass main", "Close", finish);
     showWait("problem", "Practice stopped", message, [close]);
     close.focus({ preventScroll: true });
@@ -286,7 +291,6 @@ const Practice = (() => {
     const offered = status.slower_speed_pct;
     if (offered) run.slowDownShown = true;
     b.hidden = !run.slowDownShown;
-    b.disabled = status.speed_pct <= 50;
     if (offered && !run.askTimer) {
       $("slowTo").textContent = `Slow down to ${offered}%? `;
       $("slowAsk").hidden = false;
@@ -327,7 +331,8 @@ const Practice = (() => {
     const words = state === "paused" ? "Resume " : state === "waiting" || state === "hearing" ? "Start " : "Pause ";
     $("pauseBtn").replaceChildren(words, kbd("Space"));
     setText($("speed"), `${speed}%`);
-    const isReady = Boolean(run.status);      // not while the recording question is up
+    const isReady = Boolean(run.status) && !run.hasStopped;      // not while the recording question is up
+    $("slowOffer").disabled = !isReady || speed <= 50;
     for (const id of ["pauseBtn", "restartBtn", "backBtn", "hearBtn"]) $(id).disabled = !isReady;
     $("hearBtn").replaceChildren(state === "hearing" ? "Stop " : "Hear it ", kbd("H"));
     const whole = run.options.start_s === undefined ? "Whole song " : "Whole part ";
@@ -384,7 +389,7 @@ const Practice = (() => {
 
   async function act(action, speed_pct = null) {
     const me = run;
-    if (!me?.status || me.isEnding) return;
+    if (!me?.status || me.isEnding || me.hasStopped) return;
     const status = await Bridge.call("practice_do", action, speed_pct).catch((err) => ({ error: err.message }));
     if (run !== me || me.isEnding || !status) return;
     if (status.error && !status.state) return App.toast(status.error, true);
@@ -396,7 +401,7 @@ const Practice = (() => {
   // Loop a stretch, or go back to the whole part when there are no times
   function loop(from_s = null, to_s = null) {
     const me = run;
-    if (!me?.status || me.isEnding) return;
+    if (!me?.status || me.isEnding || me.hasStopped) return;
     clearTimeout(me.timer);
     begin(me, () => Bridge.call("practice_loop", from_s, to_s)).then(() => {
       if (run !== me || !me.status) return;

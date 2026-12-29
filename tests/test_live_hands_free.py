@@ -187,7 +187,7 @@ def test_closing_the_app_does_not_wait_for_practice(
 
 
 def test_no_microphone_gives_a_message_not_a_crash(
-    sound_card, track, monkeypatch
+    sound_card, track, monkeypatch, caplog
 ) -> None:
     def refuse(self) -> None:
         raise OSError("no default input device")
@@ -196,7 +196,8 @@ def test_no_microphone_gives_a_message_not_a_crash(
     practice = LiveHandsFree(
         make_chart(RIFF), SECTION, lambda _speed: (track, SAMPLE_RATE)
     )
-    assert "no default input device" in practice.start()
+    assert "Could not start the audio. Check that a mic" in practice.start()
+    assert "no default input device" in caplog.text
     assert practice.status()["finished"]
     assert practice.stop()["finished"]
 

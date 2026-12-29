@@ -19,6 +19,8 @@ from typing import Any
 
 import numpy as np
 
+from apollo.letting_go import is_stuck, let_go
+
 # Windows cuts names to this length in the list Apollo uses.
 SHORT_NAME_LENGTH = 31
 
@@ -101,8 +103,24 @@ def has_any_input() -> bool:
     return bool(_list_devices(sounddevice))
 
 
+def notice_new_devices() -> None:
+    """Call it before practice, the tuner or a recording opens, while no sound is open.
+
+    The audio library only looks for devices once. Without this, headphones plugged in
+    after Apollo opened would stay silent, and the song would play somewhere else.
+    """
+    try:
+        import sounddevice
+
+        _look_again(sounddevice)
+    except Exception:  # noqa: BLE001, S110 - opening the sound tells what is wrong
+        pass
+
+
 def _look_again(sounddevice: Any) -> None:
     """Make the audio library notice what was plugged in or out since it loaded."""
+    if is_stuck():
+        return  # it would wait for the device that is gone
     # sounddevice has no public way to do this.
     sounddevice._terminate()
     sounddevice._initialize()
@@ -252,7 +270,7 @@ class _Meter:
     def close(self) -> None:
         """Turn the input off."""
         if self._stream is not None:
-            self._stream.close()
+            let_go(self._stream.close)
             self._stream = None
 
     def level(self) -> float:

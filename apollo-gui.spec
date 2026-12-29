@@ -16,6 +16,7 @@ NAME = "ApolloPreview"
 ON_MAC = sys.platform == "darwin"
 
 datas = [("src/apollo/ui/web", "apollo/ui/web")]   # the screens
+datas += [("src/apollo/ui/icon", "apollo/ui/icon")]
 datas += collect_data_files("imageio_ffmpeg")      # ffmpeg, for MP3 and video imports
 datas += [("src/apollo/sample_song_files", "apollo/sample_song_files")]
 datas += [("CREDITS.md", "."), ("licenses", "licenses")]
@@ -45,6 +46,7 @@ exe = EXE(
     name=NAME,
     console=False,   # no black terminal window
     upx=False,
+    icon=None if ON_MAC else "src/apollo/ui/icon/apollo.ico",
 )
 
 folder = COLLECT(exe, a.binaries, a.datas, name=NAME, upx=False)
@@ -53,6 +55,7 @@ if ON_MAC:
     app = BUNDLE(
         folder,
         name=f"{NAME}.app",
+        icon="src/apollo/ui/icon/apollo.icns",
         bundle_identifier="org.raidju.apollo.preview",
         info_plist={
             "CFBundleDisplayName": "Apollo Preview",
