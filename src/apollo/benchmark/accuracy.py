@@ -92,6 +92,23 @@ def compare_notes(
     )
 
 
+def find_correct(
+    real_notes: list[dict],
+    detected_notes: list[dict],
+    window_s: float = DEFAULT_WINDOW_S,
+) -> set[int]:
+    """Which detected notes, by their place in the list, were really played."""
+    pairs = _pair_up(
+        real_notes,
+        detected_notes,
+        set(range(len(real_notes))),
+        set(range(len(detected_notes))),
+        _same_pitch,
+        window_s,
+    )
+    return {detected for _real, detected in pairs}
+
+
 def _pair_up(
     real_notes: list[dict],
     detected_notes: list[dict],

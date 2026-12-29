@@ -7,15 +7,14 @@ import json
 import pathlib
 from collections import defaultdict
 
-from apollo.chart import (
+from apollo.chart import _merge_shifted_duplicates, _shift_to_playable
+from apollo.clean import (
     _drop_octave_doubles,
     _drop_out_of_range,
     _drop_quiet_for_this_song,
     _drop_short_or_quiet,
     _is_ghost,
     _merge_same_pitch,
-    _merge_shifted_duplicates,
-    _shift_to_playable,
 )
 
 FIXTURE = pathlib.Path(__file__).parent / "fixtures" / "chart" / "guitar.json"

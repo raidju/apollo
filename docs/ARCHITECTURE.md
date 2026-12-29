@@ -49,15 +49,15 @@ A trained model pulls each instrument into its own track. Every track except the
 <details>
 <summary><b>P4 · Find the notes</b> · module <code>transcribe</code> · Basic Pitch</summary>
 
-A second trained model lists every note it hears in the isolated instrument, with start and end times. The list is raw and includes mistakes; P5 cleans it up. When the guitar is tuned low, the model listens a second time with the audio an octave higher, because it hears very low strings badly.
+A second trained model lists every note it hears in the isolated instrument, with start and end times. That list includes mistakes, so the notes nobody played are taken out: by `note_filter`, which learned from recordings of real guitarists, or by the simple rules in `clean` for synths, other instruments, and low-tuned guitars. When the guitar is tuned low, the model listens a second time with the audio an octave higher, because it hears very low strings badly.
 
-**Hands off:** a raw note list.
+**Hands off:** a cleaned note list.
 </details>
 
 <details>
 <summary><b>P5 · Build the chart</b> · module <code>chart</code> · Apollo's code</summary>
 
-Removes notes that aren't really there, drops anything the instrument can't physically play, and groups notes into chords. For guitar it picks a string and fret for every note (`fingering`). It looks at the whole song at once, so the hand moves little and never has to reach a chord wider than five frets.
+Drops anything the instrument can't physically play, and groups notes into chords. For guitar it picks a string and fret for every note (`fingering`). It looks at the whole song at once, so the hand moves little and never has to reach a chord wider than five frets.
 
 **Hands off:** the chart, used for the scrolling display and for scoring.
 </details>
@@ -127,6 +127,8 @@ The owner looks after a module and can explain how it works. The reviewer checks
 | separate | P3 | _name_ | _name_ |
 | lead_track | Picks which separated track the chart is made from, for P3 and P4 | _name_ | _name_ |
 | held_notes | Joins a held note that was heard in pieces, for P4 | _name_ | _name_ |
+| note_filter | Decides which notes heard on a guitar were really played, for P4 | _name_ | _name_ |
+| clean | Removes false notes with simple rules, for P4 | _name_ | _name_ |
 | fingering | Picks a string and fret for every note, for P5 | _name_ | _name_ |
 | transcribe | P4 | _name_ | _name_ |
 | chart | P5 | _name_ | _name_ |
@@ -193,8 +195,8 @@ songs/<song_id>/
   mix.wav                full song, 44.1 kHz stereo
   stems/<stem>.wav       one track per instrument, same length as mix.wav
   backing/<target>.wav   every stem except the one the chart was made from
-  notes/<target>.json    raw notes from P4
-  chart/<target>.json    cleaned chart from P5
+  notes/<target>.json    notes from P4
+  chart/<target>.json    chart from P5
   parts/<target>.json    the parts of the song and their names
   lessons.json           saved lessons
   history.json           how every practice run went
@@ -225,7 +227,7 @@ Stage values are `pending`, `running`, `done`, or `failed`. Only `jobs` writes `
 
 `prep_progress.json` has `percent` of the whole wait, `step_pct` of the current step, and `left_s`, the seconds left, or `null` until it can be measured. Prep saves it every second. When it hasn't changed for 15 seconds, nobody is preparing the song.
 
-### Raw notes (`transcribe` → `chart`)
+### Notes (`transcribe` → `chart`)
 
 ```json
 {

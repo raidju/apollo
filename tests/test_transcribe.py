@@ -1,18 +1,19 @@
 """Songs with a low-tuned guitar are listened to twice, the second time an octave higher.
 
-On the guitar track, a note whose start is only faintly heard is left out.
+A guitar in standard tuning goes through the note filter. Everything else is
+cleaned with simple rules.
 
-The note finder itself is replaced here, so these tests run without the ML extras.
+Basic Pitch itself is replaced here, so these tests run without the ML extras.
 """
 
-import sys
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 import soundfile as sf
 
 from apollo import transcribe as transcribe_module
+from apollo.note_filter import FAINTEST_START
 from apollo.store import SongStore
 from apollo.transcribe import transcribe
 
@@ -33,21 +34,49 @@ def store(tmp_path):
 
 @pytest.fixture
 def listens(monkeypatch):
-    """Replace the note finder. Set .notes to what it hears; .lengths_s records the audio."""
+    """Replace Basic Pitch. Set .notes to what it hears, one list for each listen.
+
+    .lengths_s records the audio it got. A note is (start, end, midi, loudness, and
+    how sure it is that the note starts).
+    """
 
     listens = SimpleNamespace(notes=[], lengths_s=[])
 
-    def fake_note_finder(path, shortest_note_ms, min_start_sureness):
+    def fake_listen(path):
         listens.lengths_s.append(sf.info(str(path)).duration)
         return listens.notes[len(listens.lengths_s) - 1]
 
-    monkeypatch.setattr(transcribe_module, "_run_note_finder", fake_note_finder)
+    def fake_find_notes(heard, shortest_note_ms, min_start_sureness):
+        return transcribe_module._as_events(
+            [note[:4] for note in heard if note[4] >= min_start_sureness]
+        )
+
+    monkeypatch.setattr(transcribe_module, "listen", fake_listen)
+    monkeypatch.setattr(transcribe_module, "_find_notes", fake_find_notes)
     return listens
 
 
-def _notes(pitches: list[int], step_s: float) -> list[tuple]:
+@pytest.fixture(autouse=True)
+def filtered(monkeypatch):
+    """Skip the note filter. The list says how many faint notes it was given."""
+    filtered = []
+
+    def fake_find_faint_notes(heard, audio, sample_rate):
+        events = transcribe_module._find_notes(heard, 50, FAINTEST_START)
+        filtered.append(len(events))
+        return events, None
+
+    monkeypatch.setattr(transcribe_module, "find_faint_notes", fake_find_faint_notes)
+    monkeypatch.setattr(
+        transcribe_module, "keep_played_notes", lambda events, facts: events
+    )
+    return filtered
+
+
+def _notes(pitches: list[int], step_s: float, sureness: float = 0.9) -> list[tuple]:
     return [
-        (i * step_s, (i + 0.8) * step_s, midi, 0.6) for i, midi in enumerate(pitches)
+        (i * step_s, (i + 0.8) * step_s, midi, 0.6, sureness)
+        for i, midi in enumerate(pitches)
     ]
 
 
@@ -70,7 +99,7 @@ def test_low_song_uses_the_notes_heard_an_octave_higher(store, listens):
     )
     assert _written(store) == [
         (round(start, 3), round(end, 3), midi)
-        for start, end, midi, _loudness in _notes(really_played, 1.0)
+        for start, end, midi, *_ in _notes(really_played, 1.0)
     ]
 
 
@@ -93,35 +122,28 @@ def test_no_notes_at_all_is_fine(store, listens):
     assert _written(store) == []
 
 
-@pytest.fixture
-def basic_pitch(monkeypatch):
-    """Replace the Basic Pitch package with one that is less sure of each higher note."""
-    note_starts = {40: 0.9, 45: 0.65, 52: 0.55}  # how sure it is of each start
-
-    def fake_predict(path, model, onset_threshold=0.5, **_settings):
-        sure = [
-            midi
-            for midi, sureness in note_starts.items()
-            if sureness >= onset_threshold
-        ]
-        return None, None, _notes(sure, 1.0)
-
-    package = ModuleType("basic_pitch")
-    package.ICASSP_2022_MODEL_PATH = "model"
-    inference = ModuleType("basic_pitch.inference")
-    inference.predict = fake_predict
-    monkeypatch.setitem(sys.modules, "basic_pitch", package)
-    monkeypatch.setitem(sys.modules, "basic_pitch.inference", inference)
-
-
-def test_a_guitar_note_whose_start_is_barely_heard_is_left_out(store, basic_pitch):
+def test_a_guitar_goes_through_the_note_filter_with_its_faint_notes(
+    store, listens, filtered
+):
+    listens.notes = [_notes([40, 47], 1.0) + _notes([64, 67], 1.0, sureness=0.4)]
     transcribe("song", "guitar", store)
-    assert [midi for _start, _end, midi in _written(store)] == [40, 45]
+    assert filtered == [4]
 
 
-def test_faint_starts_are_kept_when_the_lead_is_not_a_guitar(store, basic_pitch):
+def test_a_low_guitar_does_not_go_through_the_note_filter(store, listens, filtered):
+    low = [36, 36, 36, 36, 36, 43]
+    listens.notes = [_notes(low, 1.0), _notes([midi + 12 for midi in low], 0.5)]
+    transcribe("song", "guitar", store)
+    assert filtered == []
+
+
+def test_a_synth_keeps_notes_that_are_half_sure_and_skips_the_filter(
+    store, listens, filtered
+):
     synth, sample_rate = sf.read(str(store.stem_path("song", "guitar")))
     sf.write(str(store.stem_path("song", "other")), synth, sample_rate)
     sf.write(str(store.stem_path("song", "guitar")), synth / 1000, sample_rate)
+    listens.notes = [_notes([45, 52], 1.0, sureness=0.55) + _notes([60], 1.0, 0.45)]
     transcribe("song", "guitar", store)
-    assert [midi for _start, _end, midi in _written(store)] == [40, 45, 52]
+    assert [midi for _start, _end, midi in _written(store)] == [45, 52]
+    assert filtered == []

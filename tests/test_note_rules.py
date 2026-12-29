@@ -11,7 +11,8 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from apollo.benchmark.accuracy import compare_notes
-from apollo.chart import _apply_shifts, build_chart, clean_notes
+from apollo.chart import _apply_shifts, build_chart
+from apollo.clean import clean_notes
 from apollo.store import SongStore
 
 LOWEST_CLEAN_MIDI = 33
@@ -132,21 +133,23 @@ def test_scoring_counts_every_note_exactly_once(real, detected):
 
 def test_fast_repeated_notes_stay_separate():
     events = [_event(i * 110, 110, 69, 80) for i in range(8)]
-    assert len(_chart_for(events)["notes"]) == 8
+    assert len(_chart_for(clean_notes(events))["notes"]) == 8
 
 
 def test_power_chord_keeps_its_top_octave():
     events = [_event(0, 500, 45, 80), _event(0, 500, 52, 80), _event(0, 500, 57, 75)]
-    charted = {note["midi"] for note in _chart_for(events)["notes"]}
+    charted = {note["midi"] for note in _chart_for(clean_notes(events))["notes"]}
     assert charted == {45, 52, 57}
 
 
 def test_octave_doubled_low_riff_is_not_lost():
     events = [_event(0, 500, 38, 80), _event(0, 500, 50, 60)]
-    assert {note["midi"] for note in _chart_for(events)["notes"]} == {38}
-    assert {note["midi"] for note in _chart_for(events, "shift")["notes"]} == {50}
+    assert {note["midi"] for note in _chart_for(clean_notes(events))["notes"]} == {38}
+    assert {
+        note["midi"] for note in _chart_for(clean_notes(events), "shift")["notes"]
+    } == {50}
 
 
 def test_drop_d_low_note_is_charted():
     events = [_event(0, 500, 38, 80)]
-    assert len(_chart_for(events)["notes"]) == 1
+    assert len(_chart_for(clean_notes(events))["notes"]) == 1
