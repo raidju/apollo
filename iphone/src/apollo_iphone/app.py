@@ -221,7 +221,7 @@ class ApolloTest(toga.App):
 
     def _save(self, take: takes.Take, result: dict) -> None:
         """Keep the recording and the score, to look at on a computer."""
-        name = datetime.now().strftime("take-%Y-%m-%d-%H%M%S")
+        name = datetime.now().astimezone().strftime("take-%Y-%m-%d-%H%M%S")
         take.save_sound(self._folder() / f"{name}.wav")
         (self._folder() / f"{name}.json").write_text(
             json.dumps(result, indent=2), encoding="utf-8"

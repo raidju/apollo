@@ -34,7 +34,7 @@ jobs:
         run: |
           mkdir -p out
           xcrun simctl list devices available | tee out/phones.txt
-          phone=$(grep -E '^ +iPhone' out/phones.txt | tail -1 | grep -oE '[0-9A-F-]{36}')
+          phone=$(grep -E '^ +iPhone 17 \(' out/phones.txt | tail -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot "$phone"
           xcrun simctl bootstatus "$phone" -b
           app=$(find iphone/build -name '*.app' -path '*simulator*' | head -1)
@@ -45,9 +45,12 @@ jobs:
             sleep 3
             if grep -q 'CHECKS DONE' out/app.txt; then break; fi
           done
+          cat out/app.txt
           sleep 1
           xcrun simctl io "$phone" screenshot out/screen.png
-          cat out/app.txt
+          # A small copy in the log, to look at without downloading anything.
+          sips -s format jpeg -s formatOptions 50 -Z 1000 out/screen.png --out out/small.jpg > /dev/null
+          echo "SCREENSHOT $(base64 -i out/small.jpg | tr -d '\n')"
           grep -q 'CHECKS DONE' out/app.txt
 
       - name: Keep any crash reports
@@ -55,6 +58,7 @@ jobs:
         run: |
           mkdir -p out
           cp ~/Library/Logs/DiagnosticReports/*.ips out/ || true
+          head -c 6000 out/*.ips || true
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
