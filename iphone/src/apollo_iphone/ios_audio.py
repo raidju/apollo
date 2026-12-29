@@ -11,7 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
-from rubicon.objc import NSURL, Block, ObjCClass
+from rubicon.objc import Block, ObjCClass, ObjCInstance
 from rubicon.objc.runtime import load_library, objc_id, send_message
 
 load_library("AVFoundation")
@@ -23,6 +23,7 @@ AVAudioFile = ObjCClass("AVAudioFile")
 AVAudioPlayerNode = ObjCClass("AVAudioPlayerNode")
 AVAudioSession = ObjCClass("AVAudioSession")
 AVAudioTime = ObjCClass("AVAudioTime")
+NSURL = ObjCClass("NSURL")
 
 # Settings for the audio session, with Apple's names for them.
 PLAY_AND_RECORD = "AVAudioSessionCategoryPlayAndRecord"
@@ -171,7 +172,5 @@ class PhoneAudio:
         worked = call(ctypes.byref(problem))
         if worked:
             return worked
-        from rubicon.objc import ObjCInstance
-
         reason = ObjCInstance(problem).localizedDescription if problem.value else ""
         raise SoundError(f"The phone could not start the sound. {reason}")

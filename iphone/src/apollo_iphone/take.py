@@ -163,7 +163,7 @@ def score_recording(notes: list[dict], path: Path) -> dict:
 
 
 def tab_lines(
-    notes: list[dict], song_time_s: float, width: int = 30, seconds: float = 4.0
+    notes: list[dict], song_time_s: float, width: int = 27, seconds: float = 4.0
 ) -> str:
     """The tab around this moment as six lines of text. Play the notes at the |."""
     now = 5  # how many letters from the left the | is

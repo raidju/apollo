@@ -93,4 +93,4 @@ def test_the_tab_puts_a_note_on_the_line_when_it_is_due(notes):
     lines = takes.tab_lines(notes, notes[0]["start_s"]).split("\n")
     assert len(lines) == 6
     assert lines[5].startswith("E-----0")
-    assert {len(line) for line in lines} == {31}
+    assert {len(line) for line in lines} == {28}

@@ -161,7 +161,7 @@ class ApolloTest(toga.App):
         try:
             result = holder["take"].finish() | audio.details
         except Exception as problem:  # noqa: BLE001
-            traceback.print_exc()
+            self._note(traceback.format_exc())
             self.result.text = f"Scoring broke:\n{type(problem).__name__}: {problem}"
             return
         result["phone_stopped_the_sound"] = cut_off
@@ -219,6 +219,11 @@ class ApolloTest(toga.App):
         self.paths.data.mkdir(parents=True, exist_ok=True)
         return self.paths.data
 
+    def _note(self, words: str) -> None:
+        """Add to checks.txt, which can be read in the Files app."""
+        with (self._folder() / "checks.txt").open("a", encoding="utf-8") as file:
+            file.write(words + "\n")
+
     def _save(self, take: takes.Take, result: dict) -> None:
         """Keep the recording and the score, to look at on a computer."""
         name = datetime.now().astimezone().strftime("take-%Y-%m-%d-%H%M%S")
@@ -240,7 +245,7 @@ class ApolloTest(toga.App):
                 None, takes.score_recording, self.notes, self.guitar
             )
         except Exception as problem:  # noqa: BLE001
-            traceback.print_exc()
+            self._note(traceback.format_exc())
             self.result.text = f"The check broke:\n{type(problem).__name__}: {problem}"
             return
         finally:
@@ -249,21 +254,21 @@ class ApolloTest(toga.App):
             f"Recording scored: {result['hit_pct']}% hit\n"
             f"Phone busy: {result['busy_pct']}%"
         )
-        print(f"SPEED CHECK {json.dumps(result)}", flush=True)
+        self._note(f"SPEED CHECK {json.dumps(result)}")
 
     async def pretend_phone_check(self) -> None:
         """What a pretend iPhone can check: the scoring, and that the sound starts."""
-        print(f"PYTHON {sys.version.split()[0]} NUMPY {np.__version__}", flush=True)
+        self._note(f"PYTHON {sys.version.split()[0]} NUMPY {np.__version__}")
         await self.press_check(None)
         checked = self.result.text
         playing = asyncio.ensure_future(self.press_play(None))
         await asyncio.sleep(8)
-        print(f"TAB\n{self.tab.text}", flush=True)
+        self._note(f"TAB\n{self.tab.text}")
         self.stop_asked = True
         await playing
-        print(f"SOUND CHECK {json.dumps(self.result.text)}", flush=True)
+        self._note(f"SOUND CHECK {json.dumps(self.last_result)}\n{self.result.text}")
         self.result.text = f"{checked}\n{self.result.text}"
-        print("CHECKS DONE", flush=True)
+        self._note("CHECKS DONE")
 
     # -- Shared --------------------------------------------------------------
 
@@ -272,7 +277,7 @@ class ApolloTest(toga.App):
         try:
             from apollo_iphone.ios_audio import PhoneAudio, SoundError, ask_for_mic
         except Exception as problem:  # noqa: BLE001
-            traceback.print_exc()
+            self._note(traceback.format_exc())
             self.result.text = f"No iPhone sound here:\n{problem}"
             return False
         loop = asyncio.get_running_loop()
@@ -295,6 +300,11 @@ class ApolloTest(toga.App):
         except SoundError as problem:
             audio.stop()
             self.result.text = str(problem)
+            return False
+        except Exception as problem:  # noqa: BLE001
+            self.result.text = f"The sound broke:\n{type(problem).__name__}: {problem}"
+            self._note(traceback.format_exc())
+            audio.stop()
             return False
         self.audio = audio
         self.stop_asked = False
