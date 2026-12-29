@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 from rubicon.objc import Block, ObjCClass, ObjCInstance
+from rubicon.objc.api import ObjCBoundMethod
 from rubicon.objc.runtime import load_library, objc_id, send_message
 
 load_library("AVFoundation")
@@ -42,6 +43,15 @@ _Floats = ctypes.POINTER(ctypes.c_float)
 
 class SoundError(Exception):
     """The sound could not be started. The message is for the player."""
+
+
+def _get(thing, name: str):
+    """Read a value from one of Apple's objects.
+
+    Rubicon sees some of them as plain values and others as functions to call.
+    """
+    value = getattr(thing, name)
+    return value() if isinstance(value, ObjCBoundMethod) else value
 
 
 def ask_for_mic(on_answer: Callable[[bool], None]) -> None:
@@ -83,10 +93,10 @@ class PhoneAudio:
         )
         self._check(lambda problem: session.setActive_error_(True, problem))
         self._engine = AVAudioEngine.alloc().init()
-        sound_format = self._engine.inputNode.outputFormatForBus_(0)
-        self.sample_rate = round(sound_format.sampleRate)
+        sound_format = _get(self._engine, "inputNode").outputFormatForBus_(0)
+        self.sample_rate = round(_get(sound_format, "sampleRate"))
         # Without this check, a phone with no mic would crash the app.
-        if self.sample_rate == 0 or sound_format.channelCount == 0:
+        if self.sample_rate == 0 or _get(sound_format, "channelCount") == 0:
             raise SoundError("No mic was found.")
         return self.sample_rate
 
@@ -98,7 +108,7 @@ class PhoneAudio:
             self._heard(buffer, when)
 
         self._tap = Block(heard)
-        engine.inputNode.installTapOnBus_bufferSize_format_block_(
+        _get(engine, "inputNode").installTapOnBus_bufferSize_format_block_(
             0, BLOCK_SIZE, None, self._tap
         )
         if song is not None:
@@ -107,24 +117,28 @@ class PhoneAudio:
         self._check(engine.startAndReturnError_)
 
         session = AVAudioSession.sharedInstance()
-        self._delay_s = session.inputLatency + session.outputLatency
         now = _libc.mach_absolute_time()
         start = now + AVAudioTime.hostTimeForSeconds_(WAIT_BEFORE_SONG_S)
         self._starts_at_s = AVAudioTime.secondsForHostTime_(start)
         if self._player is not None:
             self._player.playAtTime_(AVAudioTime.timeWithHostTime_(start))
-        route = session.currentRoute
+        route = _get(session, "currentRoute")
+        mic_delay_s = _get(session, "inputLatency")
+        sound_delay_s = _get(session, "outputLatency")
+        self._delay_s = mic_delay_s + sound_delay_s
         self.details = {
-            "mic": [str(port.portName) for port in route.inputs],
-            "sound_from": [str(port.portName) for port in route.outputs],
-            "mic_delay_ms": round(session.inputLatency * 1000, 1),
-            "sound_delay_ms": round(session.outputLatency * 1000, 1),
+            "mic": [str(_get(port, "portName")) for port in _get(route, "inputs")],
+            "sound_from": [
+                str(_get(port, "portName")) for port in _get(route, "outputs")
+            ],
+            "mic_delay_ms": round(mic_delay_s * 1000, 1),
+            "sound_delay_ms": round(sound_delay_s * 1000, 1),
         }
 
     @property
     def running(self) -> bool:
         """False once the phone stopped the sound, like when headphones come out."""
-        return self._engine is not None and bool(self._engine.isRunning())
+        return self._engine is not None and bool(_get(self._engine, "isRunning"))
 
     def song_time_s(self) -> float:
         """The moment of the song that the player hears right now."""
@@ -135,7 +149,7 @@ class PhoneAudio:
         """Turn off the mic and the song."""
         if self._engine is None:
             return
-        self._engine.inputNode.removeTapOnBus_(0)
+        _get(self._engine, "inputNode").removeTapOnBus_(0)
         if self._player is not None:
             self._player.stop()
         self._engine.stop()
@@ -150,7 +164,9 @@ class PhoneAudio:
         self._player = AVAudioPlayerNode.alloc().init()
         self._engine.attachNode_(self._player)
         self._engine.connect_to_format_(
-            self._player, self._engine.mainMixerNode, file.processingFormat
+            self._player,
+            _get(self._engine, "mainMixerNode"),
+            _get(file, "processingFormat"),
         )
         self._player.scheduleFile_atTime_completionHandler_(file, None, None)
 
@@ -172,5 +188,7 @@ class PhoneAudio:
         worked = call(ctypes.byref(problem))
         if worked:
             return worked
-        reason = ObjCInstance(problem).localizedDescription if problem.value else ""
+        reason = (
+            _get(ObjCInstance(problem), "localizedDescription") if problem.value else ""
+        )
         raise SoundError(f"The phone could not start the sound. {reason}")
