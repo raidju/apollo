@@ -56,7 +56,7 @@ The sample song was written for Apollo, and its sounds are made from scratch by 
 
 ## Test recordings
 
-Apollo's scoring was checked on [GuitarSet](https://doi.org/10.5281/zenodo.3371780) by Q. Xi, R. Bittner, J. Pauwels, X. Ye, and J. P. Bello, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The recordings aren't part of Apollo.
+Apollo's scoring was checked on [GuitarSet](https://doi.org/10.5281/zenodo.3371780) by Q. Xi, R. Bittner, J. Pauwels, X. Ye, and J. P. Bello, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Apollo also learned from it which of the notes it hears were really played (`src/apollo/note_filter.json`). The recordings aren't part of Apollo.
 
 ## Everything else
 

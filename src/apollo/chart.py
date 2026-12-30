@@ -1,8 +1,8 @@
-"""Turns the raw notes heard in a song into a guitar tab that can be played.
+"""Turns the notes heard in a song into a guitar tab that can be played.
 
-It works in three stages: remove notes that nobody really played, pick the
-tuning, then choose a string and fret for every note without making the hand
-jump around the neck. build_chart runs all of it.
+It picks the tuning, then chooses a string and fret for every note without
+making the hand jump around the neck. build_chart runs all of it. False notes
+are removed before this, in transcribe.
 """
 
 from __future__ import annotations
@@ -17,46 +17,19 @@ _CAPO = 0
 _MIDI_MIN = STANDARD[0]  # lowest note in standard tuning (open low E)
 _MIDI_MAX = 86  # highest note kept in a chart
 
-# clean_notes thresholds
-_CLEAN_MIDI_MIN = 33
-_CLEAN_MIDI_MAX = 88
-_MIN_DURATION_S = 0.06
-_MIN_AMPLITUDE = 0.30
-# A note must also have this share of the loudness the louder notes in the same
-# song reach (three quarters of the notes are quieter than that level). False
-# notes are quiet next to the real ones, however loud the song is.
-_MIN_SONG_LOUDNESS = 0.6
-_ONSET_WINDOW_S = 0.04
-_OCTAVE_INTERVALS = (12, 19)
-# Two notes an octave apart that start together are both kept when they are about
-# equally loud. If one has less than this share of the other's loudness, it is false.
-_OCTAVE_MIN_LOUDNESS = 0.8
-# Overtones two and three octaves up. These are weaker than the ones above,
-# so a ghost here only needs to be quieter than its parent, not half as loud.
-_WIDE_OCTAVE_INTERVALS = (24, 36)
-
-# A note that starts as the last one of the same pitch ends is a new pick of the
-# string, unless it is much quieter; then it is the same note still ringing.
-_REPEAT_MAX_OVERLAP_S = 0.02
-_REPEAT_MIN_LOUDNESS = 0.8
-
-_FIFTH = 7
-
 # octave-shift thresholds
 _SHIFT_MIN_AMPLITUDE = 0.40
 
 
 def build_chart(song_id: str, target: str, store: SongStore) -> int:
-    """Build a chart from the raw note list and write chart/<target>.json.
+    """Build a chart from the note list and write chart/<target>.json.
 
     Steps:
     1. Sort by start_s (guarantee 1).
-    2. clean_notes: drop junk, merge duplicates.
-    3. Drop ghost notes — harmonics Basic Pitch adds above louder concurrent notes.
-    4. Pick the tuning. By default a low song gets a low tuning. With
+    2. Pick the tuning. By default a low song gets a low tuning. With
        low_note_mode="shift" it stays in standard tuning and its low notes move
        up an octave, then any same-pitch overlaps the shift created are merged.
-    5. Pick a string and fret for every note, for a hand that can reach them all.
+    3. Pick a string and fret for every note, for a hand that can reach them all.
     All 5 chart guarantees from ARCHITECTURE.md are satisfied. Returns how many
     notes the chart has.
     """
@@ -65,8 +38,6 @@ def build_chart(song_id: str, target: str, store: SongStore) -> int:
 
     notes_data = store.read_notes(song_id, target)
     events = sorted(notes_data["events"], key=lambda e: e["start_s"])
-    events = clean_notes(events)
-    events = [e for e in events if not _is_ghost(e, events)]
     tuning = list(STANDARD) if low_note_mode == "shift" else detect_tuning(events)
     events = _apply_shifts(events, low_note_mode)
     events = _merge_shifted_duplicates(events)
@@ -103,19 +74,6 @@ def build_chart(song_id: str, target: str, store: SongStore) -> int:
         },
     )
     return len(chart_notes)
-
-
-def clean_notes(events: list[dict]) -> list[dict]:
-    """Remove junk from a raw Basic Pitch note list.
-
-    Runs five steps in order — each is small and tested independently.
-    """
-    events = _drop_out_of_range(events)
-    events = _drop_short_or_quiet(events)
-    events = _drop_quiet_for_this_song(events)
-    events = _drop_octave_doubles(events)
-    events = _merge_same_pitch(events)
-    return events
 
 
 def _apply_shifts(events: list[dict], low_note_mode: str) -> list[dict]:
@@ -184,134 +142,3 @@ def _shift_to_playable(midi: int) -> int:
     while midi < _MIDI_MIN:
         midi += 12
     return midi
-
-
-def _drop_out_of_range(events: list[dict]) -> list[dict]:
-    """Drop notes whose MIDI pitch is outside [_CLEAN_MIDI_MIN, _CLEAN_MIDI_MAX]."""
-    return [e for e in events if _CLEAN_MIDI_MIN <= e["midi"] <= _CLEAN_MIDI_MAX]
-
-
-def _drop_short_or_quiet(events: list[dict]) -> list[dict]:
-    """Drop notes shorter than _MIN_DURATION_S or quieter than _MIN_AMPLITUDE."""
-    return [
-        e
-        for e in events
-        if (e["end_s"] - e["start_s"]) >= _MIN_DURATION_S
-        and e["amplitude"] >= _MIN_AMPLITUDE
-    ]
-
-
-def _drop_quiet_for_this_song(events: list[dict]) -> list[dict]:
-    """Drop notes that are much quieter than the louder notes of the same song."""
-    if not events:
-        return []
-    amplitudes = sorted(e["amplitude"] for e in events)
-    loud_level = amplitudes[3 * len(amplitudes) // 4]
-    return [e for e in events if e["amplitude"] >= _MIN_SONG_LOUDNESS * loud_level]
-
-
-def _drop_octave_doubles(events: list[dict]) -> list[dict]:
-    """When two notes start within _ONSET_WINDOW_S and are an octave or octave+fifth
-    apart, drop the quieter one if it is clearly quieter, because it is usually an
-    overtone and not a played note.
-
-    A pair is left alone when the fifth above the lower note is there too: that is
-    a power chord or a full chord, and its octave notes are really played.
-    """
-    to_drop: set[int] = set()
-    for i in range(len(events)):
-        for j in range(i + 1, len(events)):
-            if not _start_together(events[i], events[j]):
-                continue
-            if abs(events[i]["midi"] - events[j]["midi"]) not in _OCTAVE_INTERVALS:
-                continue
-            lower = min(events[i], events[j], key=lambda e: e["midi"])
-            if _has_fifth_above(lower, events):
-                continue
-            if events[j]["amplitude"] < _OCTAVE_MIN_LOUDNESS * events[i]["amplitude"]:
-                to_drop.add(j)
-            elif events[i]["amplitude"] < _OCTAVE_MIN_LOUDNESS * events[j]["amplitude"]:
-                to_drop.add(i)
-    return [e for idx, e in enumerate(events) if idx not in to_drop]
-
-
-def _start_together(a: dict, b: dict) -> bool:
-    """True when two notes start so close together that they count as one strum."""
-    return abs(a["start_s"] - b["start_s"]) <= _ONSET_WINDOW_S
-
-
-def _has_fifth_above(lower: dict, events: list[dict]) -> bool:
-    """Return True if the note a fifth above `lower` starts together with it."""
-    return any(
-        e["midi"] - lower["midi"] == _FIFTH and _start_together(e, lower)
-        for e in events
-    )
-
-
-def _merge_same_pitch(events: list[dict]) -> list[dict]:
-    """Join same-pitch notes that are really one note, and keep real repeats apart.
-
-    A joined note spans from the earliest start to the latest end and keeps the
-    loudest amplitude. A repeat ends the note before it, so the two never overlap.
-    Events must be sorted by start_s on entry; output is also sorted by start_s.
-    """
-    by_midi: dict[int, list[dict]] = defaultdict(list)
-    for e in events:
-        by_midi[e["midi"]].append(e)
-
-    merged: list[dict] = []
-    for group in by_midi.values():
-        group = sorted(group, key=lambda e: e["start_s"])
-        current = dict(group[0])
-        for e in group[1:]:
-            if _is_same_note(current, e):
-                current["end_s"] = max(current["end_s"], e["end_s"])
-                current["amplitude"] = max(current["amplitude"], e["amplitude"])
-            else:
-                current["end_s"] = min(current["end_s"], e["start_s"])
-                merged.append(current)
-                current = dict(e)
-        merged.append(current)
-
-    return sorted(merged, key=lambda e: e["start_s"])
-
-
-def _is_same_note(current: dict, following: dict) -> bool:
-    """Return True if `following` is `current` still ringing, not a new pick."""
-    overlap_s = current["end_s"] - following["start_s"]
-    if overlap_s < 0:
-        return False
-    if overlap_s > _REPEAT_MAX_OVERLAP_S:
-        return True
-    if following["start_s"] - current["start_s"] < _MIN_DURATION_S:
-        return True
-    return following["amplitude"] < _REPEAT_MIN_LOUDNESS * current["amplitude"]
-
-
-def _is_ghost(note: dict, all_events: list[dict]) -> bool:
-    """Return True if note is a harmonic artifact above a louder concurrent note.
-
-    Two kinds count as ghosts:
-    - one octave (or octave + fifth) up, when the lower note is at least twice as loud;
-    - two or three octaves up, when the lower note is louder at all.
-    """
-    for other in all_events:
-        if other is note:
-            continue
-        concurrent = (
-            note["start_s"] < other["end_s"] and other["start_s"] < note["end_s"]
-        )
-        if not concurrent:
-            continue
-        interval = note["midi"] - other["midi"]
-        if (
-            interval in _OCTAVE_INTERVALS
-            and other["amplitude"] >= 2.0 * note["amplitude"]
-        ):
-            return True
-        if (
-            interval in _WIDE_OCTAVE_INTERVALS
-            and other["amplitude"] > note["amplitude"]
-        ):
-            return True
-    return False

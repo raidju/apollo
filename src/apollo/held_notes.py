@@ -38,7 +38,7 @@ def join_held_notes(
     A joined note runs from the first start to the last end and keeps the
     loudest amplitude.
     """
-    picks = _pick_strength(audio, sample_rate)
+    picks = pick_strength(audio, sample_rate)
     joined: list[dict] = []
     last_by_midi: dict[int, dict] = {}
     for event in events:
@@ -46,7 +46,7 @@ def join_held_notes(
         if (
             last is not None
             and event["start_s"] - last["end_s"] <= _MAX_GAP_S
-            and not _is_picked(picks, event["start_s"])
+            and strongest_pick(picks, event["start_s"]) < _MIN_PICK_DB
         ):
             last["end_s"] = max(last["end_s"], event["end_s"])
             last["amplitude"] = max(last["amplitude"], event["amplitude"])
@@ -57,14 +57,14 @@ def join_held_notes(
     return joined
 
 
-def _is_picked(picks: np.ndarray, start_s: float) -> bool:
-    """True when a pick can be heard close to this moment."""
+def strongest_pick(picks: np.ndarray, start_s: float) -> float:
+    """The strongest pick heard close to this moment, in decibels."""
     step = int(start_s * _SAMPLE_RATE / _HOP)
     nearby = picks[max(0, step - _STEPS_BEFORE) : step + _STEPS_AFTER + 1]
-    return nearby.max(initial=0.0) >= _MIN_PICK_DB
+    return float(nearby.max(initial=0.0))
 
 
-def _pick_strength(audio: np.ndarray, sample_rate: int) -> np.ndarray:
+def pick_strength(audio: np.ndarray, sample_rate: int) -> np.ndarray:
     """How sharply the sound gets louder at each step, in decibels.
 
     Only the peak of each rise is kept and the rest is 0, so one pick can't
