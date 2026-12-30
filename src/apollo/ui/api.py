@@ -41,7 +41,7 @@ from apollo import (
     practice,
     sample_song,
 )
-from apollo.guitar_input import GuitarInput, InputMeters
+from apollo.guitar_input import GuitarInput, InputMeters, notice_new_devices
 from apollo.live_tuner import LiveTuner
 from apollo.practice import Section
 from apollo.session import FINISHED, TARGET, PracticeSession
@@ -491,6 +491,7 @@ class Api:
         settings = load_settings(self._settings_path)
         with self._sound_lock:
             self._stop_sound()
+            notice_new_devices()
             self._results_before = None
             session = PracticeSession(
                 self._store,
@@ -621,6 +622,7 @@ class Api:
                 return {"error": "Finish practicing before you listen back."}
             player = TakePlayer(self._store, song_id, take_id, way_to_listen)
             self._stop_sound()
+            notice_new_devices()
             self._player = player
             self._player.start()
             return self._player.status()
@@ -664,6 +666,8 @@ class Api:
                 return {"error": "Finish practicing before you open the tuner."}
             self._close_setup()
             self._close_player()
+            if not self._tuner.running:
+                notice_new_devices()
             guitar = load_settings(self._settings_path).guitar()
             return {"error": self._tuner.start(guitar)}
 
@@ -732,6 +736,7 @@ class Api:
             if self._is_practicing():
                 raise ValueError("Finish practicing before you check your timing.")
             self._stop_sound()
+            notice_new_devices()
             guitar = load_settings(self._settings_path).guitar()
             self._timing = TimingCheck(guitar, self._save_latency)
             self._timing.start()

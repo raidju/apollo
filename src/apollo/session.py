@@ -237,7 +237,9 @@ class PracticeSession:
                 if self._trouble_spot
                 else None,
                 "hear_problem": live["hear_problem"],
-                "recording": self._ready and self._live.recorder is not None,
+                "recording": self._ready
+                and self._live.recorder is not None
+                and not live["no_input"],
                 "came_from": asdict(self._came_from) if self._came_from else None,
                 "suggested_latency_ms": self._suggested_latency_ms(),
                 "error": self._error,

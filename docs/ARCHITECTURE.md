@@ -164,6 +164,7 @@ The owner looks after a module and can explain how it works. The reviewer checks
 | guitar_input | L1: lists the inputs, shows how loud each one is, and finds the chosen one again by name | _name_ | _name_ |
 | timing_check | L1: plays 8 clicks and measures how late the player's notes arrive | _name_ | _name_ |
 | settings | Saved device settings | _name_ | _name_ |
+| letting_go | Closes a mic or speakers without waiting forever, for when one was unplugged | _name_ | _name_ |
 | paths | Where songs and settings are kept, from source or as a packaged app | _name_ | _name_ |
 | ui | Every screen | _name_ | _name_ |
 | dev_gui | The old preview window, until the new one can do everything | _name_ | _name_ |

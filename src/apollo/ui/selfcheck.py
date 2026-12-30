@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import pathlib
 import subprocess
+import sys
 import time
 from typing import Any
 
@@ -36,6 +37,7 @@ def run(window: Any, report_path: str) -> None:
     try:
         report["page"] = _check_page(window)
         report["page"]["seconds_to_ready"] = round(time.monotonic() - started, 1)
+        report["window"] = _check_window(window)
         report["ffmpeg"] = _check_ffmpeg()
         report["audio"] = _check_audio()
         report["practice"] = _check_practice()
@@ -73,6 +75,21 @@ def _check_page(window: Any) -> dict[str, Any]:
         ),
         "browser": window.evaluate_js("navigator.userAgent"),
     }
+
+
+def _check_window(window: Any) -> dict[str, Any]:
+    """How much room the screen has, the page's size, and on Windows its icon."""
+    from apollo.ui.window import free_room
+
+    found: dict[str, Any] = {
+        "free_room": free_room(),
+        "page_size": window.evaluate_js("[innerWidth, innerHeight]"),
+    }
+    if sys.platform == "win32":
+        icon = window.native.Icon.ToBitmap()
+        edge = icon.GetPixel(2, icon.Height // 2)  # Apollo's icon is blue there
+        found["icon_edge_color"] = [edge.R, edge.G, edge.B]
+    return found
 
 
 def _check_ffmpeg() -> str:

@@ -69,6 +69,7 @@ const TunerPanel = (() => {
 
   function showError(message) {
     show(null);
+    parts.box.classList.add("problem");
     parts.words.textContent = message;
     say(message);
   }

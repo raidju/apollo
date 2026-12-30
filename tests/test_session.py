@@ -31,6 +31,7 @@ from test_playalong import (
     make_recording,
 )
 
+from apollo import audio_io
 from apollo.guided import read_guided
 from apollo.hands_free import HEAR_LEAD_IN_S
 from apollo.live_hands_free import LiveHandsFree
@@ -91,6 +92,8 @@ def sound_card(monkeypatch, tmp_path):
     monkeypatch.setattr(PretendSoundCard, "opened", [], raising=False)
     monkeypatch.setattr(FollowingSoundCard, "player_at", {}, raising=False)
     monkeypatch.setattr(FollowingSoundCard, "hold_at_song_s", None)
+    # Holding the clock sends no sound, which would look like an unplugged device
+    monkeypatch.setattr(audio_io, "SOUND_GONE_AFTER_S", 60)
     monkeypatch.setattr(FollowingSoundCard, "playing_along", True)
     for speed_pct in (100, 50):
         path = tmp_path / f"player_{speed_pct}.wav"
@@ -351,14 +354,17 @@ def test_a_history_that_cannot_be_saved_does_not_stop_practice(
     assert session.status()["error"] is None
 
 
-def test_no_mic_ends_with_a_message(open_session, sound_card, monkeypatch) -> None:
+def test_no_mic_ends_with_a_message(
+    open_session, sound_card, monkeypatch, caplog
+) -> None:
     def refuse(self) -> None:
         raise OSError("no default input device")
 
     monkeypatch.setattr(sound_card, "start", refuse)
     session = open_session()
     wait_until(lambda: finished(session))
-    assert "no default input device" in session.status()["error"]
+    assert "Could not start the audio. Check that a mic" in session.status()["error"]
+    assert "no default input device" in caplog.text
 
 
 def test_a_part_without_notes_is_refused_right_away(store) -> None:

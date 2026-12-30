@@ -14,6 +14,7 @@ from typing import Any
 
 import numpy as np
 
+from apollo.letting_go import let_go
 from apollo.listen_back import WAYS_TO_LISTEN, take_layers
 from apollo.store import SongStore
 from apollo.takes import find_take
@@ -104,8 +105,7 @@ class TakePlayer:
             stream, self._stream = self._stream, None
         # Outside the lock, because the audio thread may be waiting for it.
         if stream is not None:
-            stream.abort()
-            stream.close()
+            let_go(stream.abort, stream.close)
 
     # ── sound ────────────────────────────────────────────────────────────
 
